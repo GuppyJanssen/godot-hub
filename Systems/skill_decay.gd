@@ -12,7 +12,9 @@ class_name SkillDecay
 ## - Normal: die skill loopt na de run NIET terug.
 ## - Hard  : die skill loopt tijdens de run langzamer terug (keer keepium_decay_factor op player_base).
 ## - Easy  : nog geen effect; het slot blijft dan gevuld staan.
-## Na een run op Normal of Hard is het slot weer leeg (het keepium is gebruikt).
+## Na een run op Normal of Hard is het slot weer leeg (het keepium is gebruikt), behalve met
+## auto-vullen (skills_data[id]["keepium_auto"] = true): dan wordt het meteen opnieuw gevuld zolang
+## er genoeg keepium in de kluis zit.
 ##
 ## Formule uit het ontwerp: levels per seconde = (decay_per_minute × decay_modifier) / 60
 ## Let op: decay_modifier is hier een vermenigvuldiger (1 = neutraal, 60 = 1 level per seconde).
@@ -95,9 +97,14 @@ static func persist_after_run(seconds: float, difficulty: int) -> bool:
 	for skill_id in decayed:
 		# Kommagetal bewaren (3 decimalen), anders gaat een half level verval verloren.
 		meta.skills_data[skill_id]["level"] = snappedf(decayed[skill_id], 0.001)
-	# Het keepium is gebruikt: de slots zijn weer leeg.
+	# Het keepium is gebruikt: de slots zijn weer leeg. Auto-vullen: meteen opnieuw, als het past.
 	for skill_id in kept:
 		meta.skills_data[skill_id].erase("keepium")
+	for skill_id in meta.skills_data:
+		var entry: Variant = meta.skills_data[skill_id]
+		if entry is Dictionary and bool(entry.get("keepium_auto", false)) and not entry.has("keepium"):
+			if meta.try_spend("keepium", keepium_cost(skill_id)):
+				entry["keepium"] = true
 	save_system.save_meta_progress(meta)
 	print("SKILLS: verval na de run toegepast (", int(seconds), " s gespeeld).")
 	return true

@@ -176,8 +176,8 @@ func _update_resource_rows(delta: float, in_run: bool) -> void:
 		var owned: int = _vault.get_amount(id) if _vault != null else 0
 		var gained: int = RunState.get_loot(id) if in_run else 0
 		var entry: Dictionary = _resource_rows[id]
-		# Daan (28 nov): altijd alle currencies tonen, ook als je er 0 van hebt.
-		entry["row"].visible = true
+		# Alle currencies uit de SSOT, maar alleen als je er iets van hebt (of deze run iets bij kreeg).
+		entry["row"].visible = owned > 0 or gained > 0
 		var text: String = "%s: %d" % [LootResources.display_name(id), owned]
 		if in_run:
 			text += " (+%d)" % gained

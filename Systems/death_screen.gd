@@ -2,7 +2,9 @@ extends Control
 ## DeathScreen – het game-over-scherm na de dood van de speler (Player._die()).
 ##
 ## Toont hoe lang de run duurde, tot welke ring je kwam en welke buit naar de kluis ging.
-## Knoppen: Nieuwe run, Skill tree, Hoofdmenu.
+## Knoppen: Nieuwe run, Skill tree, Hoofdmenu. De focus staat standaard op Skill tree, zodat Enter,
+## spatie of kruisje je meteen naar de skill tree brengt. Nieuwe run vraagt eerst een tweede druk,
+## met een herinnering om je skills en keepium-slots aan te vullen (Daan, 28 nov).
 ##
 ## Bediening:
 ## - Muis en touch: tikken/klikken op een knop.
@@ -23,6 +25,10 @@ const DIFFICULTY_NAMES := ["Easy", "Normal", "Hard"]
 
 var _summary: Dictionary = {}
 var _leaving: bool = false
+## Nieuwe run is één keer ingedrukt: de herinnering staat in beeld, nog een keer = starten.
+var _new_run_armed: bool = false
+var _reminder: Label = null
+var _new_run_button: Button = null
 
 
 func _ready() -> void:
@@ -52,10 +58,13 @@ func _build_ui() -> void:
 	spacer.custom_minimum_size = Vector2(0, 16)
 	box.add_child(spacer)
 
-	var first := _button(box, "Nieuwe run", _on_new_run)
-	_button(box, "Skill tree", _go.bind(SKILL_TREE))
+	_reminder = _label("Vergeet niet je skills aan te vullen in de skill tree (en je keepium-slots).\nDruk nog een keer op Nieuwe run om toch te starten.", 20, Color(1.0, 0.85, 0.3))
+	_reminder.visible = false
+	box.add_child(_reminder)
+	_new_run_button = _button(box, "Nieuwe run", _on_new_run)
+	var tree_button := _button(box, "Skill tree", _go.bind(SKILL_TREE))
 	_button(box, "Hoofdmenu", _go.bind(MAIN_MENU))
-	first.grab_focus()
+	tree_button.grab_focus()
 
 
 func _label(text: String, size: int, color: Color) -> Label:
@@ -108,6 +117,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_new_run() -> void:
 	if _leaving:
+		return
+	if not _new_run_armed:
+		_new_run_armed = true
+		_reminder.visible = true
+		_new_run_button.text = "Toch nieuwe run starten"
 		return
 	RunState.start_new_run(clampi(int(_summary.get("difficulty", 1)), 0, 2), -1)
 	if is_instance_valid(Game):

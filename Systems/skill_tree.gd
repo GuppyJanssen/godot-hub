@@ -151,7 +151,8 @@ func update_skill_tree_visuals() -> void:
 		var is_root: bool = parent_id == ""
 		var discovered: bool = is_root or _is_discovered(skill_id)
 		var visible_now: bool = discovered or _ancestor_discovered_within(skill_id, vision_range)
-		var buyable: bool = is_root or _level_of(parent_id) > 0
+		# Daan (28 nov): punten zetten kan als de skill vrijgespeeld is en binnen je zichtbereik ligt.
+		var buyable: bool = visible_now and _is_unlocked(skill_id)
 		node.visible = visible_now
 		node.set_state(_level_of(skill_id), _max_level(skill_id), discovered, buyable)
 		node.set_keepium(_has_keepium(skill_id))
@@ -224,6 +225,16 @@ func _skill_under_mouse() -> String:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Auto-vullen keepium-slot aan/uit: L, Ctrl+klik, of vierkantje (X) op de controller.
+	var auto_toggle: bool = (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_L) \
+			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X) \
+			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.ctrl_pressed)
+	if auto_toggle:
+		var auto_target: String = _skill_under_mouse()
+		if auto_target != "":
+			_toggle_keepium_auto(auto_target)
+			get_viewport().set_input_as_handled()
+		return
 	# Keepium-slot aan/uit: K, Shift+klik, of driehoek (Y) op de controller.
 	var keep_toggle: bool = (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_K) \
 			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y) \
@@ -237,7 +248,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var skill_id: String = _skill_under_mouse()
 		if skill_id != "":
-			_try_buy(skill_id)
+			var tree_node: SkillTreeNode = _nodes.get(skill_id)
+			if tree_node != null and tree_node.visible and not _is_unlocked(skill_id):
+				_try_unlock(skill_id)
+			else:
+				_try_buy(skill_id)
 			get_viewport().set_input_as_handled()
 
 
@@ -263,7 +278,7 @@ func _input(event: InputEvent) -> void:
 func _try_buy(skill_id: String) -> void:
 	var node: SkillTreeNode = _nodes.get(skill_id)
 	if node == null or not node.buyable:
-		print("SKILL TREE: ", skill_id, " is nog niet te koop (de parent heeft nog geen punten).")
+		print("SKILL TREE: ", skill_id, " is nog niet te koop (niet vrijgespeeld of buiten zicht).")
 		return
 	var current_level: int = _level_of(skill_id)
 	var max_level: int = _max_level(skill_id)
@@ -332,14 +347,91 @@ func _toggle_keepium(skill_id: String) -> void:
 	_update_popup()
 
 
+## Auto-vullen: na elke run (Normal/Hard) wordt het slot meteen opnieuw gevuld als er genoeg
+## keepium is (SkillDecay.persist_after_run). Aanzetten vult het slot ook meteen, als het leeg is.
+func _toggle_keepium_auto(skill_id: String) -> void:
+	var entry: Variant = current_meta.skills_data.get(skill_id)
+	if not entry is Dictionary or _level_of(skill_id) <= 0:
+		_keepium_message = "Auto-vullen: zet eerst punten in deze skill."
+		_update_popup()
+		return
+	if bool(entry.get("keepium_auto", false)):
+		entry.erase("keepium_auto")
+		_keepium_message = "Auto-vullen uit."
+	else:
+		entry["keepium_auto"] = true
+		_keepium_message = "Auto-vullen aan."
+		if not bool(entry.get("keepium", false)):
+			if current_meta.try_spend("keepium", SkillDecay.keepium_cost(skill_id)):
+				entry["keepium"] = true
+				_keepium_message += " Slot meteen gevuld."
+			else:
+				_keepium_message += " Nu niet genoeg keepium; na de volgende run opnieuw geprobeerd."
+	_save_meta()
+	SkillEffects.refresh_from_save()
+	update_skill_tree_visuals()
+	_update_popup()
+
+
 func _keepium_text(skill_id: String) -> String:
 	var cost: int = SkillDecay.keepium_cost(skill_id)
 	var state: String = "gevuld" if _has_keepium(skill_id) else "leeg"
 	var how: String = "K, Shift+klik of driehoek"
+	var entry: Variant = current_meta.skills_data.get(skill_id)
+	var auto_on: bool = entry is Dictionary and bool(entry.get("keepium_auto", false))
 	var text: String = "Keepium-slot: %s (%d keepium; %s). Normal: loopt na de run niet terug. Hard: loopt langzamer terug." % [state, cost, how]
+	text += "\nAuto-vullen: %s (L, Ctrl+klik of vierkantje)." % ("aan" if auto_on else "uit")
 	if _keepium_message != "":
 		text += "\n" + _keepium_message
 	return text
+
+
+# --- EENMALIG VRIJSPELEN (Daan, 28 nov) ---
+# De valuta-kolommen op de skill-rij (olrite, metal, biomass ... dezelfde id's als LootResources)
+# zijn de eenmalige vrijspeelprijs. Klik op een zichtbare, nog niet vrijgespeelde skill = betalen.
+# Daarna is hij ontdekt en kun je er punten in zetten. Geen prijs = altijd vrijgespeeld.
+# Ontwikkelaarsnotitie: boss_drop_token staat ook in die groep, maar is (nog) geen grondstof in de
+# kluis; die kolom telt pas mee als er een loot-rij boss_drop_token komt.
+
+func _unlock_cost(skill_id: String) -> Dictionary:
+	var out: Dictionary = {}
+	for id in LootResources.ids():
+		var amount: int = roundi(Ssot.get_number(skill_id, str(id), 0.0))
+		if amount > 0:
+			out[str(id)] = amount
+	return out
+
+
+func _is_unlocked(skill_id: String) -> bool:
+	return current_meta.unlocked_skills.has(skill_id) or current_meta.discovered_skills.has(skill_id) \
+			or _unlock_cost(skill_id).is_empty()
+
+
+func _try_unlock(skill_id: String) -> void:
+	var cost: Dictionary = _unlock_cost(skill_id)
+	# Eerst alles controleren, dan pas afschrijven: nooit half betalen.
+	for id in cost:
+		if current_meta.get_amount(id) < int(cost[id]):
+			_keepium_message = "Niet genoeg %s om vrij te spelen." % LootResources.display_name(id)
+			_update_popup()
+			return
+	for id in cost:
+		current_meta.try_spend(id, int(cost[id]))
+	current_meta.unlocked_skills.append(skill_id)
+	if not current_meta.discovered_skills.has(skill_id):
+		current_meta.discovered_skills.append(skill_id)
+	_keepium_message = "Vrijgespeeld! Klik opnieuw om punten te zetten."
+	print("SKILL TREE: vrijgespeeld: ", skill_id, " voor ", cost)
+	_save_meta()
+	update_skill_tree_visuals()
+	_update_popup()
+
+
+func _cost_list_text(cost: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for id in cost:
+		parts.append("%d %s" % [cost[id], LootResources.display_name(id)])
+	return ", ".join(parts)
 
 
 ## Prijs uit de SSOT-kolom fill_costs_per_point: "grondstof:prijs per level", bijvoorbeeld "olrite:5".
@@ -382,9 +474,12 @@ func _update_popup() -> void:
 		info = Ssot.get_text(_hovered_id, "skill_pop_up_info", Ssot.get_text(_hovered_id, "description", ""))
 	else:
 		title = "Onbekende skill"
-		info = "Zet er een punt in om te ontdekken wat dit is."
-	if not node.buyable:
-		info += "\nNog niet te koop: zet eerst punten in de skill waar deze aan vastzit."
+		info = "Zet er een punt in om te ontdekken wat dit is." if _is_unlocked(_hovered_id) \
+				else "Speel hem vrij om te ontdekken wat dit is."
+	if not _is_unlocked(_hovered_id):
+		cost_text = "Vrijspelen (eenmalig): %s. Klik om vrij te spelen." % _cost_list_text(_unlock_cost(_hovered_id))
+		if _keepium_message != "":
+			cost_text += "\n" + _keepium_message
 	if is_instance_valid(popup_title):
 		popup_title.text = title
 	if node.discovered:

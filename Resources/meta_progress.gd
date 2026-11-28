@@ -18,6 +18,10 @@ class_name MetaProgress
 ## Skills die ooit gekocht zijn in deze save. Die zie je in de boom; de rest is een zwart vakje.
 ## Blijft staan, ook als de skill door verval weer op 0 komt.
 @export var discovered_skills: Array = []
+## Skills waarvan de eenmalige vrijspeelprijs betaald is (valuta-kolommen olrite, metal ... op de
+## skill-rij). Pas dan kun je er punten in zetten. Skills zonder prijs zijn altijd vrijgespeeld;
+## ontdekte skills uit oudere saves tellen ook als vrijgespeeld.
+@export var unlocked_skills: Array = []
 
 # --- VOORTGANG VAN DEZE SAVE ---
 ## Hoe vaak de boss in deze save verslagen is. Bepaalt later hoe groot de wereld wordt
