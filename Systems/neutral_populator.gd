@@ -10,7 +10,7 @@ class_name NeutralPopulator
 ##   neutral_size_min / neutral_size_max   formaat (1 = gewoon); kleine formaten komen vaker voor
 ##   neutral_count_min / neutral_count_max asteroïden: hoeveel er in totaal in de kamer liggen
 ##   neutral_spawn_shapes   asteroïden: vormen met kansen, bijv. "hoop:0.4/baan:0.3/alleen:0.3"
-##   neutral_drift_chance   asteroïden: kans dat een groepje vanaf het begin beweegt
+##   neutral_drift_chance   asteroïden: kans dat een losse asteroïde vanaf het begin beweegt (hoopjes en banen staan stil)
 ##   neutral_drift_speed    asteroïden: hoogste beginsnelheid (pixels/s)
 ##   neutral_orbit_size     komeet: breedte/hoogte van de ellips als deel van de kamer, bijv. "1.4/0.8"
 ##                          (groter dan 1 = de baan loopt buiten de kamer en komt terug)
@@ -89,7 +89,8 @@ static func _place_asteroids(parent: Node, ring: int, room: int) -> void:
 			"baan": group = rng.randi_range(8, 18)  # gordel/muur: lang en soms dubbel
 		group = mini(group, total - index)
 		var drift := Vector2.ZERO
-		if rng.randf() < Ssot.get_number(ASTEROID_ROW, "neutral_drift_chance", 0.3):
+		# Daan (28 nov): structuren (hoop, baan) staan stil; alleen losse asteroïden mogen drijven.
+		if shape == "alleen" and rng.randf() < Ssot.get_number(ASTEROID_ROW, "neutral_drift_chance", 0.3):
 			drift = Vector2.RIGHT.rotated(rng.randf() * TAU) * Ssot.get_number(ASTEROID_ROW, "neutral_drift_speed", 80.0) * rng.randf_range(0.3, 1.0)
 		var points: Array = _shape_points(rng, shape, group, area)
 		for point in points:
