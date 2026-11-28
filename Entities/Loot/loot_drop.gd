@@ -314,6 +314,16 @@ func _poke() -> void:
 	_sleep_check_timer = randf() * SLEEP_CHECK
 
 
+## Een duw van buitenaf (bijvoorbeeld een zwart gat): wakker worden en meebewegen.
+func external_push(push: Vector2) -> void:
+	if _merging or not push.is_finite():
+		return
+	if _asleep:
+		_wake()
+		_resting = false
+	velocity += push
+
+
 func _wake() -> void:
 	_asleep = false
 	_gather_dir = Vector2.ZERO

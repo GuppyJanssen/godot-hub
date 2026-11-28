@@ -1,0 +1,317 @@
+class_name NeutralPopulator
+## NeutralPopulator – zet de neutrals van een kamer neer: asteroïden, kometen en zwarte gaten.
+##
+## Geen autoload nodig. game_room.gd roept NeutralPopulator.populate(...) aan bij het laden, na de
+## fabrieken en vóór het terugzetten van bewaarde objecten.
+##
+## SSOT, per rij (neutral_asteroid, neutral_comet, neutral_black_hole):
+##   neutral_room_chance    kans dat deze soort in een kamer voorkomt (0 t/m 1)
+##   neutral_min_ring       vanaf welke ring (de polen doen nooit mee)
+##   neutral_size_min / neutral_size_max   formaat (1 = gewoon); kleine formaten komen vaker voor
+##   neutral_count_min / neutral_count_max asteroïden: hoeveel er in totaal in de kamer liggen
+##   neutral_spawn_shapes   asteroïden: vormen met kansen, bijv. "hoop:0.4/baan:0.3/alleen:0.3"
+##   neutral_drift_chance   asteroïden: kans dat een groepje vanaf het begin beweegt
+##   neutral_drift_speed    asteroïden: hoogste beginsnelheid (pixels/s)
+##   neutral_orbit_size     komeet: breedte/hoogte van de ellips als deel van de kamer, bijv. "1.4/0.8"
+##                          (groter dan 1 = de baan loopt buiten de kamer en komt terug)
+##   neutral_orbit_speed    komeet: snelheid langs de baan (pixels/s)
+##
+## Regels (Daan, 27 nov):
+## - Vast per kamer via de seed van de run. Asteroïden en kometen worden alleen de EERSTE keer
+##   neergezet (daarna onthoudt de kamer ze zelf, ook wat kapot is). Zwarte gaten komen elke keer
+##   uit de seed (ze bewegen niet en gaan niet kapot).
+## - Het zwarte gat van een kamer ernaast is hier al zwak te voelen (neutral_neighbor_pull).
+## - Neutrals doen niet mee in de factie-oorlog en tellen niet voor "kamer leeg".
+##
+## Ontwikkelaarsnotities: aparte seeds per soort (room_seed met een eigen 'generation'), zodat een
+## nieuwe soort de plekken van de andere niet verschuift.
+
+const ASTEROID_ROW := "neutral_asteroid"
+const COMET_ROW := "neutral_comet"
+const HOLE_ROW := "neutral_black_hole"
+const HOLE_SCENE := "res://Entities/Neutrals/black_hole.tscn"
+const DONE_KEY := "neutrals_done"
+const SEED_ASTEROIDS := 7001
+const SEED_COMET := 7002
+const SEED_HOLE := 7003
+## Rand van de kamer waar niets spawnt, en hoe vaak we een vrije plek proberen.
+const MARGIN := 160.0
+const PLACE_TRIES := 8
+
+
+static func populate(parent: Node, ring: int, room: int) -> void:
+	if parent == null or LevelManager.in_test_room:
+		return
+	_place_black_holes(parent, ring, room)
+	if RunState.get_room_change(ring, room, DONE_KEY, false):
+		return
+	RunState.set_room_change(ring, room, DONE_KEY, true)
+	_place_asteroids(parent, ring, room)
+	_place_comet(parent, ring, room)
+
+
+## Mag deze soort op deze ring? Nooit op de polen.
+static func allowed(row: String, ring: int) -> bool:
+	var last: int = LevelManager.LAYER_WIDTHS.size() - 1
+	if ring <= 0 or ring >= last:
+		return false
+	return ring >= roundi(Ssot.get_number(row, "neutral_min_ring", 1.0))
+
+
+static func _size(rng: RandomNumberGenerator, row: String) -> float:
+	var low: float = maxf(0.1, Ssot.get_number(row, "neutral_size_min", 1.0))
+	var high: float = maxf(low, Ssot.get_number(row, "neutral_size_max", low))
+	return lerpf(low, high, pow(rng.randf(), 1.7))  # kleine formaten vaker
+
+
+# --- ASTEROÏDEN ---
+
+static func _place_asteroids(parent: Node, ring: int, room: int) -> void:
+	if not allowed(ASTEROID_ROW, ring):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RunState.room_seed(ring, room, SEED_ASTEROIDS)
+	if rng.randf() >= Ssot.get_number(ASTEROID_ROW, "neutral_room_chance", 0.5):
+		return
+	var low: int = maxi(0, roundi(Ssot.get_number(ASTEROID_ROW, "neutral_count_min", 4.0)))
+	var high: int = maxi(low, roundi(Ssot.get_number(ASTEROID_ROW, "neutral_count_max", 14.0)))
+	var total: int = mini(rng.randi_range(low, high), 200)
+	var shapes: Dictionary = _parse_shapes(Ssot.get_text(ASTEROID_ROW, "neutral_spawn_shapes", "hoop:0.4/baan:0.3/alleen:0.3"))
+	var area: Rect2 = _area()
+	var placed: Array = []   # [positie, straal]
+	var index: int = 0
+	while index < total:
+		var shape: String = _pick_shape(rng, shapes)
+		var group: int = 1
+		match shape:
+			"hoop": group = rng.randi_range(3, 7)
+			"baan": group = rng.randi_range(4, 9)
+		group = mini(group, total - index)
+		var drift := Vector2.ZERO
+		if rng.randf() < Ssot.get_number(ASTEROID_ROW, "neutral_drift_chance", 0.3):
+			drift = Vector2.RIGHT.rotated(rng.randf() * TAU) * Ssot.get_number(ASTEROID_ROW, "neutral_drift_speed", 80.0) * rng.randf_range(0.3, 1.0)
+		var points: Array = _shape_points(rng, shape, group, area)
+		for point in points:
+			var size: float = _size(rng, ASTEROID_ROW)
+			var spot: Vector2 = _free_spot(rng, point, size * NeutralBody.BASE_RADIUS, placed, area)
+			if spot == Vector2.INF:
+				continue
+			placed.append([spot, size * NeutralBody.BASE_RADIUS])
+			_spawn_body(parent, "asteroid", size, "neutral_ast_%d" % index, spot, drift, rng.randi(), {})
+			index += 1
+		if points.is_empty():
+			index += 1  # veiligheid: nooit vastlopen
+
+
+static func _shape_points(rng: RandomNumberGenerator, shape: String, count: int, area: Rect2) -> Array:
+	var points: Array = []
+	var center := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+	match shape:
+		"hoop":
+			for i in count:
+				points.append(center + Vector2(rng.randfn(0.0, 90.0), rng.randfn(0.0, 90.0)))
+		"baan":
+			var length: float = rng.randf_range(450.0, 1100.0)
+			var dir: Vector2 = Vector2.RIGHT.rotated(rng.randf() * TAU)
+			var start: Vector2 = center - dir * length * 0.5
+			for i in count:
+				var along: float = (float(i) + 0.5) / count
+				points.append(start + dir * length * along + dir.orthogonal() * rng.randf_range(-35.0, 35.0))
+		_:
+			for i in count:
+				points.append(Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y)))
+	return points
+
+
+## Een plek bij 'wanted' die niet overlapt met wat er al ligt en niet in het vrije midden van de
+## kamer ligt (daar komt de speler binnen). Lukt het niet: Vector2.INF.
+static func _free_spot(rng: RandomNumberGenerator, wanted: Vector2, radius: float, placed: Array, area: Rect2) -> Vector2:
+	var free_center: float = Ssot.get_number("world", "room_center_free_radius", 220.0)
+	var mid: Vector2 = RoomBounds.center()
+	var spot: Vector2 = wanted
+	for attempt in PLACE_TRIES:
+		spot = Vector2(clampf(spot.x, area.position.x, area.end.x), clampf(spot.y, area.position.y, area.end.y))
+		var ok: bool = spot.distance_to(mid) > free_center + radius
+		if ok:
+			for other in placed:
+				if spot.distance_to(other[0]) < radius + float(other[1]) + 6.0:
+					ok = false
+					break
+		if ok:
+			return spot
+		spot = wanted + Vector2(rng.randfn(0.0, 60.0 + radius), rng.randfn(0.0, 60.0 + radius))
+	return Vector2.INF
+
+
+static func _parse_shapes(text: String) -> Dictionary:
+	var out: Dictionary = {}
+	for part in text.split("/", false):
+		var pair: PackedStringArray = part.split(":", false)
+		if pair.size() != 2:
+			continue
+		var value: String = pair[1].strip_edges().replace(",", ".")
+		var key: String = pair[0].strip_edges().to_lower()
+		if value.is_valid_float() and key in ["hoop", "baan", "alleen"]:
+			out[key] = maxf(0.0, value.to_float())
+	if out.is_empty():
+		out = {"alleen": 1.0}
+	return out
+
+
+static func _pick_shape(rng: RandomNumberGenerator, shapes: Dictionary) -> String:
+	var total: float = 0.0
+	for key in shapes:
+		total += float(shapes[key])
+	if total <= 0.0:
+		return "alleen"
+	var roll: float = rng.randf() * total
+	for key in shapes:
+		roll -= float(shapes[key])
+		if roll <= 0.0:
+			return key
+	return "alleen"
+
+
+# --- KOMEET ---
+
+static func _place_comet(parent: Node, ring: int, room: int) -> void:
+	if not allowed(COMET_ROW, ring):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RunState.room_seed(ring, room, SEED_COMET)
+	if rng.randf() >= Ssot.get_number(COMET_ROW, "neutral_room_chance", 0.06):
+		return
+	var room_size: Vector2 = RoomBounds.size()
+	var scale: Vector2 = _parse_pair(Ssot.get_text(COMET_ROW, "neutral_orbit_size", "1.4/0.8"), Vector2(1.4, 0.8))
+	var a: float = clampf(scale.x, 0.1, 4.0) * room_size.x * 0.5
+	var b: float = clampf(scale.y, 0.1, 4.0) * room_size.y * 0.5
+	var center: Vector2 = RoomBounds.center() + Vector2(rng.randf_range(-0.2, 0.2) * room_size.x, rng.randf_range(-0.2, 0.2) * room_size.y)
+	var speed: float = maxf(1.0, Ssot.get_number(COMET_ROW, "neutral_orbit_speed", 120.0))
+	var orbit: Dictionary = {
+		"cx": center.x, "cy": center.y, "a": a, "b": b,
+		"rot": rng.randf_range(-0.6, 0.6), "t": rng.randf() * TAU,
+		"w": speed / maxf(1.0, (a + b) * 0.5) * (1.0 if rng.randf() < 0.5 else -1.0),
+	}
+	_spawn_body(parent, "comet", _size(rng, COMET_ROW), "neutral_comet", NeutralBody.orbit_point(orbit, float(orbit["t"])), Vector2.ZERO, rng.randi(), orbit)
+
+
+static func _parse_pair(text: String, fallback: Vector2) -> Vector2:
+	var parts: PackedStringArray = text.split("/", false)
+	if parts.size() != 2:
+		return fallback
+	var x: String = parts[0].strip_edges().replace(",", ".")
+	var y: String = parts[1].strip_edges().replace(",", ".")
+	if not x.is_valid_float() or not y.is_valid_float():
+		return fallback
+	return Vector2(x.to_float(), y.to_float())
+
+
+static func _spawn_body(parent: Node, kind: String, size: float, unit_name: String, at: Vector2, drift: Vector2, shape_seed: int, orbit: Dictionary) -> void:
+	var packed: PackedScene = load(NeutralBody.SCENE_PATH) as PackedScene
+	if packed == null:
+		push_warning("NeutralPopulator: %s ontbreekt." % NeutralBody.SCENE_PATH)
+		return
+	var body := packed.instantiate() as NeutralBody
+	if body == null:
+		return
+	body.setup(kind, size, shape_seed)
+	body.name = unit_name
+	body.position = at
+	body.velocity = drift
+	body.orbit = orbit
+	parent.add_child(body)
+
+
+# --- ZWARTE GATEN ---
+
+## Het zwarte gat van een kamer (uit de seed), of {} als er geen is: {"pos": Vector2, "size": float}.
+static func black_hole_at(ring: int, room: int) -> Dictionary:
+	if not allowed(HOLE_ROW, ring):
+		return {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RunState.room_seed(ring, room, SEED_HOLE)
+	if rng.randf() >= Ssot.get_number(HOLE_ROW, "neutral_room_chance", 0.04):
+		return {}
+	var area: Rect2 = _area().grow(-140.0)
+	var pos := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+	return {"pos": pos, "size": _size(rng, HOLE_ROW)}
+
+
+static func _place_black_holes(parent: Node, ring: int, room: int) -> void:
+	var own: Dictionary = black_hole_at(ring, room)
+	if not own.is_empty():
+		_spawn_hole(parent, own["pos"], float(own["size"]), false, 1.0)
+	var factor: float = clampf(Ssot.get_number(HOLE_ROW, "neutral_neighbor_pull", 0.3), 0.0, 1.0)
+	if factor <= 0.0:
+		return
+	var room_size: Vector2 = RoomBounds.size()
+	var offsets: Dictionary = {
+		"left": Vector2(-room_size.x, 0.0), "right": Vector2(room_size.x, 0.0),
+		"up": Vector2(0.0, -room_size.y), "down": Vector2(0.0, room_size.y),
+	}
+	for side in offsets:
+		var other: Dictionary = neighbor_room(ring, room, side, room_size.x * 0.5)
+		if other.is_empty() or (int(other["ring"]) == ring and int(other["room"]) == room):
+			continue
+		var hole: Dictionary = black_hole_at(int(other["ring"]), int(other["room"]))
+		if not hole.is_empty():
+			_spawn_hole(parent, hole["pos"] + offsets[side], float(hole["size"]), true, factor)
+
+
+static func _spawn_hole(parent: Node, at: Vector2, size: float, ghost: bool, factor: float) -> void:
+	var packed: PackedScene = load(HOLE_SCENE) as PackedScene
+	if packed == null:
+		push_warning("NeutralPopulator: %s ontbreekt." % HOLE_SCENE)
+		return
+	var hole := packed.instantiate() as BlackHole
+	if hole == null:
+		return
+	hole.setup(size, ghost, factor)
+	hole.position = at
+	parent.add_child(hole)
+
+
+# --- HULP ---
+
+## Na move_and_slide van de speler of een vijand: duw de asteroïden waar hij tegenaan vloog.
+## 'pre_slide' = de snelheid vóór move_and_slide (die maakt hem kleiner bij een botsing).
+static func push_neutrals(body: CharacterBody2D, pre_slide: Vector2) -> void:
+	for i in body.get_slide_collision_count():
+		var hit: KinematicCollision2D = body.get_slide_collision(i)
+		var other: Object = hit.get_collider()
+		if other is NeutralBody:
+			var approach: float = maxf(0.0, -pre_slide.dot(hit.get_normal()))
+			if approach > 0.0:
+				other.push_by(-hit.get_normal() * approach)
+
+
+static func _area() -> Rect2:
+	var room_size: Vector2 = RoomBounds.size()
+	return Rect2(Vector2(MARGIN, MARGIN), (room_size - Vector2(MARGIN, MARGIN) * 2.0).max(Vector2(1.0, 1.0)))
+
+
+## Welke kamer ligt aan die kant? {"ring", "room"}, of {} als daar niets is.
+## Links/rechts: zelfde ring (rondom). Omhoog/omlaag: de ring erboven/eronder, met dezelfde
+## rekenregel als de speler (bredere ring: twee kamers boven elke kamer, x bepaalt welke).
+static func neighbor_room(ring: int, room: int, side: String, x: float) -> Dictionary:
+	var widths: Array = LevelManager.LAYER_WIDTHS
+	if ring < 0 or ring >= widths.size():
+		return {}
+	var width: int = int(widths[ring])
+	match side:
+		"left":
+			return {"ring": ring, "room": posmod(room - 1, width)}
+		"right":
+			return {"ring": ring, "room": posmod(room + 1, width)}
+		"up", "down":
+			var to: int = ring + (1 if side == "up" else -1)
+			if to < 0 or to >= widths.size():
+				return {}
+			var to_width: int = int(widths[to])
+			var index: int = room
+			if to_width > width:
+				index = room * 2 + (1 if x >= RoomBounds.size().x * 0.5 else 0)
+			elif to_width < width:
+				index = floori(room / 2.0)
+			return {"ring": to, "room": clampi(index, 0, to_width - 1)}
+	return {}

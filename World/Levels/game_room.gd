@@ -146,6 +146,8 @@ func _ready() -> void:
 		# Eerst dit, dan pas terugzetten: bestaande fabrieken halen hun gegevens zelf op.
 		var factory_parent: Node = get_node_or_null("Body's/spawner")
 		RoomPopulator.populate(factory_parent if factory_parent != null else self, my_layer, my_room)
+		# Neutrals (asteroïden, kometen, zwarte gaten): ook vóór het terugzetten, zie NeutralPopulator.
+		NeutralPopulator.populate(self, my_layer, my_room)
 
 		# Leg de loot en de vijanden terug zoals ze waren toen je deze kamer verliet.
 		_restore_room()

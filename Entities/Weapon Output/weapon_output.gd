@@ -184,9 +184,11 @@ func _on_area_entered(area: Area2D) -> void:
 
 func _on_body_entered(body: Node2D) -> void:
 	if not is_instance_valid(body): return
-	if from_enemy and not TargetPicker.is_hostile_to(shooter_faction, body):
+	# Neutrals (asteroïden, kometen) worden door iedereen geraakt; ze vangen dus ook kogels op.
+	var neutral: bool = body.is_in_group("neutrals")
+	if from_enemy and not neutral and not TargetPicker.is_hostile_to(shooter_faction, body):
 		return  # vijandkogels gaan door de eigen factie heen (en raken niets zonder factie)
-	if body.is_in_group("targets") or body.is_in_group("Enemies") or body.is_in_group("enemies"):
+	if neutral or body.is_in_group("targets") or body.is_in_group("Enemies") or body.is_in_group("enemies"):
 		if _hit_ids.has(body.get_instance_id()):
 			return  # dit doel is al geraakt (pierce/bounce)
 		_hit_ids[body.get_instance_id()] = true
@@ -248,7 +250,7 @@ func _explode() -> void:
 		if shooter_faction == "":
 			return
 	var victims: Dictionary = {}
-	for node in get_tree().get_nodes_in_group("targets") + get_tree().get_nodes_in_group("enemies"):
+	for node in get_tree().get_nodes_in_group("targets") + get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("neutrals"):
 		if victims.has(node) or not node is Node2D or not node.has_method("take_damage"):
 			continue
 		# Vijandbom: friendly fire, dus ook de eigen factie (de schutter heeft vooraf gekeken of het

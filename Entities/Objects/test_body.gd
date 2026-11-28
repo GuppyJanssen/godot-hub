@@ -773,7 +773,9 @@ func _physics_process(delta: float) -> void:
 	
 	# Terugstoot (kogels, rammen) bovenop de eigen beweging, zodat de besturing hem niet meteen opeet.
 	velocity += _knockback
+	var pre_slide: Vector2 = velocity
 	move_and_slide()
+	NeutralPopulator.push_neutrals(self, pre_slide)
 	velocity -= _knockback
 	_knockback = _knockback.move_toward(Vector2.ZERO, maxf(friction, 1.0) * delta)
 	# Kamikaze die toch tegen de speler of een vijand botst: meteen ontploffen.
@@ -938,7 +940,7 @@ func _explode() -> void:
 		flash.global_position = center
 	
 	var victims: Array = []
-	for node in get_tree().get_nodes_in_group("targets") + get_tree().get_nodes_in_group("enemies"):
+	for node in get_tree().get_nodes_in_group("targets") + get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("neutrals"):
 		if node == self or victims.has(node) or not node is Node2D or not node.has_method("take_damage"):
 			continue
 		if node.global_position.distance_to(center) <= explosion_radius:

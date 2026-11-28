@@ -1,0 +1,440 @@
+class_name NeutralBody
+extends CharacterBody2D
+## NeutralBody – asteroïden en kometen. Neutraal: geen factie, doet niet mee in de oorlog en telt
+## niet mee voor "kamer leeg". Eén script voor allebei; 'kind' is "asteroid" of "comet".
+##
+## Alles uit de SSOT-rij neutral_asteroid of neutral_comet (spawnen: NeutralPopulator):
+##   max_health                health bij formaat 1 (groeit mee met het formaat)
+##   base_damage               schade als hij met base_speed tegen iets aan komt, bij formaat 1
+##   base_speed                de "normale" botssnelheid voor base_damage (sneller = meer schade)
+##   base_damage_type          damage type (physical)
+##   neutral_damage_min_speed  langzamer dan dit (in de richting van wat hij raakt): geen schade
+##   neutral_knockback_resist  hoe moeilijk hij weg te duwen/schieten is, per eenheid formaat
+##   neutral_cohesion          asteroïden: hoe sterk ze naar hun buren trekken (pixels/s²)
+##   neutral_split_min_size    asteroïden: vanaf dit formaat valt hij bij kapotgaan uiteen
+##   neutral_count_max         asteroïden: ook de grens voor uiteenvallen (x3 per kamer)
+##   neutral_loot_chance       kans op loot als hij kapotgaat (komeet: 1 = altijd)
+##   base_loot_drop / loot_drop_max   aantal blokjes bij formaat 1 (groter = meer)
+##   loot_drop_type            gewone grondstof (metal)
+##   faction_loot_chance       per blokje de kans dat het factie-loot is (driehoek 1: a, b of c)
+##   loot_splatter_spread      komeet: hoe breed de loot uitsmeert langs de baan (graden)
+##
+## Gedrag (Daan, 27 nov):
+## - Schade alleen met vaart: de voorkant (de kant waar hij heen gaat) doet schade, afhankelijk van
+##   formaat en snelheid. Stilhangen of heel langzaam = geen schade.
+## - Duwen kan (speler en vijanden). Groter = zwaarder en meer knockback-resistentie.
+## - Asteroïden trekken lichtjes naar elkaar toe (minder vaak gecheckt dan loot) en vormen obstakels.
+## - Een asteroïde die de kamer uit vliegt, komt in de kamer ernaast terecht (RunState).
+## - Komeet: vaste ellipsbaan (mag buiten de kamer lopen en komt dan terug), bijna niet weg te
+##   schieten, gaat eerder kapot; de loot volgt eerst de baan en smeert een beetje uit.
+##
+## Ontwikkelaarsnotities:
+## - Getekend met _draw (geen sprite nodig); Maik kan later een sprite eronder hangen.
+## - Onthouden via de groep "saveable" (get_run_id / get_run_state / apply_run_state).
+## - Alle waarden uit een save worden begrensd (_clean_*), zodat een aangepaste save niets kan breken.
+
+const SCENE_PATH := "res://Entities/Neutrals/neutral_body.tscn"
+const ROWS := {"asteroid": "neutral_asteroid", "comet": "neutral_comet"}
+## Straal in pixels bij formaat 1.
+const BASE_RADIUS := 22.0
+## Technische grenzen (geen gameplay-waarden): veiligheid en prestaties.
+const MAX_SPEED := 1400.0
+const MIN_SIZE := 0.1
+const MAX_SIZE := 20.0
+const HIT_COOLDOWN := 0.4        # seconden voordat hij hetzelfde doel opnieuw kan raken
+const COHESION_INTERVAL := 0.3   # hoe vaak een asteroïde naar zijn buren kijkt
+const COHESION_RANGE := 220.0    # + 60 per eenheid formaat
+const EXIT_MARGIN := 30.0        # zo ver buiten de kamer = naar de kamer ernaast
+const TRAIL_POINTS := 22
+const RESTITUTION := 0.5         # hoe veerkrachtig asteroïden tegen elkaar botsen
+
+var kind: String = "asteroid"
+var size: float = 1.0
+var shape_seed: int = 0
+var hp: float = 1.0
+## Komeet: middelpunt (cx, cy), halve assen (a, b), draaiing (rot), plek op de baan (t), hoeksnelheid (w).
+var orbit: Dictionary = {}
+
+var _max_hp: float = 1.0
+var _hit_times: Dictionary = {}
+var _cohesion_left: float = 0.0
+var _trail: PackedVector2Array = PackedVector2Array()
+var _outline: PackedVector2Array = PackedVector2Array()
+var _dead: bool = false
+var _flash: float = 0.0
+
+
+## Zet soort, formaat en vorm vóór add_child.
+func setup(new_kind: String, new_size: float, new_shape_seed: int) -> void:
+	kind = new_kind if ROWS.has(new_kind) else "asteroid"
+	size = clampf(new_size, MIN_SIZE, MAX_SIZE)
+	shape_seed = new_shape_seed
+	_max_hp = maxf(1.0, _num("max_health", 30.0) * size)
+	hp = _max_hp
+
+
+func _ready() -> void:
+	add_to_group("neutrals")
+	add_to_group("saveable")
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	_max_hp = maxf(1.0, _num("max_health", 30.0) * size)
+	hp = clampf(hp, 0.0, _max_hp) if hp > 0.0 else _max_hp
+	var circle := CircleShape2D.new()
+	circle.radius = radius()
+	var shape := CollisionShape2D.new()
+	shape.shape = circle
+	add_child(shape)
+	_build_outline()
+	_cohesion_left = randf() * COHESION_INTERVAL
+	z_index = -5
+
+
+func radius() -> float:
+	return BASE_RADIUS * size
+
+
+func mass() -> float:
+	return size * size
+
+
+## Hoe moeilijk weg te duwen: minstens 1 (een duw komt dan helemaal aan).
+func resistance() -> float:
+	return maxf(1.0, _num("neutral_knockback_resist", 1.0) * size)
+
+
+func _num(column: String, fallback: float) -> float:
+	return Ssot.get_number(ROWS[kind], column, fallback)
+
+
+# --- BEWEGEN ---
+
+func _physics_process(delta: float) -> void:
+	if _dead or not is_inside_tree():
+		return
+	if kind == "comet":
+		_follow_orbit(delta)
+	else:
+		_cohesion(delta)
+	velocity = velocity.limit_length(MAX_SPEED)
+	var before: Vector2 = velocity
+	move_and_slide()
+	for i in get_slide_collision_count():
+		var hit: KinematicCollision2D = get_slide_collision(i)
+		_on_bump(hit.get_collider(), hit.get_normal(), before)
+	if _flash > 0.0:
+		_flash -= delta
+		modulate = Color(2.5, 2.5, 2.5) if _flash > 0.0 else Color.WHITE
+	if kind == "comet":
+		_trail.append(global_position)
+		if _trail.size() > TRAIL_POINTS:
+			_trail.remove_at(0)
+		queue_redraw()
+	else:
+		_check_room_exit()
+
+
+## Komeet: naar het volgende punt op zijn ellips. Geblokkeerd (bijv. door de speler)? Dan loopt hij
+## achter en haalt hij het weer in.
+func _follow_orbit(delta: float) -> void:
+	if orbit.is_empty() or delta <= 0.0:
+		return
+	orbit["t"] = wrapf(float(orbit["t"]) + float(orbit["w"]) * delta, 0.0, TAU)
+	var target: Vector2 = orbit_point(orbit, float(orbit["t"]))
+	velocity = (target - global_position) / delta
+
+
+static func orbit_point(o: Dictionary, t: float) -> Vector2:
+	var local := Vector2(float(o["a"]) * cos(t), float(o["b"]) * sin(t)).rotated(float(o["rot"]))
+	return Vector2(float(o["cx"]), float(o["cy"])) + local
+
+
+## Asteroïden trekken lichtjes naar het midden van hun buren (niet elk frame: prestaties).
+func _cohesion(delta: float) -> void:
+	_cohesion_left -= delta
+	if _cohesion_left > 0.0:
+		return
+	_cohesion_left = COHESION_INTERVAL
+	var strength: float = _num("neutral_cohesion", 6.0)
+	if strength <= 0.0:
+		return
+	var reach: float = COHESION_RANGE + 60.0 * size
+	var sum := Vector2.ZERO
+	var count: int = 0
+	for other in get_tree().get_nodes_in_group("neutrals"):
+		if other == self or not other is NeutralBody or other.kind != "asteroid":
+			continue
+		var d: float = global_position.distance_to(other.global_position)
+		if d < reach and d > radius() + other.radius():
+			sum += other.global_position
+			count += 1
+	if count > 0:
+		velocity += (sum / count - global_position).normalized() * strength * COHESION_INTERVAL
+
+
+## Na een botsing: tegen een andere asteroïde stuiteren, of schade doen en duwen.
+func _on_bump(other: Object, normal: Vector2, before: Vector2) -> void:
+	if not is_instance_valid(other):
+		return
+	if other is NeutralBody:
+		var n: Vector2 = normal
+		var rel: Vector2 = before - other.velocity
+		var vn: float = rel.dot(n)
+		if vn < 0.0:
+			var j: float = -(1.0 + RESTITUTION) * vn / (1.0 / mass() + 1.0 / other.mass())
+			velocity = before + n * j / mass()
+			if other.kind != "comet":
+				other.velocity -= n * j / other.mass()
+		return
+	# De voorkant raakt: hoe hard komt hij op het doel af?
+	var approach: float = maxf(0.0, -before.dot(normal))
+	if approach <= 0.0:
+		return
+	if kind != "comet":
+		velocity = before + normal * approach * (1.0 + RESTITUTION) / (1.0 + mass())
+	if approach < _num("neutral_damage_min_speed", 60.0) or not other is Node:
+		return
+	var id: int = other.get_instance_id()
+	var now: float = Time.get_ticks_msec() / 1000.0
+	if now - float(_hit_times.get(id, -10.0)) < HIT_COOLDOWN:
+		return
+	_hit_times[id] = now
+	if _hit_times.size() > 32:
+		_hit_times.clear()
+	var reference: float = maxf(1.0, _num("base_speed", 200.0))
+	var amount: float = _num("base_damage", 10.0) * size * approach / reference
+	var type: String = SsotWeapon.normalize_damage_type(Ssot.get_text(ROWS[kind], "base_damage_type", "physical"))
+	if other.has_method("take_damage"):
+		other.take_damage(DamageCalc.scaled(amount, type, other), true, -normal)
+	var push: Vector2 = -normal * approach * minf(mass(), 4.0) * 0.5
+	if other.has_method("apply_knockback"):
+		other.apply_knockback(push)
+	elif "velocity" in other:
+		other.velocity += push
+
+
+## Duw van de speler of een vijand die ertegenaan vliegt (pixels per seconde).
+func push_by(push: Vector2) -> void:
+	if kind == "comet" or not push.is_finite():
+		return
+	velocity += push / resistance()
+
+
+## Kogels en explosies.
+func apply_knockback(push: Vector2) -> void:
+	push_by(push)
+
+
+# --- SCHADE EN KAPOTGAAN ---
+
+func take_damage(amount: float, flash: bool = true, hit_dir: Vector2 = Vector2.ZERO) -> void:
+	if _dead or amount <= 0.0:
+		return
+	hp -= amount
+	if flash:
+		_flash = 0.06
+	if hp <= 0.0:
+		_dead = true
+		remove_from_group("saveable")
+		remove_from_group("neutrals")
+		call_deferred("_break_apart", hit_dir)
+
+
+func _break_apart(hit_dir: Vector2) -> void:
+	if not is_inside_tree() or get_tree().current_scene == null:
+		queue_free()
+		return
+	var parent: Node = get_parent()
+	if kind == "asteroid":
+		_split(parent)
+	_drop_loot(parent, hit_dir)
+	queue_free()
+
+
+## Groot genoeg? Dan uiteenvallen in kleinere stukken, met de rest van de snelheid.
+func _split(parent: Node) -> void:
+	var min_size: float = _num("neutral_split_min_size", 1.0)
+	var pieces: int = 3 if size >= 2.0 else 2
+	var child_size: float = size * 0.62
+	if size < min_size or child_size < MIN_SIZE:
+		return
+	var cap: int = roundi(_num("neutral_count_max", 14.0) * 3.0)
+	if get_tree().get_nodes_in_group("neutrals").size() + pieces > cap:
+		return
+	for i in pieces:
+		var piece := (load(SCENE_PATH) as PackedScene).instantiate() as NeutralBody
+		if piece == null:
+			return
+		piece.setup("asteroid", child_size, shape_seed + i + 1)
+		piece.name = "%s_%d" % [name, i]
+		var out: Vector2 = Vector2.RIGHT.rotated(TAU * i / pieces + randf() * 0.5)
+		piece.position = global_position + out * radius() * 0.6
+		piece.velocity = velocity + out * randf_range(30.0, 90.0)
+		parent.add_child(piece)
+
+
+func _drop_loot(parent: Node, hit_dir: Vector2) -> void:
+	if randf() >= clampf(_num("neutral_loot_chance", 0.25 if kind == "asteroid" else 1.0), 0.0, 1.0):
+		return
+	var low: float = _num("base_loot_drop", 1.0)
+	var high: float = maxf(low, _num("loot_drop_max", 3.0))
+	var total: int = maxi(1, roundi(randf_range(low, high) * size))
+	var share: float = clampf(_num("faction_loot_chance", 0.3), 0.0, 1.0)
+	var faction_count: int = 0
+	for i in total:
+		if randf() < share:
+			faction_count += 1
+	var settings: Dictionary = LootSplatter.default_settings()
+	var dir: Vector2 = hit_dir
+	if kind == "comet":
+		# De loot volgt eerst de baan van de komeet en smeert een beetje uit.
+		dir = velocity.normalized() if velocity.length() > 1.0 else hit_dir
+		var speed: float = clampf(velocity.length(), 80.0, MAX_SPEED)
+		settings["max_speed"] = speed
+		settings["min_speed"] = speed * 0.5
+		settings["spread_degrees"] = _num("loot_splatter_spread", 25.0)
+		settings["drag"] = float(settings["drag"]) * 0.4
+	var metal: String = Ssot.get_text(ROWS[kind], "loot_drop_type", "metal")
+	LootDrops.spawn(parent, global_position, dir, total - faction_count, metal, settings)
+	if faction_count > 0:
+		var faction_loot: String = Ssot.get_text(EnemyStats.faction_row(["a", "b", "c"].pick_random()), "faction_loot_type", "")
+		faction_loot = faction_loot.get_slice("/", 0).strip_edges()
+		if faction_loot == "" or not Ssot.has_row(faction_loot):
+			faction_loot = metal
+		LootDrops.spawn(parent, global_position, dir, faction_count, faction_loot, settings)
+
+
+# --- NAAR DE KAMER ERNAAST ---
+
+func _check_room_exit() -> void:
+	if LevelManager.in_test_room:
+		return
+	var room: Vector2 = RoomBounds.size()
+	var side: String = ""
+	if global_position.x < -EXIT_MARGIN:
+		side = "left"
+	elif global_position.x > room.x + EXIT_MARGIN:
+		side = "right"
+	elif global_position.y < -EXIT_MARGIN:
+		side = "up"
+	elif global_position.y > room.y + EXIT_MARGIN:
+		side = "down"
+	if side == "":
+		return
+	var target: Dictionary = NeutralPopulator.neighbor_room(LevelManager.current_layer, LevelManager.current_room_index, side, global_position.x)
+	var entry: Vector2 = global_position
+	match side:
+		"left": entry.x = room.x - radius()
+		"right": entry.x = radius()
+		"up": entry.y = room.y - radius()
+		"down": entry.y = radius()
+	if target.is_empty():
+		# Geen kamer daar (onder de Zuidpool, boven de Noordpool): terugstuiteren.
+		global_position = Vector2(clampf(global_position.x, 0.0, room.x), clampf(global_position.y, 0.0, room.y))
+		velocity = -velocity * RESTITUTION
+		return
+	if int(target["ring"]) == LevelManager.current_layer and int(target["room"]) == LevelManager.current_room_index:
+		global_position = entry  # pool: rondom naar de andere kant
+		return
+	var data: Dictionary = get_run_state()
+	data["x"] = entry.x
+	data["y"] = entry.y
+	data["scene"] = SCENE_PATH
+	data["name"] = str(name)
+	var units: Dictionary = RunState.get_saved_units(int(target["ring"]), int(target["room"])).duplicate()
+	units[get_run_id()] = data
+	RunState.save_room_snapshot(int(target["ring"]), int(target["room"]), units)
+	_dead = true
+	remove_from_group("saveable")
+	remove_from_group("neutrals")
+	queue_free()
+
+
+# --- ONTHOUDEN ---
+
+func get_run_id() -> String:
+	return str(name)
+
+
+func get_run_state() -> Dictionary:
+	if _dead:
+		return {}
+	var data: Dictionary = {
+		"kind": kind, "size": size, "shape": shape_seed, "hp": hp,
+		"x": global_position.x, "y": global_position.y,
+		"vx": velocity.x, "vy": velocity.y,
+	}
+	if kind == "comet":
+		data["orbit"] = orbit.duplicate()
+	return data
+
+
+func apply_run_state(data: Dictionary) -> void:
+	kind = str(data.get("kind", kind))
+	if not ROWS.has(kind):
+		kind = "asteroid"
+	size = clampf(_clean(data.get("size"), size), MIN_SIZE, MAX_SIZE)
+	shape_seed = int(_clean(data.get("shape"), shape_seed))
+	_max_hp = maxf(1.0, _num("max_health", 30.0) * size)
+	hp = clampf(_clean(data.get("hp"), _max_hp), 1.0, _max_hp)
+	var room := Rect2(Vector2(-400.0, -400.0), RoomBounds.size() + Vector2(800.0, 800.0))
+	var pos := Vector2(_clean(data.get("x"), 0.0), _clean(data.get("y"), 0.0))
+	global_position = pos if room.has_point(pos) else RoomBounds.center()
+	velocity = Vector2(_clean(data.get("vx"), 0.0), _clean(data.get("vy"), 0.0)).limit_length(MAX_SPEED)
+	if kind == "comet":
+		orbit = _clean_orbit(data.get("orbit"))
+		if orbit.is_empty():
+			kind = "asteroid"  # kapotte baan: dan maar een gewone rots
+	if is_inside_tree():
+		for child in get_children():
+			if child is CollisionShape2D and child.shape is CircleShape2D:
+				child.shape.radius = radius()
+		_build_outline()
+
+
+static func _clean(value: Variant, fallback: float) -> float:
+	if value == null:
+		return fallback
+	var n: float = SaveSystem._safe_float(value)
+	return n if is_finite(n) else fallback
+
+
+static func _clean_orbit(value: Variant) -> Dictionary:
+	if not value is Dictionary:
+		return {}
+	var out: Dictionary = {}
+	var limit: float = 20000.0
+	for key in ["cx", "cy", "a", "b", "rot", "t", "w"]:
+		var n: float = _clean(value.get(key), NAN)
+		if not is_finite(n) or absf(n) > limit:
+			return {}
+		out[key] = n
+	out["w"] = clampf(float(out["w"]), -5.0, 5.0)
+	return out
+
+
+# --- TEKENEN ---
+
+func _build_outline() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = shape_seed
+	var points: int = 9 + rng.randi_range(0, 4)
+	_outline = PackedVector2Array()
+	for i in points:
+		var r: float = radius() * rng.randf_range(0.78, 1.08)
+		_outline.append(Vector2.RIGHT.rotated(TAU * i / points) * r)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if _outline.size() < 3:
+		return
+	if kind == "comet":
+		# Staart: de laatste plekken op de baan, steeds vager en dunner.
+		for i in range(1, _trail.size()):
+			var f: float = float(i) / _trail.size()
+			draw_line(to_local(_trail[i - 1]), to_local(_trail[i]), Color(0.6, 0.85, 1.0, 0.35 * f), radius() * 1.4 * f)
+		draw_colored_polygon(_outline, Color(0.78, 0.88, 0.95))
+		draw_polyline(_outline + PackedVector2Array([_outline[0]]), Color(0.45, 0.6, 0.75), 2.0)
+	else:
+		draw_colored_polygon(_outline, Color(0.36, 0.34, 0.33))
+		draw_polyline(_outline + PackedVector2Array([_outline[0]]), Color(0.2, 0.19, 0.18), 2.0)

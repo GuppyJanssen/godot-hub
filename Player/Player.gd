@@ -181,7 +181,10 @@ func _physics_process(delta: float) -> void:
 		velocity = velocity.move_toward(input_dir * current_max_speed, current_accel * delta)
 	else:
 		velocity = velocity.move_toward(Vector2.ZERO, current_friction * delta)
+	var pre_slide: Vector2 = velocity
 	move_and_slide()
+	# Tegen een asteroïde aan vliegen duwt hem weg (zwaardere bewegen minder).
+	NeutralPopulator.push_neutrals(self, pre_slide)
 
 	# 3. Herstel: schild, levens en energie.
 	_regenerate(delta)
