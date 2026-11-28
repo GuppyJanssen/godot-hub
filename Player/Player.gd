@@ -41,6 +41,14 @@ const BODY_RADIUS := 30.0
 ## Het schip is een gedraaide driehoek; alleen dit deel van de omhullende rechthoek telt als raakbaar.
 const HITBOX_SHRINK := 0.7
 var body_radius: float = BODY_RADIUS
+## Duw van buitenaf die blijft hangen en langzaam uitdooft (zwart gat): komt bovenop je eigen
+## besturing, zodat de besturing hem niet meteen opeet. Zie external_push().
+var _drift: Vector2 = Vector2.ZERO
+## Botsingslagen (technisch): de speler botst alleen tegen neutrals (asteroïden, kometen), niet tegen
+## vijanden (daarvoor is de hitbox). Laag 1 = vijanden/gebouwen, 2 = neutrals, 3 = speler.
+const BODY_LAYER := 4
+const NEUTRAL_LAYER := 2
+const MAX_DRIFT := 1500.0
 
 ## Tijd tot het schild weer mag laden (na een treffer).
 var _shield_delay_left: float = 0.0
@@ -66,6 +74,7 @@ func _ready() -> void:
 	var fitted: float = SpriteFit.fit(self, HITBOX_SHRINK)
 	if fitted > 0.0:
 		body_radius = fitted
+	_add_body_shape()
 
 	# 1. Skills (gekocht + run-punten) in Mods zetten, vóór de stats worden uitgerekend.
 	SkillEffects.refresh_from_save()
@@ -109,6 +118,27 @@ func _exit_tree() -> void:
 
 
 # ---------------------------------------------------------------- stats
+
+## Een duw van buitenaf (bijvoorbeeld een zwart gat), in pixels per seconde erbij.
+func external_push(push: Vector2) -> void:
+	if push.is_finite():
+		_drift = (_drift + push).limit_length(MAX_DRIFT)
+
+
+## Een botsvorm voor het schip zelf, zodat je tegen asteroïden aan vliegt (en ze kunt duwen).
+## Alleen tegen neutrals: met vijanden botsen gaat nog steeds via de hitbox (rammen).
+func _add_body_shape() -> void:
+	for child in get_children():
+		if child is CollisionShape2D:
+			return
+	var circle := CircleShape2D.new()
+	circle.radius = maxf(4.0, body_radius * 0.8)
+	var shape := CollisionShape2D.new()
+	shape.shape = circle
+	add_child(shape)
+	collision_layer = BODY_LAYER
+	collision_mask = NEUTRAL_LAYER
+
 
 func _stat(stat_name: String, fallback: float) -> float:
 	return StatCalc.player_value(PLAYER_ROW, stat_name, fallback)
@@ -181,8 +211,12 @@ func _physics_process(delta: float) -> void:
 		velocity = velocity.move_toward(input_dir * current_max_speed, current_accel * delta)
 	else:
 		velocity = velocity.move_toward(Vector2.ZERO, current_friction * delta)
+	velocity += _drift
 	var pre_slide: Vector2 = velocity
 	move_and_slide()
+	velocity -= _drift
+	# De duw van buitenaf dooft langzaam uit (half zo snel als je eigen afremming).
+	_drift = _drift.move_toward(Vector2.ZERO, maxf(current_friction, 1.0) * 0.5 * delta)
 	# Tegen een asteroïde aan vliegen duwt hem weg (zwaardere bewegen minder).
 	NeutralPopulator.push_neutrals(self, pre_slide)
 

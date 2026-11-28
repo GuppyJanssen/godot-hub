@@ -134,6 +134,10 @@ const SHARE_INTERVAL := 1.0
 const LAST_SEEN_REACHED := 40.0
 # De hoeveelste unit van een eeuwige fabriek (-1 = geen eeuwige fabriek). Zet de fabriek.
 var factory_order: int = -1
+## De fabriek waar deze unit vandaan komt (Vector2.INF = geen). Zonder iets te doen blijft hij in de
+## buurt hangen en verdedigt hij die (Daan, 28 nov). Hersenloze units (kamikaze, zoals spores) niet.
+## SSOT world: factory_guard_radius (pixels rond de fabriek).
+var home_position: Vector2 = Vector2.INF
 # Welke factie deze vijand het laatst raakte ("" = de speler of iets neutraals). Voor de loot.
 var _last_hit_by: String = ""
 var _loot_factor: float = 1.0
@@ -154,11 +158,14 @@ func _ready() -> void:
 	# eronder zit als vloer en neemt hij de snelheid van die "vloer" over, waardoor units naar beneden
 	# schoten (Daan, 26 nov). Zo is er geen boven/onder meer.
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	collision_mask |= 2  # ook tegen asteroïden en kometen (laag 2) botsen
 	add_to_group("targets")
 	add_to_group("enemies")
 	if not passive:
 		add_to_group("saveable")  # deze vijand wil onthouden worden (zie game_room.gd)
 	
+	# Eigen sprite per factie/type (SSOT: animation_idle), vóór het passend maken van de hitbox.
+	_apply_unit_sprite()
 	# Hitboxen passend bij de sprite (vóór de grootte uit de SSOT); body_radius volgt mee.
 	var fitted: float = SpriteFit.fit(self)
 	if fitted > 0.0:
@@ -334,6 +341,7 @@ func _remember_player(pos: Vector2) -> void:
 func _broadcast(message: Variant) -> void:
 	if faction == "":
 		return
+	EnemySpawner.signal_activity(faction)  # er gebeurt iets: fabrieken van mijn factie even sneller
 	var delay: float = maxf(0.0, Ssot.get_number("world", "alarm_communication_delay", 2.0))
 	for other in get_tree().get_nodes_in_group("enemies"):
 		if other == self or not other.has_method("hear_message") or not "faction" in other or other.faction != faction:
@@ -530,6 +538,7 @@ func get_run_state() -> Dictionary:
 		"weapon": weapon_id,
 		"shield": shield.current if shield != null else 0.0,
 		"order": factory_order,
+		"home": [home_position.x, home_position.y] if home_position.is_finite() else [],
 		# Momentopname (pauze/opslaan mag geen cheatknop zijn): vaart, lopende wachttijden en
 		# beslissingen. Berichten over vijandige units (nodes) kunnen niet bewaard worden; die
 		# komen na het laden vanzelf opnieuw binnen.
@@ -577,6 +586,9 @@ func apply_run_state(data: Dictionary) -> void:
 	spin = float(data.get("spin", spin))
 	alerted = bool(data.get("alerted", alerted))
 	factory_order = clampi(SaveSystem._safe_int(data.get("order", factory_order)), -1, 1000000)
+	var home: Variant = data.get("home", [])
+	if home is Array and home.size() == 2:
+		home_position = _snap_point(home[0], home[1], Vector2.INF)
 	_apply_snapshot(data)
 
 
@@ -815,9 +827,46 @@ func _wander(delta: float) -> void:
 		_wander_target = Vector2(
 				randf_range(_wander_area().position.x, _wander_area().end.x),
 				randf_range(_wander_area().position.y, _wander_area().end.y))
+		# Bewaker: blijf bij de eigen fabriek, zolang die er nog is (hersenloze units zwerven gewoon).
+		if _guards_home():
+			var guard: float = maxf(40.0, Ssot.get_number("world", "factory_guard_radius", 300.0))
+			_wander_target = _reachable(home_position + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(guard * 0.3, guard))
 		_wander_timer = randf_range(3.0, 6.0)
 	var to_target: Vector2 = (_wander_target - global_position).normalized()
 	velocity = velocity.move_toward(to_target * movement_speed * wander_speed_factor, acceleration * delta)
+
+
+# Sprite uit de SSOT (kolom animation_idle: pad naar het plaatje, bijv. res://Sprites Models/Enemies/
+# cyborg_grunt.png), op de vijand-rij, de factie of het type. Leeg of onveilig pad = de sprite uit de scene.
+func _apply_unit_sprite() -> void:
+	if faction == "":
+		return
+	var path: String = EnemyStats.text(faction, unit_type, "animation_idle", "").strip_edges()
+	if path == "" or not path.begins_with("res://") or ".." in path:
+		return
+	if not (path.ends_with(".png") or path.ends_with(".jpg") or path.ends_with(".webp")) or not ResourceLoader.exists(path):
+		push_warning("Vijand %s/%s: sprite '%s' niet gevonden." % [faction, unit_type, path])
+		return
+	var texture: Texture2D = load(path) as Texture2D
+	if texture == null:
+		return
+	for child in get_children():
+		if child is Sprite2D:
+			child.texture = texture
+			return
+
+
+# Verdedigt deze unit zijn fabriek? Alleen als hij er een heeft, die er nog staat, en hij niet
+# hersenloos is (kamikaze).
+func _guards_home() -> bool:
+	if not home_position.is_finite() or behavior_agro == "kamikaze":
+		return false
+	for node in get_tree().get_nodes_in_group("targets"):
+		if node is EnemySpawner and not node.is_destroyed and node.faction == faction \
+				and node.global_position.distance_to(home_position) < 5.0:
+			return true
+	home_position = Vector2.INF  # fabriek kapot: voortaan vrij zwerven
+	return false
 
 
 # Kijkt of de vijand de speler ziet, of een kogel voorbij ziet komen. Blinde vijanden doen niets.
@@ -890,6 +939,7 @@ func _raise_alarm() -> void:
 		return
 	# Onthouden voor deze kamer, ook voor vijanden die de fabriek hierna nog maakt.
 	RunState.set_room_change(LevelManager.current_layer, LevelManager.current_room_index, "alarm_" + faction, true)
+	EnemySpawner.signal_activity(faction)  # fabrieken van mijn factie maken even sneller units
 	var delay: float = maxf(0.0, Ssot.get_number("world", "alarm_communication_delay", 2.0))
 	for other in get_tree().get_nodes_in_group("enemies"):
 		if other != self and other.has_method("on_alarm") and "faction" in other and other.faction == faction:

@@ -10,7 +10,7 @@ extends Node2D
 ## SSOT-rij neutral_black_hole (formaat 'size' tussen neutral_size_min en neutral_size_max):
 ##   neutral_pull_radius    tot hoe ver hij trekt (pixels, bij formaat 1)
 ##   neutral_pull_strength  trekkracht vlak bij het midden (pixels/s², bij formaat 1); naar de rand
-##                          toe neemt hij af tot 0
+##                          toe neemt hij gelijkmatig af tot 0 (dus ook van ver al merkbaar)
 ##   neutral_swirl          draaikolk: zijwaartse kracht als deel van de trekkracht (0 = recht naar
 ##                          binnen, 1 = even sterk rond als naar binnen)
 ##   neutral_neighbor_pull  deel van de trekkracht dat al in de kamers ernaast te voelen is (0 = niet)
@@ -98,7 +98,7 @@ func _pull(node: Node2D, delta: float) -> void:
 	if dist > _pull_radius or dist < 0.001:
 		return
 	var closeness: float = 1.0 - dist / _pull_radius
-	var accel: float = _strength * closeness * closeness
+	var accel: float = _strength * closeness
 	var dir: Vector2 = to_hole / dist
 	var inside: bool = dist < _core and not ghost
 	# Draaikolk: naar binnen plus rond (tegen de klok in, zoals de schijf draait).
@@ -122,6 +122,8 @@ func _pull(node: Node2D, delta: float) -> void:
 			node.swallow()  # asteroïde in het putje: weg, zonder loot
 			return
 		node.velocity += push
+	elif node.has_method("external_push"):
+		node.external_push(push)  # de speler: een duw die blijft hangen bovenop de besturing
 	elif "velocity" in node:
 		node.velocity += push
 	if inside and _core_dps > 0.0 and node.has_method("take_damage"):

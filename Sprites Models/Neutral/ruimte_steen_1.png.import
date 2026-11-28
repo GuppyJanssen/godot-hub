@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckiml2yit44x2"
-path="res://.godot/imported/ruimte_steen_1.png-c689f5c8396f1562494a8f62912f5446.ctex"
+path="res://.godot/imported/ruimte_steen_1.png-81d1a10a89ba3cee22952422c97b499e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/ruimte_steen_1.png"
-dest_files=["res://.godot/imported/ruimte_steen_1.png-c689f5c8396f1562494a8f62912f5446.ctex"]
+source_file="res://Sprites Models/Neutral/ruimte_steen_1.png"
+dest_files=["res://.godot/imported/ruimte_steen_1.png-81d1a10a89ba3cee22952422c97b499e.ctex"]
 
 [params]
 

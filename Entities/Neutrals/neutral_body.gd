@@ -24,7 +24,7 @@ extends CharacterBody2D
 ##   formaat en snelheid. Stilhangen of heel langzaam = geen schade.
 ## - Duwen kan (speler en vijanden). Groter = zwaarder en meer knockback-resistentie.
 ## - Asteroïden trekken lichtjes naar elkaar toe (minder vaak gecheckt dan loot) en vormen obstakels.
-## - Een asteroïde die de kamer uit vliegt, komt in de kamer ernaast terecht (RunState).
+## - Asteroïden blijven in de kamer: tegen de rand stuiteren ze terug.
 ## - Komeet: vaste ellipsbaan (mag buiten de kamer lopen en komt dan terug), bijna niet weg te
 ##   schieten, gaat eerder kapot; de loot volgt eerst de baan en smeert een beetje uit.
 ##
@@ -46,7 +46,6 @@ const MAX_SIZE := 20.0
 const HIT_COOLDOWN := 0.4        # seconden voordat hij hetzelfde doel opnieuw kan raken
 const COHESION_INTERVAL := 0.3   # hoe vaak een asteroïde naar zijn buren kijkt
 const COHESION_RANGE := 220.0    # + 60 per eenheid formaat
-const EXIT_MARGIN := 30.0        # zo ver buiten de kamer = naar de kamer ernaast
 const TRAIL_POINTS := 22
 const RESTITUTION := 0.5         # hoe veerkrachtig asteroïden tegen elkaar botsen
 const SPRITE_PATH := "res://Sprites Models/Neutral/ruimte_steen_1.png"
@@ -87,6 +86,9 @@ func _ready() -> void:
 	add_to_group("neutrals")
 	add_to_group("saveable")
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	# Laag 2 = neutrals; botst met vijanden/gebouwen (1), andere neutrals (2) en de speler (3).
+	collision_layer = 2
+	collision_mask = 1 | 2 | 4
 	_max_hp = maxf(1.0, _num("max_health", 30.0) * size)
 	hp = clampf(hp, 0.0, _max_hp) if hp > 0.0 else _max_hp
 	var circle := CircleShape2D.new()
@@ -327,50 +329,24 @@ func _drop_loot(parent: Node, hit_dir: Vector2) -> void:
 		LootDrops.spawn(parent, global_position, dir, faction_count, faction_loot, settings)
 
 
-# --- NAAR DE KAMER ERNAAST ---
+# --- BINNEN DE KAMER BLIJVEN ---
 
+## Tegen de rand van de kamer: terugstuiteren (Daan, 28 nov: liever stuiteren dan het beeld uit).
 func _check_room_exit() -> void:
-	if LevelManager.in_test_room:
-		return
 	var room: Vector2 = RoomBounds.size()
-	var side: String = ""
-	if global_position.x < -EXIT_MARGIN:
-		side = "left"
-	elif global_position.x > room.x + EXIT_MARGIN:
-		side = "right"
-	elif global_position.y < -EXIT_MARGIN:
-		side = "up"
-	elif global_position.y > room.y + EXIT_MARGIN:
-		side = "down"
-	if side == "":
-		return
-	var target: Dictionary = NeutralPopulator.neighbor_room(LevelManager.current_layer, LevelManager.current_room_index, side, global_position.x)
-	var entry: Vector2 = global_position
-	match side:
-		"left": entry.x = room.x - radius()
-		"right": entry.x = radius()
-		"up": entry.y = room.y - radius()
-		"down": entry.y = radius()
-	if target.is_empty():
-		# Geen kamer daar (onder de Zuidpool, boven de Noordpool): terugstuiteren.
-		global_position = Vector2(clampf(global_position.x, 0.0, room.x), clampf(global_position.y, 0.0, room.y))
-		velocity = -velocity * RESTITUTION
-		return
-	if int(target["ring"]) == LevelManager.current_layer and int(target["room"]) == LevelManager.current_room_index:
-		global_position = entry  # pool: rondom naar de andere kant
-		return
-	var data: Dictionary = get_run_state()
-	data["x"] = entry.x
-	data["y"] = entry.y
-	data["scene"] = SCENE_PATH
-	data["name"] = str(name)
-	var units: Dictionary = RunState.get_saved_units(int(target["ring"]), int(target["room"])).duplicate()
-	units[get_run_id()] = data
-	RunState.save_room_snapshot(int(target["ring"]), int(target["room"]), units)
-	_dead = true
-	remove_from_group("saveable")
-	remove_from_group("neutrals")
-	queue_free()
+	var r: float = radius()
+	if global_position.x < r:
+		global_position.x = r
+		velocity.x = absf(velocity.x) * RESTITUTION
+	elif global_position.x > room.x - r:
+		global_position.x = room.x - r
+		velocity.x = -absf(velocity.x) * RESTITUTION
+	if global_position.y < r:
+		global_position.y = r
+		velocity.y = absf(velocity.y) * RESTITUTION
+	elif global_position.y > room.y - r:
+		global_position.y = room.y - r
+		velocity.y = -absf(velocity.y) * RESTITUTION
 
 
 # --- ONTHOUDEN ---

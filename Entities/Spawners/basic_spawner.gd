@@ -34,6 +34,12 @@ class_name EnemySpawner
 ## Vijanden per keer (base_spawn_amount in de SSOT). De Inspector-waarde geldt als de SSOT leeg is.
 @export var spawn_per_wave: int = 1
 
+## Productieboost (Daan, 28 nov): krijgt de factie een signaal dat er activiteit is of gevochten
+## wordt (alarm of een bericht over een gespotte vijand), dan maken haar fabrieken in deze kamer een
+## tijdje sneller units. SSOT world: factory_alert_boost (x sneller), factory_alert_duration (seconden).
+## Per factie, voor alle fabrieken in de kamer (static, wordt bij een kamerwissel vanzelf oud).
+static var _alert_until: Dictionary = {}
+
 # Interne variabelen
 var spawner_current_health: float = 150.0
 var enemies_spawned_count: int = 0
@@ -183,11 +189,28 @@ func _physics_process(delta: float) -> void:
 		shield.update(delta)
 
 
+## Een unit van 'for_faction' meldt activiteit (alarm, gevecht): de boost gaat (opnieuw) in.
+static func signal_activity(for_faction: String) -> void:
+	if for_faction == "":
+		return
+	var duration: float = clampf(Ssot.get_number("world", "factory_alert_duration", 0.0), 0.0, 600.0)
+	_alert_until[for_faction] = Time.get_ticks_msec() + int(duration * 1000.0)
+
+
+## De tijd tussen twee keer produceren, met de boost als die loopt.
+func _current_interval() -> float:
+	var boost: float = clampf(Ssot.get_number("world", "factory_alert_boost", 1.0), 1.0, 10.0)
+	if boost > 1.0 and Time.get_ticks_msec() < int(_alert_until.get(faction, 0)):
+		return maxf(0.2, spawn_interval_seconds / boost)
+	return spawn_interval_seconds
+
+
 func _on_spawn_timer_timeout() -> void:
 	if is_destroyed: return
-	# Na het laden liep de klok één keer korter. Zet hem terug op de normale tijd.
-	if is_instance_valid(spawn_timer) and not is_equal_approx(spawn_timer.wait_time, spawn_interval_seconds):
-		spawn_timer.start(spawn_interval_seconds)
+	# Na het laden liep de klok één keer korter; bij een productieboost loopt hij sneller.
+	var wanted: float = _current_interval()
+	if is_instance_valid(spawn_timer) and not is_equal_approx(spawn_timer.wait_time, wanted):
+		spawn_timer.start(wanted)
 	if total_enemies_to_spawn != -1 and enemies_spawned_count >= total_enemies_to_spawn:
 		if is_instance_valid(spawn_timer): spawn_timer.stop()
 		return
@@ -234,6 +257,8 @@ func spawn_single_enemy() -> void:
 		inst.factory_order = enemies_spawned_count
 	
 	inst.global_position = global_position + Vector2(randf_range(-20, 20), randf_range(20, 40))
+	if "home_position" in inst:
+		inst.home_position = global_position  # zonder iets te doen: de fabriek verdedigen
 	active_scene.add_child(inst)
 	
 	inst.add_to_group("targets")

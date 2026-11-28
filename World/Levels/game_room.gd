@@ -142,6 +142,8 @@ func _ready() -> void:
 		# (room_ready blijft false, dus snapshot_room doet niets).
 		TestRoom.build(self)
 	else:
+		# Zichtcirkel: buiten een cirkel om het schip is het zwart (niet in de testkamer).
+		VisionFog.create(self)
 		# Fabrieken neerzetten: wie er zit komt uit de factie-oorlog, waar ze staan uit de seed.
 		# Eerst dit, dan pas terugzetten: bestaande fabrieken halen hun gegevens zelf op.
 		var factory_parent: Node = get_node_or_null("Body's/spawner")

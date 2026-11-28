@@ -21,6 +21,7 @@ class_name NeutralPopulator
 ##   neergezet (daarna onthoudt de kamer ze zelf, ook wat kapot is). Zwarte gaten komen elke keer
 ##   uit de seed (ze bewegen niet en gaan niet kapot).
 ## - Het zwarte gat van een kamer ernaast is hier al zwak te voelen (neutral_neighbor_pull).
+## - Asteroïden: hoopjes (4-10), gordels/muren (8-18, lang en soms dubbel) en losse; formaten door elkaar.
 ## - Neutrals doen niet mee in de factie-oorlog en tellen niet voor "kamer leeg".
 ##
 ## Ontwikkelaarsnotities: aparte seeds per soort (room_seed met een eigen 'generation'), zodat een
@@ -35,7 +36,7 @@ const SEED_ASTEROIDS := 7001
 const SEED_COMET := 7002
 const SEED_HOLE := 7003
 ## Rand van de kamer waar niets spawnt, en hoe vaak we een vrije plek proberen.
-const MARGIN := 160.0
+const MARGIN := 120.0
 const PLACE_TRIES := 8
 
 
@@ -84,8 +85,8 @@ static func _place_asteroids(parent: Node, ring: int, room: int) -> void:
 		var shape: String = _pick_shape(rng, shapes)
 		var group: int = 1
 		match shape:
-			"hoop": group = rng.randi_range(3, 7)
-			"baan": group = rng.randi_range(4, 9)
+			"hoop": group = rng.randi_range(4, 10)
+			"baan": group = rng.randi_range(8, 18)  # gordel/muur: lang en soms dubbel
 		group = mini(group, total - index)
 		var drift := Vector2.ZERO
 		if rng.randf() < Ssot.get_number(ASTEROID_ROW, "neutral_drift_chance", 0.3):
@@ -111,12 +112,17 @@ static func _shape_points(rng: RandomNumberGenerator, shape: String, count: int,
 			for i in count:
 				points.append(center + Vector2(rng.randfn(0.0, 90.0), rng.randfn(0.0, 90.0)))
 		"baan":
-			var length: float = rng.randf_range(450.0, 1100.0)
+			# Een gordel: lang, licht gebogen, soms twee rijen dik.
+			var length: float = rng.randf_range(900.0, 1800.0)
 			var dir: Vector2 = Vector2.RIGHT.rotated(rng.randf() * TAU)
 			var start: Vector2 = center - dir * length * 0.5
+			var bend: float = rng.randf_range(-120.0, 120.0)
+			var rows: int = 2 if rng.randf() < 0.4 else 1
 			for i in count:
 				var along: float = (float(i) + 0.5) / count
-				points.append(start + dir * length * along + dir.orthogonal() * rng.randf_range(-35.0, 35.0))
+				var curve: float = bend * sin(along * PI)
+				var row: float = (float(i % rows) - (rows - 1) * 0.5) * 55.0
+				points.append(start + dir * length * along + dir.orthogonal() * (curve + row + rng.randf_range(-25.0, 25.0)))
 		_:
 			for i in count:
 				points.append(Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y)))

@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqdmyw7kkdjmo"
-path="res://.godot/imported/organic_grunt_1.png-724526b04269a6dd77911e4eadc0507a.ctex"
+path="res://.godot/imported/organic_grunt.png-0b2ba43c02dc9812946287d1983e7ebf.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Sprites Models/enemies/organic_grunt_1.png"
-dest_files=["res://.godot/imported/organic_grunt_1.png-724526b04269a6dd77911e4eadc0507a.ctex"]
+source_file="res://Sprites Models/Enemies/organic_grunt.png"
+dest_files=["res://.godot/imported/organic_grunt.png-0b2ba43c02dc9812946287d1983e7ebf.ctex"]
 
 [params]
 

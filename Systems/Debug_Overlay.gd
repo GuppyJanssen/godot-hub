@@ -129,6 +129,7 @@ func _update_dashboard() -> void:
 	_add_dashboard_row("One Punch", "Status: Live", "Toggle: " + ("AAN" if Game.debug_damage_multiplier > 1.0 else "UIT"), _toggle_damage)
 	_add_dashboard_row("Weapon Mode", "Stand", "Modus: [" + weapon_mode_names[clampi(Game.debug_weapon_mode, 0, 2)] + "]", _toggle_weapon_mode)
 	_add_dashboard_row("AI-labels", "Wat vijanden doen", "Labels: " + ("AAN" if Game.debug_ai_labels else "UIT"), _toggle_ai_labels)
+	_add_dashboard_row("Zicht", "Zichtcirkel (stappen)", "Stand: [" + ("UIT" if Game.debug_view_scale <= 0.0 else str(Game.debug_view_scale) + "x") + "]", _cycle_view)
 	_add_dashboard_row("Zoomtest", "Kamer en camera", "Camera: [" + ("HELE KAMER" if Game.debug_zoom_overview else "NORMAAL") + "]", _toggle_classic_room)
 	_add_dashboard_row("Mirror Spawn", "Transitielogica", "Modus: [" + ("MIRROR" if Game.debug_use_mirror_spawn else "CENTER") + "]", _toggle_mirror_spawn)
 	
@@ -266,6 +267,15 @@ func _toggle_classic_room() -> void:
 
 func _toggle_ai_labels() -> void:
 	Game.debug_ai_labels = not Game.debug_ai_labels
+	_update_dashboard()
+
+
+## Zichtcirkel in stappen groter, daarna uit, dan weer klein (VisionFog).
+const VIEW_STEPS: Array = [0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 0.0]
+
+func _cycle_view() -> void:
+	var index: int = VIEW_STEPS.find(Game.debug_view_scale)
+	Game.debug_view_scale = float(VIEW_STEPS[(index + 1) % VIEW_STEPS.size()])
 	_update_dashboard()
 
 

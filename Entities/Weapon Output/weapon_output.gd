@@ -55,6 +55,7 @@ static var _range_warning_shown: bool = false
 
 
 func _ready() -> void:
+	collision_mask |= 2  # ook asteroïden en kometen (laag 2) raken
 	add_to_group("projectiles")
 	# Deze kogel wil onthouden worden (zie game_room.gd), maar alleen bij
 	# "terug naar hoofdmenu". Bij een kamerwissel vervalt hij.
