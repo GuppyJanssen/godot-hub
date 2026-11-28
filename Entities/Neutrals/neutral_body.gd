@@ -29,7 +29,9 @@ extends CharacterBody2D
 ##   schieten, gaat eerder kapot; de loot volgt eerst de baan en smeert een beetje uit.
 ##
 ## Ontwikkelaarsnotities:
-## - Getekend met _draw (geen sprite nodig); Maik kan later een sprite eronder hangen.
+## - Sprite: SPRITE_PATH (Maiks ruimte_steen_1), geschaald op het zichtbare deel van het plaatje en
+##   met een vaste draaiing per steen; de komeet krijgt een ijsblauwe tint en een staart. Ontbreekt
+##   het plaatje, dan wordt een eenvoudige rots getekend.
 ## - Onthouden via de groep "saveable" (get_run_id / get_run_state / apply_run_state).
 ## - Alle waarden uit een save worden begrensd (_clean_*), zodat een aangepaste save niets kan breken.
 
@@ -47,6 +49,12 @@ const COHESION_RANGE := 220.0    # + 60 per eenheid formaat
 const EXIT_MARGIN := 30.0        # zo ver buiten de kamer = naar de kamer ernaast
 const TRAIL_POINTS := 22
 const RESTITUTION := 0.5         # hoe veerkrachtig asteroïden tegen elkaar botsen
+const SPRITE_PATH := "res://Sprites Models/Neutral/ruimte_steen_1.png"
+const COMET_TINT := Color(0.75, 0.92, 1.25)
+
+static var _sprite: Texture2D = null
+static var _sprite_used: Rect2 = Rect2()   # het zichtbare deel van het plaatje (zonder lege rand)
+static var _sprite_checked: bool = false
 
 var kind: String = "asteroid"
 var size: float = 1.0
@@ -62,6 +70,8 @@ var _trail: PackedVector2Array = PackedVector2Array()
 var _outline: PackedVector2Array = PackedVector2Array()
 var _dead: bool = false
 var _flash: float = 0.0
+var _angle: float = 0.0
+var _spin: float = 0.0
 
 
 ## Zet soort, formaat en vorm vóór add_child.
@@ -87,6 +97,7 @@ func _ready() -> void:
 	_build_outline()
 	_cohesion_left = randf() * COHESION_INTERVAL
 	z_index = -5
+	_load_sprite()
 
 
 func radius() -> float:
@@ -124,6 +135,9 @@ func _physics_process(delta: float) -> void:
 	if _flash > 0.0:
 		_flash -= delta
 		modulate = Color(2.5, 2.5, 2.5) if _flash > 0.0 else Color.WHITE
+	if _spin != 0.0:
+		_angle = wrapf(_angle + _spin * delta, -PI, PI)
+		queue_redraw()
 	if kind == "comet":
 		_trail.append(global_position)
 		if _trail.size() > TRAIL_POINTS:
@@ -414,9 +428,26 @@ static func _clean_orbit(value: Variant) -> Dictionary:
 
 # --- TEKENEN ---
 
+static func _load_sprite() -> void:
+	if _sprite_checked:
+		return
+	_sprite_checked = true
+	if not ResourceLoader.exists(SPRITE_PATH):
+		return
+	_sprite = load(SPRITE_PATH) as Texture2D
+	if _sprite == null:
+		return
+	var image: Image = _sprite.get_image()
+	_sprite_used = Rect2(image.get_used_rect()) if image != null else Rect2(Vector2.ZERO, _sprite.get_size())
+	if _sprite_used.size.x < 1.0:
+		_sprite_used = Rect2(Vector2.ZERO, _sprite.get_size())
+
+
 func _build_outline() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = shape_seed
+	_angle = rng.randf() * TAU
+	_spin = rng.randf_range(-0.5, 0.5)
 	var points: int = 9 + rng.randi_range(0, 4)
 	_outline = PackedVector2Array()
 	for i in points:
@@ -433,6 +464,15 @@ func _draw() -> void:
 		for i in range(1, _trail.size()):
 			var f: float = float(i) / _trail.size()
 			draw_line(to_local(_trail[i - 1]), to_local(_trail[i]), Color(0.6, 0.85, 1.0, 0.35 * f), radius() * 1.4 * f)
+	if _sprite != null:
+		# Het zichtbare deel van het plaatje precies zo groot als de botsing (doorsnede = 2 x straal).
+		var k: float = radius() * 2.0 / maxf(1.0, maxf(_sprite_used.size.x, _sprite_used.size.y))
+		draw_set_transform(Vector2.ZERO, _angle, Vector2(k, k))
+		var offset: Vector2 = -(_sprite_used.position + _sprite_used.size * 0.5)
+		draw_texture(_sprite, offset, COMET_TINT if kind == "comet" else Color.WHITE)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	if kind == "comet":
 		draw_colored_polygon(_outline, Color(0.78, 0.88, 0.95))
 		draw_polyline(_outline + PackedVector2Array([_outline[0]]), Color(0.45, 0.6, 0.75), 2.0)
 	else:
