@@ -34,6 +34,9 @@ var discovered: bool = false
 ## Mag je hier nu punten in zetten (de parent heeft punten)?
 var buyable: bool = false
 var hovered: bool = false
+## Keepium-slot gevuld (zie skill_tree.gd): een paars ruitje rechtsboven.
+var keepium: bool = false
+const KEEPIUM_COLOR := Color(0.634, 0.022, 0.575)
 
 
 func setup(id: String, name_text: String, color: Color) -> void:
@@ -48,6 +51,13 @@ func set_state(new_level: int, new_max: int, is_discovered: bool, is_buyable: bo
 	discovered = is_discovered
 	buyable = is_buyable
 	modulate.a = 1.0 if buyable or level > 0 else 0.55
+	queue_redraw()
+
+
+func set_keepium(value: bool) -> void:
+	if keepium == value:
+		return
+	keepium = value
 	queue_redraw()
 
 
@@ -90,6 +100,12 @@ func _draw() -> void:
 
 	_draw_centered(font, str(level), Vector2(0, 6), LEVEL_FONT_SIZE, TEXT_COLOR)
 	_draw_centered(font, display_name, Vector2(0, RADIUS + 22), NAME_FONT_SIZE, TEXT_COLOR)
+	# Keepium-slot: een ruitje rechtsboven; gevuld = keepium erin, leeg randje = vrij slot.
+	var c := Vector2(RADIUS * 0.75, -RADIUS * 0.75)
+	var diamond := PackedVector2Array([c + Vector2(0, -8), c + Vector2(8, 0), c + Vector2(0, 8), c + Vector2(-8, 0)])
+	if keepium:
+		draw_colored_polygon(diamond, KEEPIUM_COLOR)
+	draw_polyline(diamond + PackedVector2Array([diamond[0]]), KEEPIUM_COLOR.lightened(0.3), 1.5, true)
 
 
 func _draw_centered(font: Font, text: String, baseline: Vector2, size: int, color: Color) -> void:

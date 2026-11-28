@@ -7,6 +7,13 @@ class_name SkillDecay
 ## - Normal: skills lopen pas NA de run terug, op basis van hoe lang de run duurde.
 ## - Hard  : skills lopen TIJDENS de run terug.
 ##
+## KEEPIUM-SLOT (Daan, 28 nov): in de skill tree kun je per skill een keepium uitgeven
+## (MetaProgress.skills_data[id]["keepium"] = true). Effect, eenmalig voor de volgende run:
+## - Normal: die skill loopt na de run NIET terug.
+## - Hard  : die skill loopt tijdens de run langzamer terug (keer keepium_decay_factor op player_base).
+## - Easy  : nog geen effect; het slot blijft dan gevuld staan.
+## Na een run op Normal of Hard is het slot weer leeg (het keepium is gebruikt).
+##
 ## Formule uit het ontwerp: levels per seconde = (decay_per_minute × decay_modifier) / 60
 ## Let op: decay_modifier is hier een vermenigvuldiger (1 = neutraal, 60 = 1 level per seconde).
 ##
@@ -55,11 +62,14 @@ static func _number(row_id: String, column: String, fallback: float) -> float:
 ## Laat alle skills 'seconds' seconden vervallen en geeft de nieuwe levels terug.
 ## 'levels' is een Dictionary skill_id -> level (mag een kommagetal zijn).
 ## 'extra_multiplier' is voor effecten als de parasiet (2.0 = twee keer zo snel).
-static func apply(levels: Dictionary, seconds: float, extra_multiplier: float = 1.0) -> Dictionary:
+## 'slowed': skill_id -> true voor skills met een gevuld keepium-slot (Hard: langzamer verval).
+static func apply(levels: Dictionary, seconds: float, extra_multiplier: float = 1.0, slowed: Dictionary = {}) -> Dictionary:
 	var result: Dictionary = {}
+	var keep_factor: float = keepium_decay_factor()
 	for skill_id in levels:
 		var level: float = float(levels[skill_id])
-		var lost: float = levels_per_second(skill_id) * seconds * extra_multiplier
+		var factor: float = keep_factor if slowed.has(skill_id) else 1.0
+		var lost: float = levels_per_second(skill_id) * seconds * extra_multiplier * factor
 		result[skill_id] = maxf(0.0, level - lost)
 	return result
 
@@ -73,19 +83,47 @@ static func persist_after_run(seconds: float, difficulty: int) -> bool:
 	var save_system: SaveSystem = SaveSystem.new()
 	var meta: MetaProgress = save_system.get_loaded_meta_progress()
 	var levels: Dictionary = {}
+	var kept: Dictionary = keepium_skills(meta)
 	for skill_id in meta.skills_data:
 		var entry: Variant = meta.skills_data[skill_id]
 		if entry is Dictionary:
+			# Normal: een skill met keepium loopt na deze run niet terug.
+			if decays_after_run(difficulty) and kept.has(skill_id):
+				continue
 			levels[skill_id] = float(entry.get("level", 0.0))
-	if levels.is_empty():
-		return false
-	var decayed: Dictionary = apply(levels, seconds)
+	var decayed: Dictionary = apply(levels, seconds, 1.0, kept)
 	for skill_id in decayed:
 		# Kommagetal bewaren (3 decimalen), anders gaat een half level verval verloren.
 		meta.skills_data[skill_id]["level"] = snappedf(decayed[skill_id], 0.001)
+	# Het keepium is gebruikt: de slots zijn weer leeg.
+	for skill_id in kept:
+		meta.skills_data[skill_id].erase("keepium")
 	save_system.save_meta_progress(meta)
 	print("SKILLS: verval na de run toegepast (", int(seconds), " s gespeeld).")
 	return true
+
+
+## Skills met een gevuld keepium-slot: skill_id -> true.
+static func keepium_skills(meta: MetaProgress) -> Dictionary:
+	var out: Dictionary = {}
+	if meta == null:
+		return out
+	for skill_id in meta.skills_data:
+		var entry: Variant = meta.skills_data[skill_id]
+		if entry is Dictionary and bool(entry.get("keepium", false)):
+			out[skill_id] = true
+	return out
+
+
+## Hard: hoeveel sneller/langzamer een skill met keepium terugloopt (0.5 = half zo snel). SSOT
+## player_base, kolom keepium_decay_factor.
+static func keepium_decay_factor() -> float:
+	return clampf(Ssot.get_number(SETTINGS_ROW, "keepium_decay_factor", 0.5), 0.0, 1.0)
+
+
+## Hoeveel keepium een slot kost: kolom keepium_slot op de skill-rij, anders op player_base, anders 1.
+static func keepium_cost(skill_id: String) -> int:
+	return maxi(0, roundi(Ssot.get_number(skill_id, "keepium_slot", Ssot.get_number(SETTINGS_ROW, "keepium_slot", 1.0))))
 
 
 ## Hoeveel seconden het duurt tot deze skill op 0 staat. Handig voor een tekst in de skill tree.

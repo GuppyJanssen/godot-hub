@@ -2,6 +2,8 @@ extends Control
 
 # --- GECORRIGEERD: Main Menu Opstart-as ---
 func _ready() -> void:
+	# Placeholder-achtergrond (shader, of een plaatje uit SSOT world/menu_background).
+	MenuBackground.create(self)
 	# Bepaal of er een actieve run openstaat op de schijf (Net als bij jullie Continue-knop!)
 	var has_active_run: bool = SaveSystem.has_current_run()
 	

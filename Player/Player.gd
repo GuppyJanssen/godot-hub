@@ -512,6 +512,13 @@ func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2
 func _die() -> void:
 	_dead = true
 	print("PLAYER: overleden. De buit gaat naar de kluis, de run wordt afgesloten.")
+	# Samenvatting voor het game-over-scherm (vóór end_run, dat de buit en de tijd wist).
+	Game.set_meta("last_run_summary", {
+		"seconds": RunState.run_seconds,
+		"loot": RunState.loot.duplicate(),
+		"difficulty": RunState.difficulty,
+		"ring": LevelManager.current_layer if is_instance_valid(LevelManager) else 0,
+	})
 	LootResources.bank_run_loot()
 	Game.should_load_run = false
 	Game.remove_meta("transit_health")
@@ -521,7 +528,7 @@ func _die() -> void:
 	RunState.end_run()
 	if is_instance_valid(LevelManager):
 		LevelManager.reset_manager_for_new_run()
-	get_tree().call_deferred("change_scene_to_file", "res://Systems/main_menu.tscn")
+	get_tree().call_deferred("change_scene_to_file", "res://Systems/death_screen.tscn")
 
 
 # ---------------------------------------------------------------- opslaan en Continue

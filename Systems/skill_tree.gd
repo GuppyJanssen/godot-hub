@@ -44,6 +44,8 @@ const FALLBACK_KIND := {
 var current_meta: MetaProgress = null
 ## Hoeveel levels er per klik worden gekocht.
 var buy_amount: int = 1
+## Laatste melding over het keepium-slot (in de popup, tot je een andere skill aanwijst).
+var _keepium_message: String = ""
 
 var _parents: Dictionary = {}
 var _nodes: Dictionary = {}        # skill_id -> SkillTreeNode
@@ -152,6 +154,7 @@ func update_skill_tree_visuals() -> void:
 		var buyable: bool = is_root or _level_of(parent_id) > 0
 		node.visible = visible_now
 		node.set_state(_level_of(skill_id), _max_level(skill_id), discovered, buyable)
+		node.set_keepium(_has_keepium(skill_id))
 
 		if _lines.has(skill_id):
 			var line: Line2D = _lines[skill_id]
@@ -202,6 +205,7 @@ func _process(_delta: float) -> void:
 		if _nodes.has(_hovered_id):
 			_nodes[_hovered_id].set_hovered(false)
 		_hovered_id = under
+		_keepium_message = ""
 		if _nodes.has(_hovered_id):
 			_nodes[_hovered_id].set_hovered(true)
 		_update_popup()
@@ -220,6 +224,16 @@ func _skill_under_mouse() -> String:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Keepium-slot aan/uit: K, Shift+klik, of driehoek (Y) op de controller.
+	var keep_toggle: bool = (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_K) \
+			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y) \
+			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.shift_pressed)
+	if keep_toggle:
+		var target: String = _skill_under_mouse()
+		if target != "":
+			_toggle_keepium(target)
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var skill_id: String = _skill_under_mouse()
 		if skill_id != "":
@@ -282,6 +296,52 @@ func _try_buy(skill_id: String) -> void:
 	_update_popup()
 
 
+# --- KEEPIUM-SLOT (Daan, 28 nov) ---
+# Per skill een slot waar je keepium in stopt. Normal: de skill loopt na de volgende run niet terug.
+# Hard: hij loopt tijdens de run langzamer terug (keepium_decay_factor). Easy: nog geen effect.
+# Kosten: kolom keepium_slot (skill-rij, anders player_base). Zie SkillDecay.
+# Leeghalen geeft het keepium terug, maar niet tijdens een lopende run (dan staat het vast).
+
+func _has_keepium(skill_id: String) -> bool:
+	var entry: Variant = current_meta.skills_data.get(skill_id)
+	return entry is Dictionary and bool(entry.get("keepium", false))
+
+
+func _toggle_keepium(skill_id: String) -> void:
+	var entry: Variant = current_meta.skills_data.get(skill_id)
+	if not entry is Dictionary or _level_of(skill_id) <= 0:
+		_keepium_message = "Keepium-slot: zet eerst punten in deze skill."
+		_update_popup()
+		return
+	var cost: int = SkillDecay.keepium_cost(skill_id)
+	if bool(entry.get("keepium", false)):
+		if RunState.active:
+			_keepium_message = "Keepium-slot staat vast tot het eind van de run."
+		else:
+			entry.erase("keepium")
+			current_meta.add_amount("keepium", cost)
+			_keepium_message = "Keepium-slot leeg: %d keepium terug." % cost
+	elif current_meta.try_spend("keepium", cost):
+		entry["keepium"] = true
+		_keepium_message = "Keepium-slot gevuld (%d keepium)." % cost
+	else:
+		_keepium_message = "Niet genoeg keepium (nodig: %d)." % cost
+	_save_meta()
+	SkillEffects.refresh_from_save()
+	update_skill_tree_visuals()
+	_update_popup()
+
+
+func _keepium_text(skill_id: String) -> String:
+	var cost: int = SkillDecay.keepium_cost(skill_id)
+	var state: String = "gevuld" if _has_keepium(skill_id) else "leeg"
+	var how: String = "K, Shift+klik of driehoek"
+	var text: String = "Keepium-slot: %s (%d keepium; %s). Normal: loopt na de run niet terug. Hard: loopt langzamer terug." % [state, cost, how]
+	if _keepium_message != "":
+		text += "\n" + _keepium_message
+	return text
+
+
 ## Prijs uit de SSOT-kolom fill_costs_per_point: "grondstof:prijs per level", bijvoorbeeld "olrite:5".
 ## Alleen een getal = olrite. Geeft {"id": grondstof-id, "price": prijs per level}.
 func _cost(skill_id: String) -> Dictionary:
@@ -327,6 +387,8 @@ func _update_popup() -> void:
 		info += "\nNog niet te koop: zet eerst punten in de skill waar deze aan vastzit."
 	if is_instance_valid(popup_title):
 		popup_title.text = title
+	if node.discovered:
+		cost_text += "\n" + _keepium_text(_hovered_id)
 	if is_instance_valid(popup_description):
 		popup_description.text = info + "\n" + cost_text
 	skill_popup.visible = true

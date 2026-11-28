@@ -1,0 +1,127 @@
+extends Control
+## DeathScreen – het game-over-scherm na de dood van de speler (Player._die()).
+##
+## Toont hoe lang de run duurde, tot welke ring je kwam en welke buit naar de kluis ging.
+## Knoppen: Nieuwe run, Skill tree, Hoofdmenu.
+##
+## Bediening:
+## - Muis en touch: tikken/klikken op een knop.
+## - Controller/toetsenbord: de eerste knop krijgt focus; D-pad/pijltjes wisselen, kruisje/Enter kiest.
+##   Rondje/Escape (ui_cancel) = Hoofdmenu. De linker stick bestuurt het muisje via PadMenu.
+##
+## Ontwikkelaarsnotities:
+## - Op het moment dat dit scherm opent is de run al afgesloten: buit gestort, verval verrekend
+##   (RunState.end_run), save gewist. Dit scherm leest alleen Game.get_meta("last_run_summary").
+## - Ontbreekt de samenvatting (bijv. scène los gestart in de editor), dan staan er nullen.
+## - "Nieuwe run" doet hetzelfde als New Run in het hoofdmenu, maar zonder seed-veld (willekeurig)
+##   en met de moeilijkheid van de run die net eindigde.
+
+const MAIN_MENU := "res://Systems/main_menu.tscn"
+const SKILL_TREE := "res://Systems/SkillTree.tscn"
+const GAME_ROOM := "res://World/Levels/game_room.tscn"
+const DIFFICULTY_NAMES := ["Easy", "Normal", "Hard"]
+
+var _summary: Dictionary = {}
+var _leaving: bool = false
+
+
+func _ready() -> void:
+	MenuBackground.create(self)
+	var raw: Variant = Game.get_meta("last_run_summary", {}) if is_instance_valid(Game) else {}
+	_summary = raw if raw is Dictionary else {}
+	_build_ui()
+
+
+func _build_ui() -> void:
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 14)
+	box.custom_minimum_size = Vector2(520, 0)
+	center.add_child(box)
+
+	var title := _label("SCHIP VERNIETIGD", 52, Color(1.0, 0.35, 0.3))
+	box.add_child(title)
+	box.add_child(_label(_stats_text(), 22, Color(0.85, 0.85, 0.9)))
+	box.add_child(_label(_loot_text(), 20, Color(0.75, 0.9, 0.75)))
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 16)
+	box.add_child(spacer)
+
+	var first := _button(box, "Nieuwe run", _on_new_run)
+	_button(box, "Skill tree", _go.bind(SKILL_TREE))
+	_button(box, "Hoofdmenu", _go.bind(MAIN_MENU))
+	first.grab_focus()
+
+
+func _label(text: String, size: int, color: Color) -> Label:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.add_theme_font_size_override("font_size", size)
+	lbl.add_theme_color_override("font_color", color)
+	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	lbl.add_theme_constant_override("outline_size", 6)
+	return lbl
+
+
+func _button(parent: Node, text: String, action: Callable) -> Button:
+	var btn := Button.new()
+	btn.text = text
+	btn.custom_minimum_size = Vector2(320, 56)  # groot genoeg voor touch
+	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn.add_theme_font_size_override("font_size", 24)
+	btn.pressed.connect(action)
+	parent.add_child(btn)
+	return btn
+
+
+func _stats_text() -> String:
+	var seconds: int = maxi(0, int(float(_summary.get("seconds", 0.0))))
+	var diff: int = clampi(int(_summary.get("difficulty", 1)), 0, DIFFICULTY_NAMES.size() - 1)
+	return "Tijd: %d:%02d   ·   Ring: %d   ·   %s" % [seconds / 60, seconds % 60,
+			int(_summary.get("ring", 0)), DIFFICULTY_NAMES[diff]]
+
+
+func _loot_text() -> String:
+	var loot: Variant = _summary.get("loot", {})
+	if not loot is Dictionary or loot.is_empty():
+		return "Geen buit meegenomen."
+	var parts: PackedStringArray = []
+	for id in LootResources.ids():  # vaste SSOT-volgorde
+		var amount: int = int(loot.get(id, 0))
+		if amount > 0:
+			parts.append("%s +%d" % [LootResources.display_name(id), amount])
+	return "Naar de kluis: " + ", ".join(parts) if not parts.is_empty() else "Geen buit meegenomen."
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_go(MAIN_MENU)
+
+
+func _on_new_run() -> void:
+	if _leaving:
+		return
+	RunState.start_new_run(clampi(int(_summary.get("difficulty", 1)), 0, 2), -1)
+	if is_instance_valid(Game):
+		Game.should_load_run = false
+	if is_instance_valid(LevelManager):
+		LevelManager.reset_manager_for_new_run()
+	_go(GAME_ROOM)
+
+
+## Eén scènewissel tegelijk (dubbelklik of klik + controller in hetzelfde frame).
+func _go(path: String) -> void:
+	if _leaving:
+		return
+	_leaving = true
+	if is_instance_valid(Game):
+		Game.remove_meta("last_run_summary")
+	get_tree().change_scene_to_file(path)

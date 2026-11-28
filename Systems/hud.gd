@@ -156,7 +156,7 @@ func _build_resource_rows() -> void:
 		hbox.add_child(spacer)
 
 		var lbl = Label.new()
-		lbl.add_theme_font_size_override("font_size", 20)
+		lbl.add_theme_font_size_override("font_size", 17)  # 12+ regels: iets kleiner dan eerst (20)
 		lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 		lbl.add_theme_constant_override("outline_size", 4)
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -165,7 +165,6 @@ func _build_resource_rows() -> void:
 
 
 # Werkt de grondstofregels bij: "Naam: kluis (+buit deze run)". In de skill tree alleen de kluis.
-# Grondstoffen waar je 0 van hebt (en +0 deze run) worden niet getoond.
 func _update_resource_rows(delta: float, in_run: bool) -> void:
 	_vault_timer -= delta
 	if _vault == null or _vault_timer <= 0.0:
@@ -177,7 +176,8 @@ func _update_resource_rows(delta: float, in_run: bool) -> void:
 		var owned: int = _vault.get_amount(id) if _vault != null else 0
 		var gained: int = RunState.get_loot(id) if in_run else 0
 		var entry: Dictionary = _resource_rows[id]
-		entry["row"].visible = owned > 0 or gained > 0
+		# Daan (28 nov): altijd alle currencies tonen, ook als je er 0 van hebt.
+		entry["row"].visible = true
 		var text: String = "%s: %d" % [LootResources.display_name(id), owned]
 		if in_run:
 			text += " (+%d)" % gained

@@ -44,6 +44,8 @@ const MILESTONE_COLUMN := "skill_milestones"
 
 ## De gekochte levels uit de save, bewaard zodat Hard-verval niet elke seconde de schijf leest.
 static var _bought_cache: Dictionary = {}
+## Skills met een gevuld keepium-slot (Hard: die lopen tijdens de run langzamer terug).
+static var _keepium_cache: Dictionary = {}
 
 
 ## Leest de gekochte levels uit de save en de run-punten uit RunState, en zet alles in Mods.
@@ -51,6 +53,7 @@ static var _bought_cache: Dictionary = {}
 static func refresh_from_save() -> void:
 	var meta: MetaProgress = SaveSystem.new().get_loaded_meta_progress()
 	_bought_cache = {}
+	_keepium_cache = SkillDecay.keepium_skills(meta)
 	for skill_id in meta.skills_data:
 		var entry: Variant = meta.skills_data[skill_id]
 		_bought_cache[skill_id] = float(entry.get("level", 0)) if entry is Dictionary else 0.0
@@ -62,7 +65,7 @@ static func refresh_from_save() -> void:
 static func refresh_decay() -> void:
 	var bought: Dictionary = _bought_cache
 	if RunState.active and SkillDecay.decays_during_run(RunState.difficulty):
-		bought = SkillDecay.apply(bought, RunState.run_seconds)
+		bought = SkillDecay.apply(bought, RunState.run_seconds, 1.0, _keepium_cache)  # keepium: langzamer
 	apply_all(effective_levels(bought, RunState.run_points))
 
 
