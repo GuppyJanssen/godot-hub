@@ -281,14 +281,16 @@ static func _spawn_hole(parent: Node, at: Vector2, size: float, ghost: bool, fac
 
 ## Na move_and_slide van de speler of een vijand: duw de asteroïden waar hij tegenaan vloog.
 ## 'pre_slide' = de snelheid vóór move_and_slide (die maakt hem kleiner bij een botsing).
-static func push_neutrals(body: CharacterBody2D, pre_slide: Vector2) -> void:
+## 'push_accel' = de versnelling van het schip (zijn motor), gebruikt bij blijven duwen.
+static func push_neutrals(body: CharacterBody2D, pre_slide: Vector2, push_accel: float = 400.0) -> void:
+	var delta: float = body.get_physics_process_delta_time()
 	for i in body.get_slide_collision_count():
 		var hit: KinematicCollision2D = body.get_slide_collision(i)
 		var other: Object = hit.get_collider()
 		if other is NeutralBody:
 			var approach: float = maxf(0.0, -pre_slide.dot(hit.get_normal()))
 			if approach > 0.0:
-				other.push_by(-hit.get_normal() * approach)
+				other.push_from(body, -hit.get_normal(), approach, push_accel, delta)
 				other.rammed_by(body, approach, -hit.get_normal())
 
 

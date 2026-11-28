@@ -787,7 +787,7 @@ func _physics_process(delta: float) -> void:
 	velocity += _knockback
 	var pre_slide: Vector2 = velocity
 	move_and_slide()
-	NeutralPopulator.push_neutrals(self, pre_slide)
+	NeutralPopulator.push_neutrals(self, pre_slide, acceleration)
 	velocity -= _knockback
 	_knockback = _knockback.move_toward(Vector2.ZERO, maxf(friction, 1.0) * delta)
 	# Kamikaze die toch tegen de speler of een vijand botst: meteen ontploffen.
@@ -848,6 +848,15 @@ func _apply_unit_sprite() -> void:
 		return
 	for child in get_children():
 		if child is Sprite2D:
+			# Even groot houden als het plaatje uit de scène: een ander plaatje (of het 128 px
+			# Godot-icoon) mag de unit niet groter maken dan bedoeld (Daan, 28 nov: B-units waren
+			# groter dan fabrieken). Schaal op de langste zijde.
+			var old: Texture2D = child.texture
+			if old != null and old != texture:
+				var old_side: float = maxf(old.get_width(), old.get_height())
+				var new_side: float = maxf(texture.get_width(), texture.get_height())
+				if old_side > 0.0 and new_side > 0.0:
+					child.scale *= old_side / new_side
 			child.texture = texture
 			return
 

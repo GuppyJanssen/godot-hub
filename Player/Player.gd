@@ -218,7 +218,7 @@ func _physics_process(delta: float) -> void:
 	# De duw van buitenaf dooft langzaam uit (half zo snel als je eigen afremming).
 	_drift = _drift.move_toward(Vector2.ZERO, maxf(current_friction, 1.0) * 0.5 * delta)
 	# Tegen een asteroïde aan vliegen duwt hem weg (zwaardere bewegen minder).
-	NeutralPopulator.push_neutrals(self, pre_slide)
+	NeutralPopulator.push_neutrals(self, pre_slide, current_accel)
 
 	# 3. Herstel: schild, levens en energie.
 	_regenerate(delta)

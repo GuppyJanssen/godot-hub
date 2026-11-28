@@ -74,6 +74,11 @@ var _spin: float = 0.0
 
 
 ## Zet soort, formaat en vorm vóór add_child.
+## Hoe hard een steen terugkaatst bij een botsing met een schip (0 = plakt, 1 = volledig elastisch).
+const PUSH_BOUNCE := 0.3
+## Laatste physics-frame waarin een schip deze steen raakte: instance_id -> frame.
+var _push_contacts: Dictionary = {}
+
 func setup(new_kind: String, new_size: float, new_shape_seed: int) -> void:
 	kind = new_kind if ROWS.has(new_kind) else "asteroid"
 	size = clampf(new_size, MIN_SIZE, MAX_SIZE)
@@ -251,6 +256,35 @@ func push_by(push: Vector2) -> void:
 	if kind == "comet" or not push.is_finite():
 		return
 	velocity += push / resistance()
+
+
+## Een schip (speler of vijand) dat tegen deze steen aan vliegt of hem duwt (Daan, 28 nov: was
+## veel te makkelijk). Massa's: het schip telt als 1, de steen als resistance() (formaat²).
+## - Eerste aanraking (botsing): de steen krijgt een deel van het snelheidsverschil, kleiner naarmate
+##   hij zwaarder is: (1 + PUSH_BOUNCE) × 1 / (1 + massa).
+## - Blijven duwen: het schip duwt met zijn eigen motor, verdeeld over schip + steen:
+##   versnelling = acceleration / (1 + massa). Omdat het schip niet door de steen heen kan, gaat
+##   het zelf ook maar zo hard als de steen; een grote steen duw je dus langzaam weg.
+## 'dir' = de richting van het schip naar de steen (genormaliseerd).
+func push_from(pusher: Node, dir: Vector2, approach: float, push_accel: float, delta: float) -> void:
+	if kind == "comet" or not dir.is_finite() or not is_finite(approach):
+		return
+	var closing: float = approach - maxf(0.0, velocity.dot(dir))
+	if closing <= 0.0:
+		return
+	var mass: float = resistance()
+	var key: int = pusher.get_instance_id()
+	var frame: int = Engine.get_physics_frames()
+	var touching: bool = frame - int(_push_contacts.get(key, -100)) <= 2
+	_push_contacts[key] = frame
+	var dv: float
+	if touching:
+		dv = minf(closing, maxf(push_accel, 0.0) / (1.0 + mass) * delta)
+	else:
+		dv = closing * (1.0 + PUSH_BOUNCE) / (1.0 + mass)
+	velocity += dir * dv
+	if _push_contacts.size() > 16:
+		_push_contacts.clear()  # veiligheidsgrens: oude schepen niet eindeloos onthouden
 
 
 ## Kogels en explosies.
