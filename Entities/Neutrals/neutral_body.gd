@@ -238,6 +238,16 @@ func apply_knockback(push: Vector2) -> void:
 	push_by(push)
 
 
+## In het midden van een zwart gat: meteen weg, zonder loot en zonder uiteenvallen.
+func swallow() -> void:
+	if _dead:
+		return
+	_dead = true
+	remove_from_group("saveable")
+	remove_from_group("neutrals")
+	queue_free()
+
+
 # --- SCHADE EN KAPOTGAAN ---
 
 func take_damage(amount: float, flash: bool = true, hit_dir: Vector2 = Vector2.ZERO) -> void:

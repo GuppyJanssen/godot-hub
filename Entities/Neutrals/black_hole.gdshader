@@ -1,0 +1,100 @@
+shader_type canvas_item;
+// BlackHole – zwart gat zoals in Interstellar (Gargantua), in pixelstijl.
+// Wat je ziet:
+//   1. De schaduw: een zwarte schijf (de waarnemingshorizon, 'core_px').
+//   2. De accretieschijf, bijna van opzij gezien: een dunne, gloeiende band die VOOR de schaduw langs
+//      loopt. De kant die naar je toe draait is feller (doppler), binnenin heter en witter.
+//   3. De achterkant van de schijf, door de zwaartekracht omgebogen: een gloeiende boog over de
+//      bovenkant en onder de onderkant van de schaduw (gravitatielens).
+//   4. Een dunne fotonring vlak om de schaduw.
+//   5. Subtiele draaikolk-slierten verder naar buiten, die langzaam naar binnen draaien.
+// Ontwikkelaarsnotities:
+// - Alles berekend, geen textures. Grof raster (pixel_size) en een paar kleurtreden voor de pixel-look.
+// - De ColorRect is vierkant, gecentreerd op het zwarte gat; rect_size zet BlackHole.gd.
+// - Integer-hash (geen sin()-hash), zodat het op elke GPU gelijk is.
+
+uniform vec2 rect_size = vec2(800.0, 800.0);
+uniform float core_px = 60.0;        // straal van de schaduw in pixels
+uniform float pixel_size = 4.0;      // wereld-pixels per art-pixel
+uniform float tilt = 0.0;            // draaiing van de schijf (radialen)
+uniform float spin_speed = 0.5;      // hoe snel de schijf en de kolk draaien
+uniform float brightness = 1.0;
+uniform float swirl_reach = 9.0;     // tot hoe ver de kolk-slierten lopen (x core_px)
+
+float hash(vec2 cell) {
+	uint x = uint(int(cell.x));
+	uint y = uint(int(cell.y));
+	uint h = (x * 1597334677u) ^ (y * 3812015801u);
+	h = (h ^ (h >> 16u)) * 2246822519u;
+	h = h ^ (h >> 13u);
+	return float(h) / 4294967295.0;
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash(i);
+	float b = hash(i + vec2(1.0, 0.0));
+	float c = hash(i + vec2(0.0, 1.0));
+	float d = hash(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// 4x4 Bayer-dithering, zoals de achtergrond.
+float bayer(vec2 cell) {
+	int idx = int(mod(cell.x, 4.0)) + int(mod(cell.y, 4.0)) * 4;
+	float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+	return m[idx] / 16.0;
+}
+
+void fragment() {
+	vec2 cell = floor((UV - 0.5) * rect_size / pixel_size);
+	vec2 px = (cell + 0.5) * pixel_size;
+	float c = cos(-tilt);
+	float s = sin(-tilt);
+	vec2 p = vec2(c * px.x - s * px.y, s * px.x + c * px.y) / core_px;   // in eenheden van de schaduw
+	float r = length(p);
+	float t = TIME * spin_speed;
+
+	// 1. Schaduw.
+	float shadow = 1.0 - smoothstep(0.96, 1.04, r);
+
+	// 2. Accretieschijf bijna van opzij: ellips met hoogte k.
+	float k = 0.14;
+	float rd = length(vec2(p.x, p.y / k));
+	float disk = smoothstep(1.5, 1.9, rd) * (1.0 - smoothstep(4.0, 6.0, rd));
+	float ang = atan(p.y / k, p.x);
+	// Binnen draait sneller dan buiten (zoals echt), dus de vlekken rekken uit tot strepen.
+	float flow = noise(vec2(ang * 4.0 - t * 4.0 / max(rd, 1.0), rd * 2.2));
+	float doppler = 1.0 - 0.55 * cos(ang);            // de kant die naar je toe draait is feller
+	float disk_i = disk * (0.45 + 0.55 * flow) * doppler * (2.4 / max(rd, 1.0));
+	// De achterste helft van de schijf valt achter de schaduw weg.
+	if (p.y < 0.0 && r < 1.05) {
+		disk_i = 0.0;
+	}
+
+	// 3. Omgebogen achterkant: boog over en onder de schaduw, het felst boven en onder.
+	float lens_r = 1.38;
+	float lens = exp(-pow((r - lens_r) / 0.25, 2.0)) * (0.25 + 0.75 * abs(p.y) / max(r, 0.001));
+	lens *= 0.6 + 0.4 * noise(vec2(atan(p.y, p.x) * 5.0 + t * 2.5, r * 3.0));
+
+	// 4. Fotonring.
+	float photon = exp(-pow((r - 1.07) / 0.035, 2.0));
+
+	// 5. Draaikolk: spiraalslierten die langzaam naar binnen draaien, heel zwak.
+	float spiral = sin(atan(p.y, p.x) * 3.0 + log(max(r, 0.001)) * 6.0 + t * 1.5);
+	float swirl = smoothstep(0.75, 1.0, spiral) * smoothstep(2.0, 3.5, r) * (1.0 - smoothstep(swirl_reach * 0.6, swirl_reach, r)) * 0.12;
+
+	float glow = lens * 1.2 + photon + disk_i;
+	// Kleurtreden met dithering: pixel-art in plaats van een vloeiende gloed.
+	glow = floor(clamp(glow, 0.0, 1.6) * 5.0 + bayer(cell)) / 5.0;
+	vec3 hot = vec3(1.0, 0.92, 0.75);
+	vec3 warm = vec3(1.0, 0.55, 0.22);
+	vec3 col = mix(warm, hot, clamp(glow - 0.3, 0.0, 1.0)) * glow * brightness;
+	col += vec3(0.55, 0.45, 0.8) * swirl;
+
+	float alpha = max(shadow * (1.0 - clamp(disk_i * 2.0, 0.0, 1.0)), clamp(glow, 0.0, 1.0));
+	alpha = max(alpha, swirl * 2.0);
+	COLOR = vec4(col, alpha);
+}

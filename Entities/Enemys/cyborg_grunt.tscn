@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://cc52ugu0wr7iu"]
 
-[ext_resource type="Texture2D" uid="uid://whcq7p7imdf0" path="res://Sprites Models/enemies/cyborg_grunt_2.png" id="1_671h1"]
+[ext_resource type="Texture2D" uid="uid://whcq7p7imdf0" path="res://Sprites Models/Enemies/cyborg_grunt.png" id="1_671h1"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_elb4p"]
 

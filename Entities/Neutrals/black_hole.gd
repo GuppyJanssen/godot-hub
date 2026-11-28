@@ -1,26 +1,33 @@
 class_name BlackHole
 extends Node2D
-## BlackHole – staat stil en trekt alles naar zich toe: speler, vijanden, asteroïden, kogels en loot.
-## Ligt op de achtergrond (getekend achter alles, met subtiele cirkels die naar binnen lopen), maar
-## werkt op alles op de voorgrond: het voelt alsof je "naar achteren / naar beneden" wordt getrokken.
+## BlackHole – staat stil en werkt als een langzame draaikolk: alles wordt rondgedraaid en naar binnen
+## getrokken (speler, vijanden, asteroïden, kogels en loot) en gaat in het midden kapot en verdwijnt.
+## Pak de loot dus vóór hij in het putje verdwijnt.
+## Ligt op de achtergrond (getekend achter alles, zoals Gargantua in Interstellar: schaduw, dunne
+## accretieschijf voor de schaduw langs, omgebogen gloed erboven en eronder, fotonring en subtiele
+## kolk-slierten; zie black_hole.gdshader), maar werkt op alles op de voorgrond.
 ##
 ## SSOT-rij neutral_black_hole (formaat 'size' tussen neutral_size_min en neutral_size_max):
 ##   neutral_pull_radius    tot hoe ver hij trekt (pixels, bij formaat 1)
 ##   neutral_pull_strength  trekkracht vlak bij het midden (pixels/s², bij formaat 1); naar de rand
 ##                          toe neemt hij af tot 0
+##   neutral_swirl          draaikolk: zijwaartse kracht als deel van de trekkracht (0 = recht naar
+##                          binnen, 1 = even sterk rond als naar binnen)
 ##   neutral_neighbor_pull  deel van de trekkracht dat al in de kamers ernaast te voelen is (0 = niet)
 ##   neutral_core_radius    het dodelijke midden (pixels, bij formaat 1)
-##   base_damage            schade per seconde in het midden (bij formaat 1)
+##   base_damage            schade per seconde in het midden (bij formaat 1). Loot, kogels en
+##                          asteroïden verdwijnen in het midden meteen.
 ##
 ## Ontwikkelaarsnotities:
 ## - Niet in "saveable": een zwart gat komt elke keer uit de seed van de kamer (NeutralPopulator).
 ## - 'ghost' = het zwarte gat van een kamer ernaast: geen beeld en geen schade, alleen een zwakke trek.
-## - Loot die in het midden komt, is weg. Kogels buigen af (ze draaien naar het gat toe).
+## - Loot, kogels en asteroïden in het midden zijn meteen weg (zonder loot). Kogels buigen af.
 ## - Prestaties: één lus per frame over de groepen; geen eigen physics-objecten.
 
 const ROW := "neutral_black_hole"
-const SWIRL_RINGS := 6
-const SWIRL_SPEED := 0.07   # hoe snel de cirkels naar binnen lopen (deel van de straal per seconde)
+const SHADER_PATH := "res://Entities/Neutrals/black_hole.gdshader"
+## Hoe groot het beeld is, in keer de straal van het midden (schijf + kolk-slierten).
+const VISUAL_REACH := 9.0
 
 var size: float = 1.0
 var ghost: bool = false
@@ -30,7 +37,7 @@ var _pull_radius: float = 900.0
 var _strength: float = 220.0
 var _core: float = 60.0
 var _core_dps: float = 40.0
-var _phase: float = 0.0
+var _swirl: float = 0.8
 var _damage_left: Dictionary = {}
 
 
@@ -46,7 +53,31 @@ func _ready() -> void:
 	_strength = maxf(0.0, Ssot.get_number(ROW, "neutral_pull_strength", 220.0) * size * strength_factor)
 	_core = maxf(1.0, Ssot.get_number(ROW, "neutral_core_radius", 60.0) * size)
 	_core_dps = 0.0 if ghost else maxf(0.0, Ssot.get_number(ROW, "base_damage", 40.0) * size)
+	_swirl = clampf(Ssot.get_number(ROW, "neutral_swirl", 0.8), 0.0, 3.0)
 	visible = not ghost
+	if not ghost:
+		_build_visual()
+
+
+func _build_visual() -> void:
+	var shader: Shader = load(SHADER_PATH) as Shader
+	if shader == null:
+		push_warning("BlackHole: shader niet gevonden; geen beeld.")
+		return
+	var side: float = _core * VISUAL_REACH * 2.0
+	var rect := ColorRect.new()
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.size = Vector2(side, side)
+	rect.position = -rect.size * 0.5
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("rect_size", rect.size)
+	mat.set_shader_parameter("core_px", _core / 1.1)  # de schaduw iets kleiner dan het dodelijke midden
+	mat.set_shader_parameter("pixel_size", clampf(Ssot.get_number("world", "background_pixel_size", 8.0) * 0.5, 1.0, 32.0))
+	mat.set_shader_parameter("tilt", fposmod(global_position.x * 0.013 + global_position.y * 0.007, 0.7) - 0.35)
+	mat.set_shader_parameter("swirl_reach", VISUAL_REACH)
+	rect.material = mat
+	add_child(rect)
 
 
 func _physics_process(delta: float) -> void:
@@ -59,9 +90,6 @@ func _physics_process(delta: float) -> void:
 		for node in get_tree().get_nodes_in_group(group):
 			if node is Node2D and node != player:
 				_pull(node, delta)
-	if not ghost:
-		_phase = fposmod(_phase + SWIRL_SPEED * delta, 1.0)
-		queue_redraw()
 
 
 func _pull(node: Node2D, delta: float) -> void:
@@ -72,23 +100,31 @@ func _pull(node: Node2D, delta: float) -> void:
 	var closeness: float = 1.0 - dist / _pull_radius
 	var accel: float = _strength * closeness * closeness
 	var dir: Vector2 = to_hole / dist
+	var inside: bool = dist < _core and not ghost
+	# Draaikolk: naar binnen plus rond (tegen de klok in, zoals de schijf draait).
+	var push: Vector2 = (dir + dir.orthogonal() * _swirl) * accel * delta
+	if inside and (node.is_in_group("projectiles") or node.is_in_group("loot")):
+		node.queue_free()  # in het putje: weg
+		return
 	if node.is_in_group("projectiles"):
 		# Kogels buigen af: draaien naar het gat, sterker als ze dichterbij en trager zijn.
 		var speed: float = maxf(50.0, float(node.get("speed")) if "speed" in node else 600.0)
 		node.global_rotation = rotate_toward(node.global_rotation, dir.angle(), accel / speed * delta)
 		return
 	if node.is_in_group("loot"):
-		if dist < _core and not ghost:
-			node.queue_free()  # in het gat gevallen: weg
-		elif node.has_method("external_push"):
-			node.external_push(dir * accel * delta)
+		if node.has_method("external_push"):
+			node.external_push(push)
 		return
 	if node is NeutralBody:
-		if node.kind != "comet":
-			node.velocity += dir * accel * delta
+		if node.kind == "comet":
+			return
+		if inside:
+			node.swallow()  # asteroïde in het putje: weg, zonder loot
+			return
+		node.velocity += push
 	elif "velocity" in node:
-		node.velocity += dir * accel * delta
-	if dist < _core and _core_dps > 0.0 and node.has_method("take_damage"):
+		node.velocity += push
+	if inside and _core_dps > 0.0 and node.has_method("take_damage"):
 		_hurt(node, delta)
 
 
@@ -104,22 +140,3 @@ func _hurt(node: Node, delta: float) -> void:
 	_damage_left[id] = stored
 	if _damage_left.size() > 64:
 		_damage_left.clear()
-
-
-func _draw() -> void:
-	if ghost:
-		return
-	# Subtiele cirkels die langzaam naar binnen lopen, in stukjes zodat het op een spiraal lijkt.
-	var outer: float = _pull_radius * 0.55
-	for i in SWIRL_RINGS:
-		var f: float = fposmod(float(i) / SWIRL_RINGS - _phase, 1.0)  # 1 = buiten, 0 = bij de kern
-		var r: float = lerpf(_core * 1.2, outer, f)
-		var alpha: float = 0.09 * sin(f * PI)
-		var turn: float = (1.0 - f) * 2.5 + float(i)
-		for k in 3:
-			var start: float = turn + TAU * k / 3.0
-			draw_arc(Vector2.ZERO, r, start, start + TAU / 4.5, 24, Color(0.7, 0.6, 1.0, alpha), 2.0)
-	# Gloed rond de rand en de donkere kern.
-	draw_circle(Vector2.ZERO, _core * 1.6, Color(0.35, 0.2, 0.55, 0.12))
-	draw_arc(Vector2.ZERO, _core * 1.25, 0.0, TAU, 48, Color(0.8, 0.65, 1.0, 0.25), 2.0)
-	draw_circle(Vector2.ZERO, _core * 1.1, Color(0.0, 0.0, 0.0, 0.95))

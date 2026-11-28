@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://5b1m6ciujdbd"]
 
 [ext_resource type="Script" uid="uid://dlnkpp7v7gngv" path="res://Entities/Objects/test_body.gd" id="1_8wndd"]
-[ext_resource type="Texture2D" uid="uid://cqdmyw7kkdjmo" path="res://Sprites Models/enemies/organic_grunt_1.png" id="3_571ci"]
+[ext_resource type="Texture2D" uid="uid://cqdmyw7kkdjmo" path="res://Sprites Models/Enemies/organic_grunt.png" id="3_571ci"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_elb4p"]
 size = Vector2(16, 16)
