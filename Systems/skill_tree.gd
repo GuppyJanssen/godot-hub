@@ -46,6 +46,8 @@ var current_meta: MetaProgress = null
 var buy_amount: int = 1
 ## Laatste melding over het keepium-slot (in de popup, tot je een andere skill aanwijst).
 var _keepium_message: String = ""
+## Geselecteerde, nog niet vrijgespeelde skill: een tweede klik hierop speelt hem vrij.
+var _selected_id: String = ""
 
 var _parents: Dictionary = {}
 var _nodes: Dictionary = {}        # skill_id -> SkillTreeNode
@@ -247,10 +249,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var skill_id: String = _skill_under_mouse()
+		if skill_id == "" and _selected_id != "":
+			_select("")
 		if skill_id != "":
 			var tree_node: SkillTreeNode = _nodes.get(skill_id)
 			if tree_node != null and tree_node.visible and not _is_unlocked(skill_id):
-				_try_unlock(skill_id)
+				# Eerste klik selecteert (prijs in de popup), tweede klik op dezelfde skill koopt.
+				if _selected_id == skill_id:
+					_try_unlock(skill_id)
+				else:
+					_select(skill_id)
 			else:
 				_try_buy(skill_id)
 			get_viewport().set_input_as_handled()
@@ -407,6 +415,16 @@ func _is_unlocked(skill_id: String) -> bool:
 			or _unlock_cost(skill_id).is_empty()
 
 
+func _select(skill_id: String) -> void:
+	if _nodes.has(_selected_id):
+		_nodes[_selected_id].set_selected(false)
+	_selected_id = skill_id
+	if _nodes.has(_selected_id):
+		_nodes[_selected_id].set_selected(true)
+	_keepium_message = ""
+	_update_popup()
+
+
 func _try_unlock(skill_id: String) -> void:
 	var cost: Dictionary = _unlock_cost(skill_id)
 	# Eerst alles controleren, dan pas afschrijven: nooit half betalen.
@@ -418,6 +436,7 @@ func _try_unlock(skill_id: String) -> void:
 	for id in cost:
 		current_meta.try_spend(id, int(cost[id]))
 	current_meta.unlocked_skills.append(skill_id)
+	_select("")
 	if not current_meta.discovered_skills.has(skill_id):
 		current_meta.discovered_skills.append(skill_id)
 	_keepium_message = "Vrijgespeeld! Klik opnieuw om punten te zetten."
@@ -477,7 +496,8 @@ func _update_popup() -> void:
 		info = "Zet er een punt in om te ontdekken wat dit is." if _is_unlocked(_hovered_id) \
 				else "Speel hem vrij om te ontdekken wat dit is."
 	if not _is_unlocked(_hovered_id):
-		cost_text = "Vrijspelen (eenmalig): %s. Klik om vrij te spelen." % _cost_list_text(_unlock_cost(_hovered_id))
+		cost_text = "Vrijspelen (eenmalig): %s." % _cost_list_text(_unlock_cost(_hovered_id))
+		cost_text += "\nKlik nog een keer om te kopen." if _selected_id == _hovered_id else "\nKlik om te selecteren."
 		if _keepium_message != "":
 			cost_text += "\n" + _keepium_message
 	if is_instance_valid(popup_title):

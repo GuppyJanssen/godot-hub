@@ -61,6 +61,18 @@ func set_keepium(value: bool) -> void:
 	queue_redraw()
 
 
+## Geselecteerd om vrij te spelen (skill_tree.gd): een gele ring om de skill.
+var selected: bool = false
+const SELECTED_COLOR := Color(1.0, 0.85, 0.3)
+
+
+func set_selected(value: bool) -> void:
+	if selected == value:
+		return
+	selected = value
+	queue_redraw()
+
+
 func set_hovered(value: bool) -> void:
 	if hovered == value:
 		return
@@ -75,6 +87,8 @@ func contains_point(global_point: Vector2) -> bool:
 func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
 	var grow: float = 3.0 if hovered else 0.0
+	if selected:
+		draw_arc(Vector2.ZERO, RADIUS + RING_WIDTH + 5.0, 0.0, TAU, 48, SELECTED_COLOR, 3.0, true)
 
 	if not discovered:
 		draw_circle(Vector2.ZERO, RADIUS + grow, UNKNOWN_FILL)
