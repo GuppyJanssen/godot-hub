@@ -837,17 +837,13 @@ func _wander(delta: float) -> void:
 
 
 # Sprite uit de SSOT (kolom animation_idle: pad naar het plaatje, bijv. res://Sprites Models/Enemies/
-# cyborg_grunt.png), op de vijand-rij, de factie of het type. Leeg of onveilig pad = de sprite uit de scene.
+# cyborg_grunt.png), op de vijand-rij, de factie of het type. Leeg of niet gevonden = het Godot-icoon
+# als placeholder (Daan, 28 nov), zodat je ziet welke units nog een sprite nodig hebben.
 func _apply_unit_sprite() -> void:
 	if faction == "":
 		return
 	var path: String = EnemyStats.text(faction, unit_type, "animation_idle", "").strip_edges()
-	if path == "" or not path.begins_with("res://") or ".." in path:
-		return
-	if not (path.ends_with(".png") or path.ends_with(".jpg") or path.ends_with(".webp")) or not ResourceLoader.exists(path):
-		push_warning("Vijand %s/%s: sprite '%s' niet gevonden." % [faction, unit_type, path])
-		return
-	var texture: Texture2D = load(path) as Texture2D
+	var texture: Texture2D = PlaceholderArt.load_texture(path)
 	if texture == null:
 		return
 	for child in get_children():

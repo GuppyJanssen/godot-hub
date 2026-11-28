@@ -11,7 +11,7 @@ extends CanvasLayer
 ## Ontwikkelaarsnotities:
 ## - Eén ColorRect over het scherm met een shader (vision_fog.gdshader); per frame alleen de plek
 ##   van het schip op het scherm en de straal (rekening houdend met de camerazoom).
-## - Laag 50: boven de wereld, onder de HUD (100), het F1-menu en het zwarte overgangsbeeld.
+## - Laag 2: net boven de wereld, onder alle menu's (pauze 120, wapenwiel 50, HUD 100, F1 100).
 ## - Alles op de grond (vizier, labels) buiten de cirkel valt ook weg; de HUD blijft zichtbaar.
 
 const SHADER_PATH := "res://Systems/vision_fog.gdshader"
@@ -31,7 +31,7 @@ static func create(parent: Node) -> VisionFog:
 		return null
 	var fog := VisionFog.new()
 	fog.name = "VisionFog"
-	fog.layer = 50
+	fog.layer = 2  # net boven de wereld, onder alle menu's en de HUD
 	fog._material = ShaderMaterial.new()
 	fog._material.shader = shader
 	fog._rect = ColorRect.new()

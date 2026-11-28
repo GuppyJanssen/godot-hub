@@ -9,7 +9,7 @@ extends CharacterBody2D
 ##   base_speed                de "normale" botssnelheid voor base_damage (sneller = meer schade)
 ##   base_damage_type          damage type (physical)
 ##   neutral_damage_min_speed  langzamer dan dit (in de richting van wat hij raakt): geen schade
-##   neutral_knockback_resist  hoe moeilijk hij weg te duwen/schieten is, per eenheid formaat
+##   neutral_knockback_resist  hoe moeilijk hij weg te duwen/schieten is, keer formaat²
 ##   neutral_cohesion          asteroïden: hoe sterk ze naar hun buren trekken (pixels/s²)
 ##   neutral_split_min_size    asteroïden: vanaf dit formaat valt hij bij kapotgaan uiteen
 ##   neutral_count_max         asteroïden: ook de grens voor uiteenvallen (x3 per kamer)
@@ -46,7 +46,7 @@ const MAX_SIZE := 20.0
 const HIT_COOLDOWN := 0.4        # seconden voordat hij hetzelfde doel opnieuw kan raken
 const COHESION_INTERVAL := 0.3   # hoe vaak een asteroïde naar zijn buren kijkt
 const COHESION_RANGE := 220.0    # + 60 per eenheid formaat
-const TRAIL_POINTS := 22
+const TRAIL_POINTS := 40
 const RESTITUTION := 0.5         # hoe veerkrachtig asteroïden tegen elkaar botsen
 const SPRITE_PATH := "res://Sprites Models/Neutral/ruimte_steen_1.png"
 const COMET_TINT := Color(0.75, 0.92, 1.25)
@@ -111,8 +111,10 @@ func mass() -> float:
 
 
 ## Hoe moeilijk weg te duwen: minstens 1 (een duw komt dan helemaal aan).
+## Groeit met de massa (formaat in het kwadraat): kleintjes zijn makkelijk weg te duwen, grote
+## nauwelijks, en eenmaal in beweging remt een duw ze ook nauwelijks af (Daan, 28 nov).
 func resistance() -> float:
-	return maxf(1.0, _num("neutral_knockback_resist", 1.0) * size)
+	return maxf(1.0, _num("neutral_knockback_resist", 1.0) * size * size)
 
 
 func _num(column: String, fallback: float) -> float:
@@ -207,6 +209,12 @@ func _on_bump(other: Object, normal: Vector2, before: Vector2) -> void:
 		return
 	if kind != "comet":
 		velocity = before + normal * approach * (1.0 + RESTITUTION) / (1.0 + mass())
+	_hit_target(other, approach, normal, true)
+
+
+## Schade bij een botsing met snelheid 'approach' (van hem op het doel af, of van het doel op hem af:
+## tegen een stilstaande asteroïde aan knallen doet ook pijn). 'normal' wijst van het doel naar hem.
+func _hit_target(other: Object, approach: float, normal: Vector2, push_other: bool) -> void:
 	if approach < _num("neutral_damage_min_speed", 60.0) or not other is Node:
 		return
 	var id: int = other.get_instance_id()
@@ -221,11 +229,21 @@ func _on_bump(other: Object, normal: Vector2, before: Vector2) -> void:
 	var type: String = SsotWeapon.normalize_damage_type(Ssot.get_text(ROWS[kind], "base_damage_type", "physical"))
 	if other.has_method("take_damage"):
 		other.take_damage(DamageCalc.scaled(amount, type, other), true, -normal)
+	if not push_other:
+		return
 	var push: Vector2 = -normal * approach * minf(mass(), 4.0) * 0.5
 	if other.has_method("apply_knockback"):
 		other.apply_knockback(push)
 	elif "velocity" in other:
 		other.velocity += push
+
+
+## De speler of een vijand vliegt er hard tegenaan (ook als hij stilhangt): schade aan de ramme.
+## 'normal' wijst van de asteroïde naar de ramme.
+func rammed_by(other: Node, approach: float, normal: Vector2) -> void:
+	if _dead or not is_instance_valid(other):
+		return
+	_hit_target(other, approach, normal, false)
 
 
 ## Duw van de speler of een vijand die ertegenaan vliegt (pixels per seconde).
@@ -283,7 +301,7 @@ func _split(parent: Node) -> void:
 	var child_size: float = size * 0.62
 	if size < min_size or child_size < MIN_SIZE:
 		return
-	var cap: int = roundi(_num("neutral_count_max", 14.0) * 3.0)
+	var cap: int = roundi(_num("neutral_count_max", 14.0) * 1.5)
 	if get_tree().get_nodes_in_group("neutrals").size() + pieces > cap:
 		return
 	for i in pieces:
@@ -418,9 +436,7 @@ static func _load_sprite() -> void:
 	if _sprite_checked:
 		return
 	_sprite_checked = true
-	if not ResourceLoader.exists(SPRITE_PATH):
-		return
-	_sprite = load(SPRITE_PATH) as Texture2D
+	_sprite = PlaceholderArt.load_texture(SPRITE_PATH)  # ontbreekt: het Godot-icoon
 	if _sprite == null:
 		return
 	var image: Image = _sprite.get_image()
@@ -442,14 +458,30 @@ func _build_outline() -> void:
 	queue_redraw()
 
 
+## Komeetstaart: een gloeiende, taps toelopende staart achter de komeet (tegen de vliegrichting in),
+## met een smallere witte kern, plus het spoor van zijn laatste plekken.
+func _draw_tail() -> void:
+	for i in range(1, _trail.size()):
+		var f: float = float(i) / _trail.size()
+		draw_line(to_local(_trail[i - 1]), to_local(_trail[i]), Color(0.6, 0.85, 1.0, 0.3 * f), radius() * 1.6 * f)
+	if velocity.length() < 5.0:
+		return
+	var back: Vector2 = -velocity.normalized()
+	var side: Vector2 = back.orthogonal()
+	for layer in [[7.0, 1.0, Color(0.5, 0.8, 1.0, 0.35)], [5.0, 0.55, Color(0.85, 0.95, 1.0, 0.55)]]:
+		var length: float = radius() * float(layer[0])
+		var width: float = radius() * float(layer[1])
+		var color: Color = layer[2]
+		var tip: Color = Color(color.r, color.g, color.b, 0.0)
+		draw_polygon(PackedVector2Array([side * width, -side * width, back * length]),
+				PackedColorArray([color, color, tip]))
+
+
 func _draw() -> void:
 	if _outline.size() < 3:
 		return
 	if kind == "comet":
-		# Staart: de laatste plekken op de baan, steeds vager en dunner.
-		for i in range(1, _trail.size()):
-			var f: float = float(i) / _trail.size()
-			draw_line(to_local(_trail[i - 1]), to_local(_trail[i]), Color(0.6, 0.85, 1.0, 0.35 * f), radius() * 1.4 * f)
+		_draw_tail()
 	if _sprite != null:
 		# Het zichtbare deel van het plaatje precies zo groot als de botsing (doorsnede = 2 x straal).
 		var k: float = radius() * 2.0 / maxf(1.0, maxf(_sprite_used.size.x, _sprite_used.size.y))

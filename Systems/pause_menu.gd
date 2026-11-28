@@ -5,6 +5,7 @@ extends CanvasLayer
 
 
 func _ready() -> void:
+	layer = 120  # boven de zichtcirkel, de HUD en het spel
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 

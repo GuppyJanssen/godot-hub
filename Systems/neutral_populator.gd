@@ -289,6 +289,7 @@ static func push_neutrals(body: CharacterBody2D, pre_slide: Vector2) -> void:
 			var approach: float = maxf(0.0, -pre_slide.dot(hit.get_normal()))
 			if approach > 0.0:
 				other.push_by(-hit.get_normal() * approach)
+				other.rammed_by(body, approach, -hit.get_normal())
 
 
 static func _area() -> Rect2:

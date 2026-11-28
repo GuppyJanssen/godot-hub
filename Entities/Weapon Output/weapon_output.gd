@@ -297,12 +297,11 @@ func _apply_type_sprite() -> void:
 static func _texture_for(type: String) -> Texture2D:
 	if _type_textures.has(type):
 		return _type_textures[type]
+	# Geen rij of leeg pad: de kogel uit de scene. Wel een pad maar niet gevonden: het Godot-icoon.
 	var texture: Texture2D = null
 	var path: String = Ssot.get_text(SPRITE_ROW_PREFIX + type, "bullet_sprite", "").strip_edges()
-	if path.begins_with("res://") and not ".." in path and path.ends_with(".png") and ResourceLoader.exists(path):
-		texture = load(path) as Texture2D
-	elif path != "":
-		push_warning("Kogel: sprite '%s' voor damage type '%s' niet gevonden." % [path, type])
+	if path != "":
+		texture = PlaceholderArt.load_texture(path)
 	_type_textures[type] = texture
 	return texture
 
