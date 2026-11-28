@@ -9,7 +9,7 @@ extends CharacterBody2D
 ##   base_speed                de "normale" botssnelheid voor base_damage (sneller = meer schade)
 ##   base_damage_type          damage type (physical)
 ##   neutral_damage_min_speed  langzamer dan dit (in de richting van wat hij raakt): geen schade
-##   neutral_knockback_resist  hoe moeilijk hij weg te duwen/schieten is, keer formaat²
+##   neutral_knockback_resist  hoe moeilijk hij weg te duwen/schieten is, keer formaat³ (massa)
 ##   neutral_cohesion          asteroïden: hoe sterk ze naar hun buren trekken (pixels/s²)
 ##   neutral_split_min_size    asteroïden: vanaf dit formaat valt hij bij kapotgaan uiteen
 ##   neutral_count_max         asteroïden: ook de grens voor uiteenvallen (x3 per kamer)
@@ -76,7 +76,9 @@ var _spin: float = 0.0
 ## Zet soort, formaat en vorm vóór add_child.
 ## Hoe hard een steen terugkaatst bij een botsing met een schip (0 = plakt, 1 = volledig elastisch).
 const PUSH_BOUNCE := 0.3
-## Laatste physics-frame waarin een schip deze steen raakte: instance_id -> frame.
+## Zoveel seconden na een aanraking geldt een nieuwe aanraking nog als "blijven duwen".
+const PUSH_CONTACT_WINDOW := 0.6
+## Laatste moment (seconden) waarop een schip deze steen raakte: instance_id -> tijd.
 var _push_contacts: Dictionary = {}
 
 func setup(new_kind: String, new_size: float, new_shape_seed: int) -> void:
@@ -111,15 +113,17 @@ func radius() -> float:
 	return BASE_RADIUS * size
 
 
+## Massa groeit met het volume (formaat³): een steen van formaat 3 is 27× zo zwaar als formaat 1
+## (Daan, 29 nov: grote stenen moeten heel moeilijk weg te duwen zijn met je kleine schip).
 func mass() -> float:
-	return size * size
+	return size * size * size
 
 
 ## Hoe moeilijk weg te duwen: minstens 1 (een duw komt dan helemaal aan).
-## Groeit met de massa (formaat in het kwadraat): kleintjes zijn makkelijk weg te duwen, grote
+## Groeit met de massa (formaat³, zie mass()): kleintjes zijn makkelijk weg te duwen, grote
 ## nauwelijks, en eenmaal in beweging remt een duw ze ook nauwelijks af (Daan, 28 nov).
 func resistance() -> float:
-	return maxf(1.0, _num("neutral_knockback_resist", 1.0) * size * size)
+	return maxf(1.0, _num("neutral_knockback_resist", 1.0) * mass())
 
 
 func _num(column: String, fallback: float) -> float:
@@ -272,16 +276,19 @@ func push_from(pusher: Node, dir: Vector2, approach: float, push_accel: float, d
 	var closing: float = approach - maxf(0.0, velocity.dot(dir))
 	if closing <= 0.0:
 		return
-	var mass: float = resistance()
+	var weight: float = resistance()
 	var key: int = pusher.get_instance_id()
-	var frame: int = Engine.get_physics_frames()
-	var touching: bool = frame - int(_push_contacts.get(key, -100)) <= 2
-	_push_contacts[key] = frame
+	var now: float = Time.get_ticks_msec() / 1000.0
+	# Binnen PUSH_CONTACT_WINDOW na de vorige aanraking telt het als duwen, niet als een nieuwe botsing.
+	# (Eerst was dat 2 frames: na een duwtje kwam er een gaatje, en elke "nieuwe botsing" gaf een flinke
+	# stoot, waardoor ook grote stenen snel meegingen.)
+	var touching: bool = now - float(_push_contacts.get(key, -100.0)) <= PUSH_CONTACT_WINDOW
+	_push_contacts[key] = now
 	var dv: float
 	if touching:
-		dv = minf(closing, maxf(push_accel, 0.0) / (1.0 + mass) * delta)
+		dv = minf(closing, maxf(push_accel, 0.0) / (1.0 + weight) * delta)
 	else:
-		dv = closing * (1.0 + PUSH_BOUNCE) / (1.0 + mass)
+		dv = closing * (1.0 + PUSH_BOUNCE) / (1.0 + weight)
 	velocity += dir * dv
 	if _push_contacts.size() > 16:
 		_push_contacts.clear()  # veiligheidsgrens: oude schepen niet eindeloos onthouden

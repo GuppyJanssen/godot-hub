@@ -21,6 +21,8 @@ class_name SkillEffects
 const SKILL_TYPE := "upgrade_skill"
 const SKILL_KIND_COLUMN := "skill_kind"
 const MAX_LEVEL := 100.0
+## Met Overcharge (Daan, 29 nov) kan een normale skill tot hier; de skill tree bewaakt wie dat mag.
+const OVERCHARGE_MAX_LEVEL := 150.0
 
 ## Kolommen die op _modifier eindigen of met base_ beginnen, maar GEEN stat van de speler zijn.
 const IGNORED_STATS := ["decay", "decay_per_minute"]
@@ -46,6 +48,8 @@ const MILESTONE_COLUMN := "skill_milestones"
 static var _bought_cache: Dictionary = {}
 ## Skills met een gevuld keepium-slot (Hard: die lopen tijdens de run langzamer terug).
 static var _keepium_cache: Dictionary = {}
+## Bewaarde rest-tijd van negatieve deuren (SkillDecay), voor het verval tijdens de run op Hard.
+static var _door_carry_cache: Dictionary = {}
 
 
 ## Leest de gekochte levels uit de save en de run-punten uit RunState, en zet alles in Mods.
@@ -54,8 +58,11 @@ static func refresh_from_save() -> void:
 	var meta: MetaProgress = SaveSystem.new().get_loaded_meta_progress()
 	_bought_cache = {}
 	_keepium_cache = SkillDecay.keepium_skills(meta)
+	_door_carry_cache = {}
 	for skill_id in meta.skills_data:
 		var entry: Variant = meta.skills_data[skill_id]
+		if entry is Dictionary and entry.has("door_carry"):
+			_door_carry_cache[skill_id] = float(entry["door_carry"])
 		_bought_cache[skill_id] = float(entry.get("level", 0)) if entry is Dictionary else 0.0
 	refresh_decay()
 
@@ -65,11 +72,12 @@ static func refresh_from_save() -> void:
 static func refresh_decay() -> void:
 	var bought: Dictionary = _bought_cache
 	if RunState.active and SkillDecay.decays_during_run(RunState.difficulty):
-		bought = SkillDecay.apply(bought, RunState.run_seconds, 1.0, _keepium_cache)  # keepium: langzamer
+		bought = SkillDecay.apply(bought, RunState.run_seconds, 1.0, _keepium_cache, _door_carry_cache)  # keepium: langzamer
 	apply_all(effective_levels(bought, RunState.run_points))
 
 
-## Telt de gekochte levels en de run-punten (run-items) bij elkaar op, tot maximaal 100.
+## Telt de gekochte levels en de run-punten (run-items) bij elkaar op, tot maximaal 100
+## (150 voor een skill die al boven de 100 zit: die is geovercharged).
 static func effective_levels(bought: Dictionary, run_points: Dictionary) -> Dictionary:
 	var result: Dictionary = {}
 	for skill_id in bought:
@@ -77,7 +85,8 @@ static func effective_levels(bought: Dictionary, run_points: Dictionary) -> Dict
 	for skill_id in run_points:
 		result[skill_id] = float(result.get(skill_id, 0.0)) + float(run_points[skill_id])
 	for skill_id in result:
-		result[skill_id] = clampf(result[skill_id], 0.0, MAX_LEVEL)
+		var cap: float = OVERCHARGE_MAX_LEVEL if float(bought.get(skill_id, 0.0)) > MAX_LEVEL else MAX_LEVEL
+		result[skill_id] = clampf(result[skill_id], 0.0, cap)
 	return result
 
 

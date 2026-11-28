@@ -154,7 +154,7 @@ func update_skill_tree_visuals() -> void:
 		var discovered: bool = is_root or _is_discovered(skill_id)
 		var visible_now: bool = discovered or _ancestor_discovered_within(skill_id, vision_range)
 		# Daan (28 nov): punten zetten kan als de skill vrijgespeeld is en binnen je zichtbereik ligt.
-		var buyable: bool = visible_now and _is_unlocked(skill_id)
+		var buyable: bool = visible_now and _is_unlocked(skill_id) and _door_open(skill_id)
 		node.visible = visible_now
 		node.set_state(_level_of(skill_id), _max_level(skill_id), discovered, buyable)
 		node.set_keepium(_has_keepium(skill_id))
@@ -190,7 +190,62 @@ func _level_of(skill_id: String) -> int:
 
 
 func _max_level(skill_id: String) -> int:
-	return Ssot.get_int(skill_id, MAX_LEVEL_COLUMN, DEFAULT_MAX_LEVEL)
+	# Negatieve deur: vol bij 50 (Easy/Normal) of 100 (Hard), zie SkillDecay.
+	if SkillDecay.is_door(skill_id):
+		return SkillDecay.door_full_points(_difficulty())
+	var base: int = Ssot.get_int(skill_id, MAX_LEVEL_COLUMN, DEFAULT_MAX_LEVEL)
+	if base >= NORMAL_MAX and skill_id != OVERCHARGE_ID and _can_overcharge(skill_id):
+		return maxi(base, roundi(Ssot.get_number(SETTINGS_ROW, "overcharge_max_level", 150.0)))
+	return base
+
+
+# --- OVERCHARGE EN NEGATIEVE DEUREN (Daan, 29 nov) ---
+# Overcharge: met de skill skill_overcharge mag je normale skills boven 100 vullen (tot
+# overcharge_max_level, 150). Hoeveel skills tegelijk: de mijlpalen van skill_overcharge
+# ("overcharge_slots:1=1/25=2/..."). Een skill telt als geovercharged zolang hij boven 100 zit; loopt
+# hij terug onder 100, dan is het plekje weer vrij. Punten boven 100 kosten overcharge_cost_multiplier
+# (2,5) keer zoveel. Deuren en de Overcharge-skill zelf kun je niet overchargen.
+# Negatieve deur: een skill met skill_behind_door = <deur-id> kun je pas vrijspelen en vullen als die
+# deur vol is (SkillDecay.door_full_points). Al gekochte punten blijven werken.
+
+const OVERCHARGE_ID := "skill_overcharge"
+const NORMAL_MAX := 100
+const SETTINGS_ROW := "player_base"
+
+
+## De moeilijkheid van de laatste (of lopende) run; daar hangt de deur-drempel van af.
+func _difficulty() -> int:
+	return clampi(int(RunState.difficulty), 0, 2)
+
+
+func _overcharge_slots() -> int:
+	var level: int = _level_of(OVERCHARGE_ID)
+	if level <= 0:
+		return 0
+	var milestone: Array = SkillEffects._milestone(Ssot.get_text(OVERCHARGE_ID, "skill_milestones", ""), float(level))
+	return maxi(0, roundi(float(milestone[1]))) if not milestone.is_empty() else 1
+
+
+func _overcharge_used() -> int:
+	var used: int = 0
+	for skill_id in current_meta.skills_data:
+		if _level_of(skill_id) > NORMAL_MAX:
+			used += 1
+	return used
+
+
+func _can_overcharge(skill_id: String) -> bool:
+	return _level_of(skill_id) > NORMAL_MAX or _overcharge_used() < _overcharge_slots()
+
+
+func _door_of(skill_id: String) -> String:
+	var door: String = Ssot.get_text(skill_id, "skill_behind_door", "").strip_edges()
+	return door if door != "" and door != skill_id and Ssot.has_row(door) else ""
+
+
+func _door_open(skill_id: String) -> bool:
+	var door: String = _door_of(skill_id)
+	return door == "" or _level_of(door) >= SkillDecay.door_full_points(_difficulty())
 
 
 # =========================================================================
@@ -253,7 +308,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_select("")
 		if skill_id != "":
 			var tree_node: SkillTreeNode = _nodes.get(skill_id)
-			if tree_node != null and tree_node.visible and not _is_unlocked(skill_id):
+			if tree_node != null and tree_node.visible and not _door_open(skill_id):
+				_keepium_message = "Eerst de deur %s vullen." % Ssot.get_text(_door_of(skill_id), "ingame_name", _door_of(skill_id))
+				_update_popup()
+			elif tree_node != null and tree_node.visible and not _is_unlocked(skill_id):
 				# Eerste klik selecteert (prijs in de popup), tweede klik op dezelfde skill koopt.
 				if _selected_id == skill_id:
 					_try_unlock(skill_id)
@@ -294,7 +352,10 @@ func _try_buy(skill_id: String) -> void:
 	if qty <= 0:
 		return
 	var cost: Dictionary = _cost(skill_id)
-	var total: int = int(cost["price"]) * qty
+	# Levels boven 100 (overcharge) kosten meer.
+	var over_levels: int = maxi(0, current_level + qty - maxi(current_level, NORMAL_MAX))
+	var multiplier: float = maxf(1.0, Ssot.get_number(SETTINGS_ROW, "overcharge_cost_multiplier", 2.5))
+	var total: int = int(cost["price"]) * qty + roundi(float(cost["price"]) * (multiplier - 1.0) * over_levels)
 	if not current_meta.try_spend(cost["id"], total):
 		print("SKILL TREE: onvoldoende ", cost["id"], " voor ", skill_id, " (kosten: ", total, ")")
 		return
@@ -502,6 +563,16 @@ func _update_popup() -> void:
 			cost_text += "\n" + _keepium_message
 	if is_instance_valid(popup_title):
 		popup_title.text = title
+	if _door_of(_hovered_id) != "" and not _door_open(_hovered_id):
+		cost_text += "\nAchter de negatieve deur %s: vul die eerst tot %d." % [
+				Ssot.get_text(_door_of(_hovered_id), "ingame_name", _door_of(_hovered_id)), SkillDecay.door_full_points(_difficulty())]
+	if SkillDecay.is_door(_hovered_id):
+		cost_text += "\nNegatieve deur: vol bij %d. Loopt terug met %d punten per %d minuten." % [
+				SkillDecay.door_full_points(_difficulty()), roundi(SkillDecay.door_loss(SkillDecay.door_interval_seconds())),
+				roundi(SkillDecay.door_interval_seconds() / 60.0)]
+	elif _level_of(_hovered_id) >= NORMAL_MAX and _hovered_id != OVERCHARGE_ID:
+		cost_text += "\nOvercharge: %d/%d skills boven 100 (boven 100 kost %sx)." % [
+				_overcharge_used(), _overcharge_slots(), str(Ssot.get_number(SETTINGS_ROW, "overcharge_cost_multiplier", 2.5))]
 	if node.discovered:
 		cost_text += "\n" + _keepium_text(_hovered_id)
 	if is_instance_valid(popup_description):

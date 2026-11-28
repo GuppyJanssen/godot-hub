@@ -16,6 +16,13 @@ class_name SkillDecay
 ## auto-vullen (skills_data[id]["keepium_auto"] = true): dan wordt het meteen opnieuw gevuld zolang
 ## er genoeg keepium in de kluis zit.
 ##
+## NEGATIEVE SKILL-DEUREN (Daan, 29 nov): skills met skill_is_door = 1 in de SSOT.
+## - Vol bij door_points_normal (50) op Easy en Normal, door_points_hard (100) op Hard (player_base).
+## - Lopen in stappen terug: door_decay_step (10) punten per door_decay_interval (10) minuten.
+##   De rest-tijd (minder dan een stap) wordt per deur bewaard in skills_data[id]["door_carry"],
+##   zodat ook veel korte runs samen een stap kosten.
+## - Wanneer: tijdens de run op Hard, na de run op Normal EN Easy (op Easy lopen gewone skills niet terug).
+##
 ## Formule uit het ontwerp: levels per seconde = (decay_per_minute × decay_modifier) / 60
 ## Let op: decay_modifier is hier een vermenigvuldiger (1 = neutraal, 60 = 1 level per seconde).
 ##
@@ -44,6 +51,31 @@ static func decays_after_run(difficulty: int) -> bool:
 	return difficulty == Difficulty.NORMAL
 
 
+## Deuren lopen na de run terug op Easy en Normal (op Hard tijdens de run).
+static func door_decays_after_run(difficulty: int) -> bool:
+	return difficulty != Difficulty.HARD
+
+
+static func is_door(skill_id: String) -> bool:
+	return Ssot.get_number(skill_id, "skill_is_door", 0.0) >= 1.0
+
+
+## Bij hoeveel punten een deur vol is (Easy/Normal 50, Hard 100).
+static func door_full_points(difficulty: int) -> int:
+	var column: String = "door_points_hard" if difficulty == Difficulty.HARD else "door_points_normal"
+	return maxi(1, roundi(Ssot.get_number(SETTINGS_ROW, column, 100.0 if difficulty == Difficulty.HARD else 50.0)))
+
+
+static func door_interval_seconds() -> float:
+	return maxf(1.0, Ssot.get_number(SETTINGS_ROW, "door_decay_interval", 10.0)) * 60.0
+
+
+## Hoeveel punten een deur verliest in 'seconds' (alleen hele stappen).
+static func door_loss(seconds: float) -> float:
+	var steps: float = floorf(maxf(seconds, 0.0) / door_interval_seconds())
+	return steps * maxf(0.0, Ssot.get_number(SETTINGS_ROW, "door_decay_step", 10.0))
+
+
 ## Hoeveel levels één skill per seconde verliest.
 ## Kijkt eerst naar de rij van de skill zelf, daarna naar de algemene rij, daarna naar de standaard.
 static func levels_per_second(skill_id: String) -> float:
@@ -65,13 +97,18 @@ static func _number(row_id: String, column: String, fallback: float) -> float:
 ## 'levels' is een Dictionary skill_id -> level (mag een kommagetal zijn).
 ## 'extra_multiplier' is voor effecten als de parasiet (2.0 = twee keer zo snel).
 ## 'slowed': skill_id -> true voor skills met een gevuld keepium-slot (Hard: langzamer verval).
-static func apply(levels: Dictionary, seconds: float, extra_multiplier: float = 1.0, slowed: Dictionary = {}) -> Dictionary:
+## 'door_carry': skill_id -> bewaarde rest-seconden van een deur (zie bovenaan).
+static func apply(levels: Dictionary, seconds: float, extra_multiplier: float = 1.0, slowed: Dictionary = {}, door_carry: Dictionary = {}) -> Dictionary:
 	var result: Dictionary = {}
 	var keep_factor: float = keepium_decay_factor()
 	for skill_id in levels:
 		var level: float = float(levels[skill_id])
 		var factor: float = keep_factor if slowed.has(skill_id) else 1.0
-		var lost: float = levels_per_second(skill_id) * seconds * extra_multiplier * factor
+		var lost: float
+		if is_door(skill_id):
+			lost = door_loss(seconds * extra_multiplier + float(door_carry.get(skill_id, 0.0))) * factor
+		else:
+			lost = levels_per_second(skill_id) * seconds * extra_multiplier * factor
 		result[skill_id] = maxf(0.0, level - lost)
 	return result
 
@@ -80,20 +117,34 @@ static func apply(levels: Dictionary, seconds: float, extra_multiplier: float = 
 ## de run. Op Normal gebeurt dat alleen nu; op Hard liep het tijdens de run al (in Mods) en wordt het
 ## hier vastgelegd. Op Easy gebeurt niets. Geeft true terug als er iets veranderd is.
 static func persist_after_run(seconds: float, difficulty: int) -> bool:
-	if seconds <= 0.0 or not (decays_after_run(difficulty) or decays_during_run(difficulty)):
+	if seconds <= 0.0:
 		return false
+	var skills_decay: bool = decays_after_run(difficulty) or decays_during_run(difficulty)
 	var save_system: SaveSystem = SaveSystem.new()
 	var meta: MetaProgress = save_system.get_loaded_meta_progress()
 	var levels: Dictionary = {}
-	var kept: Dictionary = keepium_skills(meta)
+	var carry: Dictionary = {}
+	var kept: Dictionary = keepium_skills(meta) if skills_decay else {}
 	for skill_id in meta.skills_data:
 		var entry: Variant = meta.skills_data[skill_id]
-		if entry is Dictionary:
-			# Normal: een skill met keepium loopt na deze run niet terug.
-			if decays_after_run(difficulty) and kept.has(skill_id):
-				continue
-			levels[skill_id] = float(entry.get("level", 0.0))
-	var decayed: Dictionary = apply(levels, seconds, 1.0, kept)
+		if not entry is Dictionary:
+			continue
+		var door: bool = is_door(skill_id)
+		# Easy: alleen deuren lopen terug. Normal: een skill met keepium loopt na deze run niet terug.
+		if not door and not skills_decay:
+			continue
+		if decays_after_run(difficulty) and kept.has(skill_id):
+			continue
+		levels[skill_id] = float(entry.get("level", 0.0))
+		if door:
+			# Rest-tijd onder een hele stap bewaren voor de volgende run.
+			var total: float = seconds + float(entry.get("door_carry", 0.0))
+			carry[skill_id] = float(entry.get("door_carry", 0.0))
+			entry["door_carry"] = snappedf(fmod(total, door_interval_seconds()), 0.1)
+	if levels.is_empty() and kept.is_empty():
+		save_system.save_meta_progress(meta)
+		return false
+	var decayed: Dictionary = apply(levels, seconds, 1.0, kept, carry)
 	for skill_id in decayed:
 		# Kommagetal bewaren (3 decimalen), anders gaat een half level verval verloren.
 		meta.skills_data[skill_id]["level"] = snappedf(decayed[skill_id], 0.001)

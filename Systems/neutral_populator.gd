@@ -9,7 +9,9 @@ class_name NeutralPopulator
 ##   neutral_min_ring       vanaf welke ring (de polen doen nooit mee)
 ##   neutral_size_min / neutral_size_max   formaat (1 = gewoon); kleine formaten komen vaker voor
 ##   neutral_count_min / neutral_count_max asteroïden: hoeveel er in totaal in de kamer liggen
-##   neutral_spawn_shapes   asteroïden: vormen met kansen, bijv. "hoop:0.4/baan:0.3/alleen:0.3"
+##   neutral_spawn_shapes   asteroïden: vormen met kansen, bijv. "hoop:0.25/baan:0.25/ring:0.15/veld:0.1/spiraal:0.05/alleen:0.2"
+##                          (hoop = klont, baan = muur 1-4 rijen, ring = cirkel met opening, veld = dicht veld,
+##                          spiraal = spiraalarm, alleen = los; alleen losse asteroïden kunnen drijven)
 ##   neutral_drift_chance   asteroïden: kans dat een losse asteroïde vanaf het begin beweegt (hoopjes en banen staan stil)
 ##   neutral_drift_speed    asteroïden: hoogste beginsnelheid (pixels/s)
 ##   neutral_orbit_size     komeet: breedte/hoogte van de ellips als deel van de kamer, bijv. "1.4/0.8"
@@ -77,7 +79,7 @@ static func _place_asteroids(parent: Node, ring: int, room: int) -> void:
 	var low: int = maxi(0, roundi(Ssot.get_number(ASTEROID_ROW, "neutral_count_min", 4.0)))
 	var high: int = maxi(low, roundi(Ssot.get_number(ASTEROID_ROW, "neutral_count_max", 14.0)))
 	var total: int = mini(rng.randi_range(low, high), 200)
-	var shapes: Dictionary = _parse_shapes(Ssot.get_text(ASTEROID_ROW, "neutral_spawn_shapes", "hoop:0.4/baan:0.3/alleen:0.3"))
+	var shapes: Dictionary = _parse_shapes(Ssot.get_text(ASTEROID_ROW, "neutral_spawn_shapes", "hoop:0.25/baan:0.25/ring:0.15/veld:0.1/spiraal:0.05/alleen:0.2"))
 	var area: Rect2 = _area()
 	var placed: Array = []   # [positie, straal]
 	var index: int = 0
@@ -86,7 +88,10 @@ static func _place_asteroids(parent: Node, ring: int, room: int) -> void:
 		var group: int = 1
 		match shape:
 			"hoop": group = rng.randi_range(4, 10)
-			"baan": group = rng.randi_range(8, 18)  # gordel/muur: lang en soms dubbel
+			"baan": group = rng.randi_range(14, 32)  # gordel/muur: lang, 1 tot 4 rijen dik
+			"ring": group = rng.randi_range(14, 28)  # (open) cirkel om een lege plek heen
+			"veld": group = rng.randi_range(15, 30)  # dicht veld, rij aan rij
+			"spiraal": group = rng.randi_range(14, 26)
 		group = mini(group, total - index)
 		var drift := Vector2.ZERO
 		# Daan (28 nov): structuren (hoop, baan) staan stil; alleen losse asteroïden mogen drijven.
@@ -118,12 +123,41 @@ static func _shape_points(rng: RandomNumberGenerator, shape: String, count: int,
 			var dir: Vector2 = Vector2.RIGHT.rotated(rng.randf() * TAU)
 			var start: Vector2 = center - dir * length * 0.5
 			var bend: float = rng.randf_range(-120.0, 120.0)
-			var rows: int = 2 if rng.randf() < 0.4 else 1
+			# Daan (29 nov): muren mogen dikker: 1 tot 4 rijen.
+			var rows: int = rng.randi_range(1, 4)
 			for i in count:
 				var along: float = (float(i) + 0.5) / count
 				var curve: float = bend * sin(along * PI)
 				var row: float = (float(i % rows) - (rows - 1) * 0.5) * 55.0
 				points.append(start + dir * length * along + dir.orthogonal() * (curve + row + rng.randf_range(-25.0, 25.0)))
+		"ring":
+			# Een (bijna) gesloten ring met een opening: een "kamertje" in de ruimte. 1 of 2 rijen.
+			var radius: float = rng.randf_range(250.0, 480.0)
+			var gap: float = rng.randf_range(0.15, 0.35) * TAU
+			var start_angle: float = rng.randf() * TAU
+			var rings: int = 2 if rng.randf() < 0.35 else 1
+			for i in count:
+				var t: float = (float(i) + 0.5) / count
+				var angle: float = start_angle + gap * 0.5 + t * (TAU - gap)
+				var r: float = radius + float(i % rings) * 60.0 + rng.randf_range(-15.0, 15.0)
+				points.append(center + Vector2.RIGHT.rotated(angle) * r)
+		"veld":
+			# Dicht veld: rijen met een beetje rommel, schuin in de kamer.
+			var cols: int = maxi(3, int(ceil(sqrt(float(count) * 1.5))))
+			var spacing: float = rng.randf_range(70.0, 100.0)
+			var tilt: float = rng.randf() * TAU
+			for i in count:
+				var grid := Vector2(float(i % cols) - cols * 0.5, floorf(float(i) / cols) - floorf(float(count) / cols) * 0.5) * spacing
+				points.append(center + grid.rotated(tilt) + Vector2(rng.randfn(0.0, 18.0), rng.randfn(0.0, 18.0)))
+		"spiraal":
+			# Een spiraalarm vanuit het midden naar buiten.
+			var turns: float = rng.randf_range(0.8, 1.4)
+			var spin: float = 1.0 if rng.randf() < 0.5 else -1.0
+			var offset: float = rng.randf() * TAU
+			for i in count:
+				var t: float = (float(i) + 1.0) / count
+				var angle: float = offset + spin * t * turns * TAU
+				points.append(center + Vector2.RIGHT.rotated(angle) * (80.0 + t * 520.0))
 		_:
 			for i in count:
 				points.append(Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y)))
