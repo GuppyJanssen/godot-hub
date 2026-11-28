@@ -74,10 +74,19 @@ void fragment() {
 		disk_i = 0.0;
 	}
 
-	// 3. Omgebogen achterkant: boog over en onder de schaduw, het felst boven en onder.
-	float lens_r = 1.38;
-	float lens = exp(-pow((r - lens_r) / 0.25, 2.0)) * (0.25 + 0.75 * abs(p.y) / max(r, 0.001));
-	lens *= 0.6 + 0.4 * noise(vec2(atan(p.y, p.x) * 5.0 + t * 2.5, r * 3.0));
+	// 3. Gravitatielens: de achterkant van de schijf (die achter het gat ligt) wordt door de zwaartekracht
+	//    over de BOVENKANT van de schaduw heen gebogen: een brede gloeiende boog die aan de zijkanten
+	//    in de schijf overloopt (zoals in Interstellar en bij Kurzgesagt). Onder de schaduw zie je een
+	//    tweede, dunnere en zwakkere boog (de onderkant van de schijf).
+	//    Afbeelding: afstand tot de schaduw (r - 1.1) wordt de straal in de schijf (1.5 tot 6).
+	float lens_rd = 1.5 + max(r - 1.12, 0.0) * 4.5;
+	float lens_ang = atan(p.y, p.x);
+	float lens_profile = smoothstep(1.12, 1.22, r) * (1.0 - smoothstep(4.0, 6.0, lens_rd));
+	float lens_flow = noise(vec2(lens_ang * 4.0 - t * 4.0 / max(lens_rd, 1.0), lens_rd * 2.2));
+	float lens_doppler = 1.0 - 0.55 * cos(lens_ang);
+	float top = 1.0 - smoothstep(-0.35, 0.05, p.y / max(r, 0.001));  // 1 boven de schaduw, 0 eronder
+	float bottom = smoothstep(-0.05, 0.35, p.y / max(r, 0.001)) * (1.0 - smoothstep(1.15, 1.45, r));
+	float lens = lens_profile * (0.45 + 0.55 * lens_flow) * lens_doppler * (2.4 / max(lens_rd, 1.0)) * (top * 1.3 + bottom * 0.45);
 
 	// 4. Fotonring.
 	float photon = exp(-pow((r - 1.07) / 0.035, 2.0));
@@ -86,7 +95,7 @@ void fragment() {
 	float spiral = sin(atan(p.y, p.x) * 3.0 + log(max(r, 0.001)) * 6.0 + t * 1.5);
 	float swirl = smoothstep(0.75, 1.0, spiral) * smoothstep(2.0, 3.5, r) * (1.0 - smoothstep(swirl_reach * 0.6, swirl_reach, r)) * 0.12;
 
-	float glow = lens * 1.2 + photon + disk_i;
+	float glow = lens + photon + disk_i;
 	// Kleurtreden met dithering: pixel-art in plaats van een vloeiende gloed.
 	glow = floor(clamp(glow, 0.0, 1.6) * 5.0 + bayer(cell)) / 5.0;
 	vec3 hot = vec3(1.0, 0.92, 0.75);
