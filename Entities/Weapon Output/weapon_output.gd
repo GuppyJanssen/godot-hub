@@ -61,6 +61,8 @@ func _ready() -> void:
 	# "terug naar hoofdmenu". Bij een kamerwissel vervalt hij.
 	add_to_group("saveable")
 	add_to_group("save_only_on_quit")
+	# Kleur van de kogel volgt het damage type (SSOT: bullet_sprite op de rij damage_<type>).
+	_apply_type_sprite()
 	# Hitbox passend bij de sprite; de schaal van de kogel (base_size) geldt daarna voor beide.
 	SpriteFit.fit(self)
 
@@ -269,6 +271,42 @@ func _explode() -> void:
 		victim.take_damage(DamageCalc.scaled(explosion_damage, damage_type, victim), true, push)
 
 
+## Sprite per damage type (Daan, 28 nov): groen = acid/corrosive, rood = heat, blauw = cold, geel =
+## electric, wit = physical (neutraal). SSOT: kolom bullet_sprite op de rijen damage_<type>
+## (damage_physical, damage_acid, ...). Twee types (hybride): het eerste telt. Leeg of onbekend =
+## de sprite uit de scene. De kogel blijft even hoog als met de oude sprite (alleen de kleur/vorm wisselt).
+const SPRITE_ROW_PREFIX := "damage_"
+static var _type_textures: Dictionary = {}
+
+func _apply_type_sprite() -> void:
+	var sprite: Sprite2D = get_node_or_null("Sprite") as Sprite2D
+	if sprite == null:
+		return
+	if not has_meta("base_texture_height") and sprite.texture != null:
+		set_meta("base_texture_height", float(sprite.texture.get_height()) * sprite.scale.y)
+	var first: String = DamageCalc.types_of(damage_type)[0]
+	var texture: Texture2D = _texture_for(first)
+	if texture == null or texture == sprite.texture:
+		return
+	sprite.texture = texture
+	var target: float = float(get_meta("base_texture_height", texture.get_height()))
+	var k: float = target / maxf(1.0, float(texture.get_height()))
+	sprite.scale = Vector2(k, k)
+
+
+static func _texture_for(type: String) -> Texture2D:
+	if _type_textures.has(type):
+		return _type_textures[type]
+	var texture: Texture2D = null
+	var path: String = Ssot.get_text(SPRITE_ROW_PREFIX + type, "bullet_sprite", "").strip_edges()
+	if path.begins_with("res://") and not ".." in path and path.ends_with(".png") and ResourceLoader.exists(path):
+		texture = load(path) as Texture2D
+	elif path != "":
+		push_warning("Kogel: sprite '%s' voor damage type '%s' niet gevonden." % [path, type])
+	_type_textures[type] = texture
+	return texture
+
+
 ## De schade als heel getal voor take_damage: afgerond, en minimaal 1 als er schade is.
 func hit_damage() -> int:
 	if damage <= 0.0:
@@ -333,6 +371,7 @@ func apply_run_state(data: Dictionary) -> void:
 	var saved_type: String = str(data.get("type", damage_type))
 	if saved_type.length() <= 24 and (saved_type == "" or saved_type.is_valid_identifier()):
 		damage_type = saved_type
+		_apply_type_sprite()
 	if bool(data.get("enemy", false)) and not from_enemy:
 		from_enemy = true
 		if not area_entered.is_connected(_on_area_entered):
