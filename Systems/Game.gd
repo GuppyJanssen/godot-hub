@@ -36,11 +36,13 @@ func _ready() -> void:
 	var save_system = load("res://Systems/SaveSystem.gd").new()
 	var remembered_slot = save_system.load_last_used_slot()
 	
-	# Het slotscherm is altijd het eerste scherm (Daan, 29 nov), met hetzelfde titelscherm als het
-	# hoofdmenu. Het onthouden slot (alleen geldige namen, Slot_1 t/m Slot_3) krijgt daar de focus.
+	# Onthouden slot (alleen geldige namen, Slot_1 t/m Slot_3): meteen naar het hoofdmenu.
+	# Nog geen slot (een helemaal nieuw spel): eerst het slotscherm, met hetzelfde titelscherm (Daan, 29 nov).
 	if remembered_slot != "":
 		active_save_slot = remembered_slot
-	get_tree().call_deferred("change_scene_to_file", "res://Systems/pre_menu.tscn")
+		get_tree().call_deferred("change_scene_to_file", "res://Systems/main_menu.tscn")
+	else:
+		get_tree().call_deferred("change_scene_to_file", "res://Systems/pre_menu.tscn")
 
 
 # Slaat de plek van de speler op (bij "terug naar hoofdmenu"). Het echte werk doet de speler
