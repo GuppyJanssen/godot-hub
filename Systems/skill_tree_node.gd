@@ -92,6 +92,19 @@ func set_state(new_level: int, new_max: int, is_discovered: bool, is_buyable: bo
 	queue_redraw()
 
 
+## Slotje (Daan, 29 nov): je ziet de skill, maar kunt er nu niets mee (parent zonder punten, deur
+## niet vol of tegenpool actief).
+var locked: bool = false
+const LOCK_COLOR := Color(0.85, 0.85, 0.88)
+
+
+func set_locked(value: bool) -> void:
+	if locked == value:
+		return
+	locked = value
+	queue_redraw()
+
+
 func set_keepium(value: bool) -> void:
 	if keepium == value:
 		return
@@ -132,6 +145,8 @@ func _draw() -> void:
 		# Ook onbekend zie je de vorm (tier/deur); alleen de kleur en inhoud zijn verborgen.
 		_draw_shape(RADIUS + grow, UNKNOWN_FILL, UNKNOWN_RING if shape != Shape.HEXAGON else DOOR_RING_COLOR)
 		_draw_centered(font, "?", Vector2(0, 8), 26, UNKNOWN_RING.lightened(0.3))
+		if locked:
+			_draw_lock()
 		return
 
 	# Gekleurde rand aan de buitenkant: de soort skill (deur: donkerrood).
@@ -157,8 +172,21 @@ func _draw() -> void:
 	if keepium:
 		draw_colored_polygon(diamond, KEEPIUM_COLOR)
 	draw_polyline(diamond + PackedVector2Array([diamond[0]]), KEEPIUM_COLOR.lightened(0.3), 1.5, true)
+	if locked:
+		_draw_lock()
 
 
 func _draw_centered(font: Font, text: String, baseline: Vector2, size: int, color: Color) -> void:
 	var width: float = 220.0
 	draw_string(font, baseline - Vector2(width / 2.0, 0), text, HORIZONTAL_ALIGNMENT_CENTER, width, size, color)
+
+
+## Klein slotje rechtsonder op de skill (getekend, geen plaatje nodig).
+func _draw_lock() -> void:
+	var at: Vector2 = Vector2(RADIUS * 0.72, RADIUS * 0.72)
+	var body := Rect2(at + Vector2(-8, -2), Vector2(16, 12))
+	draw_rect(body.grow(2.0), Color(0, 0, 0, 0.8))
+	draw_arc(at + Vector2(0, -2), 5.0, PI, TAU, 12, Color(0, 0, 0, 0.8), 5.0, true)
+	draw_arc(at + Vector2(0, -2), 5.0, PI, TAU, 12, LOCK_COLOR, 2.0, true)
+	draw_rect(body, LOCK_COLOR)
+	draw_circle(at + Vector2(0, 3), 1.8, Color(0.1, 0.1, 0.12))

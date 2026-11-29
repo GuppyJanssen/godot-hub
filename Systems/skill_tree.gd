@@ -4,8 +4,11 @@ extends Control
 ## Hoe het werkt:
 ## - De stamboom (wie is de parent) is in elke save gelijk; de plek van de takken verschilt per save.
 ##   Zie SkillTreeLayout. De seed daarvoor (tree_seed) wordt bij de eerste keer openen in de save gezet.
-## - Een skill die je nog nooit hebt gekocht is een zwart vakje met "?". Je kunt er wel punten in
-##   zetten als zijn parent punten heeft; dan zie je wat het is (hij komt in discovered_skills).
+## - Een skill die je nog nooit hebt gekocht is een zwart vakje met "?". Je kunt er punten in zetten
+##   (of hem vrijspelen) als een voorouder binnen je zichtbereik NU punten heeft; zichtbereik 1 = de
+##   parent (Daan, 29 nov: ook de root moet punten hebben). Dan zie je wat het is (discovered_skills).
+## - Slotje op een skill = zichtbaar, maar nu niet te kopen of vrij te spelen (zie set_locked).
+## - Achtergrond: MenuBackground (zelfde ruimte als het titelscherm) met een donkere laag erover.
 ## - De rand van een cirkel heeft de kleur van de soort skill (kolom skill_kind in de SSOT).
 ## - Linkermuisknop: kopen. Rechtermuisknop slepen: kaart verschuiven. Muiswiel: zoomen. Esc: terug.
 ##
@@ -79,8 +82,24 @@ func _ready() -> void:
 	if is_instance_valid(back_button) and not back_button.pressed.is_connected(_on_back_to_main_menu_pressed):
 		back_button.pressed.connect(_on_back_to_main_menu_pressed)
 
+	# Achtergrond (Daan, 29 nov): dezelfde ruimte als het titelscherm, iets donkerder zodat de boom opvalt.
+	MenuBackground.create(self)
+	_add_background_dim()
 	_build_tree()
 	update_skill_tree_visuals()
+
+
+## Donkere laag tussen de achtergrond en de boom (SSOT world/skilltree_background_dim, 0 t/m 1).
+func _add_background_dim() -> void:
+	var dim_layer := CanvasLayer.new()
+	dim_layer.name = "BackgroundDim"
+	dim_layer.layer = -6  # boven MenuBackground (-10), onder de boom (0) en de HUD
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.color = Color(0, 0, 0, clampf(Ssot.get_number("world", "skilltree_background_dim", 0.35), 0.0, 1.0))
+	dim_layer.add_child(rect)
+	add_child(dim_layer)
 
 
 # =========================================================================
@@ -165,9 +184,15 @@ func update_skill_tree_visuals() -> void:
 		var discovered: bool = is_root or _is_discovered(skill_id)
 		var visible_now: bool = discovered or _ancestor_discovered_within(skill_id, vision_range)
 		# Daan (28 nov): punten zetten kan als de skill vrijgespeeld is en binnen je zichtbereik ligt.
-		var buyable: bool = visible_now and _is_unlocked(skill_id) and _door_open(skill_id) and _exclusive_rival(skill_id) == ""
+		# Daan (29 nov): ook een voorouder binnen je zichtbereik moet NU punten hebben (de root ook);
+		# zonder punten in de root kun je dus niets erachter kopen of vrijspelen.
+		var reachable: bool = visible_now and _has_paid_ancestor(skill_id) and _door_open(skill_id) \
+				and _exclusive_rival(skill_id) == ""
+		var buyable: bool = reachable and _is_unlocked(skill_id)
 		node.visible = visible_now
 		node.set_state(_level_of(skill_id), _max_level(skill_id), discovered, buyable)
+		# Slotje: zichtbaar, maar je kunt er nu niets mee (ook niet vrijspelen).
+		node.set_locked(visible_now and not reachable)
 		node.set_keepium(_has_keepium(skill_id))
 
 		if _lines.has(skill_id):
@@ -271,6 +296,29 @@ func _vision_range() -> int:
 ## - Eerst een skill met punten (geen deur ertussen): normale weg, open.
 ## - Eerst een volle deur: open. Eerst een niet-volle deur: alleen open als je verderop binnen je
 ##   zichtbereik een skill met punten (of het midden) hebt; daarbuiten is het dicht.
+## Heeft een voorouder binnen je zichtbereik NU punten? Een root (geen parent) mag altijd.
+## Zichtbereik 1 = de parent zelf; met de zicht-skill ook verder terug (Daan, 29 nov).
+func _has_paid_ancestor(skill_id: String) -> bool:
+	var current: String = _parents.get(skill_id, "")
+	if current == "":
+		return true
+	var vision: int = _vision_range()
+	var steps: int = 0
+	while current != "" and steps < vision:
+		steps += 1
+		if _level_of(current) > 0:
+			return true
+		current = _parents.get(current, "")
+	return false
+
+
+## Uitleg voor de popup: welke skill eerst punten moet hebben.
+func _needs_parent_text(skill_id: String) -> String:
+	var parent_id: String = _parents.get(skill_id, "")
+	return "Op slot: zet eerst punten in %s." % Ssot.get_text(parent_id, "ingame_name", parent_id) \
+			if _nodes.has(parent_id) and _nodes[parent_id].discovered else "Op slot: zet eerst punten in de skill ervoor."
+
+
 func _door_open(skill_id: String) -> bool:
 	return _blocking_door(skill_id) == ""
 
@@ -396,7 +444,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_select("")
 		if skill_id != "":
 			var tree_node: SkillTreeNode = _nodes.get(skill_id)
-			if tree_node != null and tree_node.visible and not _door_open(skill_id):
+			if tree_node != null and tree_node.visible and not _has_paid_ancestor(skill_id):
+				_keepium_message = _needs_parent_text(skill_id)
+				_update_popup()
+			elif tree_node != null and tree_node.visible and not _door_open(skill_id):
 				_keepium_message = _door_needed_text(skill_id)
 				_update_popup()
 			elif tree_node != null and tree_node.visible and _exclusive_rival(skill_id) != "":
@@ -654,7 +705,9 @@ func _update_popup() -> void:
 			cost_text += "\n" + _keepium_message
 	if is_instance_valid(popup_title):
 		popup_title.text = title
-	if not _door_open(_hovered_id):
+	if not _has_paid_ancestor(_hovered_id):
+		cost_text += "\n" + _needs_parent_text(_hovered_id)
+	elif not _door_open(_hovered_id):
 		cost_text += "\n" + _door_needed_text(_hovered_id)
 	if _exclusive_rival(_hovered_id) != "":
 		cost_text += "\n" + _exclusive_text(_hovered_id)
@@ -670,6 +723,8 @@ func _update_popup() -> void:
 	if is_instance_valid(popup_description):
 		popup_description.text = info + "\n" + cost_text
 	skill_popup.visible = true
+	# Terug naar de kleinste maat die bij de tekst past (anders blijft hij zo hoog als de langste tekst ooit).
+	skill_popup.reset_size()
 
 
 # =========================================================================
