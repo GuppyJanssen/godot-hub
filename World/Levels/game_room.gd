@@ -140,7 +140,10 @@ func _ready() -> void:
 	if LevelManager.in_test_room:
 		# Testkamer: schietschijf en testvijanden. Niets terugzetten en niets bewaren
 		# (room_ready blijft false, dus snapshot_room doet niets).
-		TestRoom.build(self)
+		if LevelManager.in_arena:
+			ImperialArena.build(self)
+		else:
+			TestRoom.build(self)
 	else:
 		# Zichtcirkel: buiten een cirkel om het schip is het zwart (niet in de testkamer).
 		VisionFog.create(self)
@@ -243,9 +246,11 @@ func _check_barriers() -> void:
 	var enemies_alive: bool = enemies > 0
 	
 	if LevelManager.in_test_room:
-		# Testkamer: boven open (terug naar de zuidpool), de rest dicht.
+		# Testkamer: boven open (terug naar de zuidpool), de rest dicht. Onder de testkamer ligt de
+		# Imperial Arena: in de testkamer is de onderkant daarom open (God Mode is daar altijd aan).
 		_move_barrier_state(top_b, top_b_start_pos, false, false)
-		_move_barrier_state(bot_b, bot_b_start_pos, true, true)
+		var arena_below: bool = not LevelManager.in_arena and Game.debug_is_invincible
+		_move_barrier_state(bot_b, bot_b_start_pos, not arena_below, not arena_below)
 		_move_barrier_state(left_b, left_b_start_pos, true, true)
 		_move_barrier_state(right_b, right_b_start_pos, true, true)
 	elif current_layer == 0:
@@ -255,12 +260,15 @@ func _check_barriers() -> void:
 		_move_barrier_state(top_b, top_b_start_pos, enemies_alive, enemies_alive)
 	elif current_layer == max_layer_index:
 		_move_barrier_state(top_b, top_b_start_pos, true, false)
-		_move_barrier_state(bot_b, bot_b_start_pos, enemies_alive, enemies_alive)
+		# Zuiden standaard dicht (RoomBounds.south_open): de blauwe balk blijft staan.
+		var south_closed_pole: bool = enemies_alive or not RoomBounds.south_open()
+		_move_barrier_state(bot_b, bot_b_start_pos, south_closed_pole, south_closed_pole)
 		_move_barrier_state(left_b, left_b_start_pos, enemies_alive, enemies_alive)
 		_move_barrier_state(right_b, right_b_start_pos, enemies_alive, enemies_alive)
 	else:
 		_move_barrier_state(top_b, top_b_start_pos, enemies_alive, enemies_alive)
-		_move_barrier_state(bot_b, bot_b_start_pos, enemies_alive, enemies_alive)
+		var south_closed: bool = enemies_alive or not RoomBounds.south_open()
+		_move_barrier_state(bot_b, bot_b_start_pos, south_closed, south_closed)
 		_move_barrier_state(left_b, left_b_start_pos, enemies_alive, enemies_alive)
 		_move_barrier_state(right_b, right_b_start_pos, enemies_alive, enemies_alive)
 
@@ -282,10 +290,20 @@ func _check_software_transitions() -> void:
 	if not is_instance_valid(active_player): return
 	
 	# Testkamer: alleen terug omhoog naar de zuidpool. Niets bewaren.
+	# Imperial Arena: alleen terug omhoog naar de testkamer.
 	if LevelManager.in_test_room:
 		if active_player.global_position.y < TRANSITION_EDGE:
-			LevelManager.in_test_room = false
+			if LevelManager.in_arena:
+				LevelManager.in_arena = false
+			else:
+				LevelManager.in_test_room = false
 			LevelManager.set_meta("coming_from", "down")
+			LevelManager.set_meta("player_exit_x", active_player.global_position.x)
+			get_tree().change_scene_to_file("res://World/Levels/game_room.tscn")
+		elif not LevelManager.in_arena and Game.debug_is_invincible \
+				and active_player.global_position.y > screen_height - TRANSITION_EDGE:
+			LevelManager.in_arena = true
+			LevelManager.set_meta("coming_from", "up")
 			LevelManager.set_meta("player_exit_x", active_player.global_position.x)
 			get_tree().change_scene_to_file("res://World/Levels/game_room.tscn")
 		return
@@ -326,7 +344,7 @@ func _check_software_transitions() -> void:
 			LevelManager.set_meta("player_exit_x", active_player.global_position.x)
 			get_tree().change_scene_to_file("res://World/Levels/game_room.tscn")
 			return
-		if current_layer > 0:
+		if current_layer > 0 and RoomBounds.south_open():
 			LevelManager.set_meta("coming_from", "up")
 			LevelManager.set_meta("player_exit_x", active_player.global_position.x)
 			LevelManager.current_layer -= 1

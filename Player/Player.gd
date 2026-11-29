@@ -70,6 +70,11 @@ func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	if is_instance_valid(Game):
 		Game.active_player = self
+	# Asteroïde-grijper (skill_grabber): doet pas iets met punten in de skill. Zie asteroid_grabber.gd.
+	var grabber := AsteroidGrabber.new()
+	grabber.name = "AsteroidGrabber"
+	grabber.player = self
+	add_child(grabber)
 	# Hitbox passend bij de sprite van het schip.
 	var fitted: float = SpriteFit.fit(self, HITBOX_SHRINK)
 	if fitted > 0.0:

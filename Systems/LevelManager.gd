@@ -74,6 +74,9 @@ var current_room_index: int = 0
 var is_loading_from_continue: bool = false
 ## In de testkamer onder de startkamer (alleen bereikbaar met God Mode). De ring blijft dan 0.
 var in_test_room: bool = false
+## In de Imperial Arena onder de testkamer (Daan, 29 nov). Dan staat in_test_room ook aan, zodat
+## alles wat voor de testkamer geldt (niets bewaren, randen) ook hier geldt.
+var in_arena: bool = false
 
 
 func reset_manager_for_new_run() -> void:
@@ -81,6 +84,7 @@ func reset_manager_for_new_run() -> void:
 	current_room_index = 0
 	is_loading_from_continue = false
 	in_test_room = false
+	in_arena = false
 	set_meta("last_direction", "up")
 	set_meta("player_exit_x", RoomBounds.center().x)
 	set_meta("player_exit_y", RoomBounds.size().y - 80.0)

@@ -2,8 +2,10 @@ extends Control
 
 # --- GECORRIGEERD: Main Menu Opstart-as ---
 func _ready() -> void:
-	# Placeholder-achtergrond (shader, of een plaatje uit SSOT world/menu_background).
+	# Bewegende ruimte (MenuSpace), of een plaatje uit SSOT world/menu_background.
 	MenuBackground.create(self)
+	# Titelscherm (Daan, 29 nov): "Last Sojourner" bovenin, "Lemmers en Janssen productions" onderin.
+	MenuBackground.add_title(self)
 	# Bepaal of er een actieve run openstaat op de schijf (Net als bij jullie Continue-knop!)
 	var has_active_run: bool = SaveSystem.has_current_run()
 	
@@ -84,14 +86,10 @@ func _on_skill_tree_button_pressed() -> void:
 
 
 func _on_new_game_button_pressed() -> void:
-	print("MAIN MENU: New Game geactiveerd. Permanente slot-cache wordt gewist...")
-	
-	# GECORRIGEERD: Wis de permanente schijf-keuze, zodat het pre-menu direct een schone lei start
-	var save_system = load("res://Systems/SaveSystem.gd").new()
-	if save_system and save_system.has_method("save_last_used_slot"):
-		save_system.save_last_used_slot("")
-	
-	# Schakel nu pas veilig door naar het slot-selectiescherm
+	# Save slot onthouden (Daan, 29 nov): de slotkeuze zie je alleen bij New Game en de allereerste
+	# start (Game.gd). We wissen het onthouden slot hier NIET meer: stop je in het slotscherm zonder te
+	# kiezen, dan start het spel de volgende keer gewoon met je vorige slot. pre_menu.gd slaat de
+	# nieuwe keuze op zodra je een slot kiest.
 	get_tree().change_scene_to_file("res://Systems/pre_menu.tscn")
 
 

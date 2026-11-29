@@ -744,7 +744,7 @@ func _physics_process(delta: float) -> void:
 			"kamikaze":
 				if distance <= kamikaze_trigger_distance and _try_explode():
 					return
-				velocity = velocity.move_toward(direction * movement_speed * kamikaze_speed_factor, acceleration * kamikaze_speed_factor * delta)
+				_steer(direction * movement_speed * kamikaze_speed_factor, kamikaze_speed_factor, delta)
 			"keep_distance":
 				var keep: float = (scan_radius if scan_radius > 0.0 else 400.0) * keep_distance_factor
 				var target_velocity: Vector2 = Vector2.ZERO
@@ -752,9 +752,9 @@ func _physics_process(delta: float) -> void:
 					target_velocity = direction * movement_speed       # dichterbij, of terug in zicht
 				elif distance < keep - 40.0:
 					target_velocity = -direction * movement_speed      # te dichtbij: afstand nemen
-				velocity = velocity.move_toward(target_velocity, acceleration * delta)
+				_steer(target_velocity, 1.0, delta)
 			_:
-				velocity = velocity.move_toward(direction * movement_speed, acceleration * delta)
+				_steer(direction * movement_speed, 1.0, delta)
 		if behavior_agro != "kamikaze":
 			_try_shoot(target, distance, delta)
 	elif not _leads.is_empty():
@@ -764,7 +764,7 @@ func _physics_process(delta: float) -> void:
 		_ai_state = "spoor (%d)" % _leads.size()
 		if to_seen.length() < LAST_SEEN_REACHED:
 			_leads.remove_at(lead)
-		velocity = velocity.move_toward(to_seen.normalized() * movement_speed, acceleration * delta)
+		_steer(to_seen.normalized() * movement_speed, 1.0, delta)
 		facing = velocity
 	elif _investigating:
 		# Een kogel gezien: kijken waar hij vandaan kwam.
@@ -772,7 +772,7 @@ func _physics_process(delta: float) -> void:
 		_ai_state = "onderzoekt"
 		if to_target.length() < 30.0:
 			_investigating = false
-		velocity = velocity.move_toward(to_target.normalized() * movement_speed * investigate_speed_factor, acceleration * delta)
+		_steer(to_target.normalized() * movement_speed * investigate_speed_factor, 1.0, delta)
 		facing = velocity
 	else:
 		_wander(delta)
@@ -799,6 +799,18 @@ func _physics_process(delta: float) -> void:
 				return
 	# Dezelfde bewegingsruimte als de speler (Systems/room_bounds.gd).
 	RoomBounds.apply(self, body_radius, true)
+
+
+## Sturen naar een gewenste snelheid (Daan, 29 nov: elke vijand heeft last van en gebruikt friction).
+## Versnellen gaat met acceleration. Afremmen of bijsturen (de gewenste snelheid is lager of een andere
+## kant op) krijgt de friction erbij als extra grip. Weinig friction = de vijand glijdt door in bochten en
+## schiet voorbij; veel friction = scherp draaien. Per factie in de SSoT via friction_modifier op de
+## factie-rij (EnemyStats.value telt type + factie op).
+func _steer(target_velocity: Vector2, accel_scale: float, delta: float) -> void:
+	var rate: float = acceleration * accel_scale
+	if velocity.dot(target_velocity) < velocity.length_squared():
+		rate += friction
+	velocity = velocity.move_toward(target_velocity, rate * delta)
 
 
 ## Een duw (pixels per seconde) die uitdooft met de friction van deze vijand. Kogels en rammen.
@@ -833,7 +845,7 @@ func _wander(delta: float) -> void:
 			_wander_target = _reachable(home_position + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(guard * 0.3, guard))
 		_wander_timer = randf_range(3.0, 6.0)
 	var to_target: Vector2 = (_wander_target - global_position).normalized()
-	velocity = velocity.move_toward(to_target * movement_speed * wander_speed_factor, acceleration * delta)
+	_steer(to_target * movement_speed * wander_speed_factor, 1.0, delta)
 
 
 # Sprite uit de SSOT (kolom animation_idle: pad naar het plaatje, bijv. res://Sprites Models/Enemies/

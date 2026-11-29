@@ -91,6 +91,17 @@ func percent_total(stat: String) -> float:
 	return _total(stat, "percent")
 
 
+## Per stat de som van de procenten (zoals percent_total), voor alle stats tegelijk. Voor het
+## omkeer-item (ReverseItem): dat moet weten welke stats nu een bonus of min hebben.
+func percent_by_stat() -> Dictionary:
+	var totals: Dictionary = {}
+	for entry in _entries.values():
+		if entry["group"] != "" and _disabled.has(entry["group"]):
+			continue
+		totals[entry["stat"]] = float(totals.get(entry["stat"], 0.0)) + float(entry["percent"])
+	return totals
+
+
 ## Zet een hele groep upgrades tijdelijk uit (kwetsbaarheden: EMP, slime, zuur...).
 ## Een nieuwe treffer verlengt de tijd, maar verkort hem nooit.
 func disable_group(group: String, seconds: float) -> void:

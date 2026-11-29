@@ -121,9 +121,21 @@ func _build_tree() -> void:
 		var node := SkillTreeNode.new()
 		node.name = skill_id
 		node.position = positions[skill_id]
-		node.setup(skill_id, Ssot.get_text(skill_id, "ingame_name", skill_id), _kind_color(skill_id))
+		node.setup(skill_id, Ssot.get_text(skill_id, "ingame_name", skill_id), _kind_color(skill_id), _shape_of(skill_id))
 		_canvas.add_child(node)
 		_nodes[skill_id] = node
+
+
+## Vorm per tier: vierkant (1), cirkel (2), ster (3); deuren een zeshoek (Daan, 29 nov).
+func _shape_of(skill_id: String) -> SkillTreeNode.Shape:
+	if SkillDecay.is_door(skill_id):
+		return SkillTreeNode.Shape.HEXAGON
+	match SkillTreeLayout.tier_of(skill_id):
+		1:
+			return SkillTreeNode.Shape.SQUARE
+		3:
+			return SkillTreeNode.Shape.STAR
+	return SkillTreeNode.Shape.CIRCLE
 
 
 ## Rechte lijn van parent naar kind. Recht, zodat de controle op kruisen in SkillTreeLayout klopt.
@@ -144,9 +156,7 @@ func _kind_color(skill_id: String) -> Color:
 func update_skill_tree_visuals() -> void:
 	if not current_meta:
 		return
-	var vision_range: int = 1
-	if _level_of("skill_vision") > 0:
-		vision_range += maxi(Ssot.get_int("skill_vision", "tree_view_distance", 1), 0)
+	var vision_range: int = _vision_range()
 
 	for skill_id in _nodes:
 		var node: SkillTreeNode = _nodes[skill_id]
@@ -155,7 +165,7 @@ func update_skill_tree_visuals() -> void:
 		var discovered: bool = is_root or _is_discovered(skill_id)
 		var visible_now: bool = discovered or _ancestor_discovered_within(skill_id, vision_range)
 		# Daan (28 nov): punten zetten kan als de skill vrijgespeeld is en binnen je zichtbereik ligt.
-		var buyable: bool = visible_now and _is_unlocked(skill_id) and _door_open(skill_id)
+		var buyable: bool = visible_now and _is_unlocked(skill_id) and _door_open(skill_id) and _exclusive_rival(skill_id) == ""
 		node.visible = visible_now
 		node.set_state(_level_of(skill_id), _max_level(skill_id), discovered, buyable)
 		node.set_keepium(_has_keepium(skill_id))
@@ -206,8 +216,7 @@ func _max_level(skill_id: String) -> int:
 # ("overcharge_slots:1=1/25=2/..."). Een skill telt als geovercharged zolang hij boven 100 zit; loopt
 # hij terug onder 100, dan is het plekje weer vrij. Punten boven 100 kosten overcharge_cost_multiplier
 # (2,5) keer zoveel. Deuren en de Overcharge-skill zelf kun je niet overchargen.
-# Negatieve deur: een skill met skill_behind_door = <deur-id> kun je pas vrijspelen en vullen als die
-# deur vol is (SkillDecay.door_full_points). Al gekochte punten blijven werken.
+# Negatieve deur: zie _door_open. Al gekochte punten achter een deur blijven werken.
 
 const OVERCHARGE_ID := "skill_overcharge"
 const NORMAL_MAX := 100
@@ -239,51 +248,92 @@ func _can_overcharge(skill_id: String) -> bool:
 	return _level_of(skill_id) > NORMAL_MAX or _overcharge_used() < _overcharge_slots()
 
 
-func _door_of(skill_id: String) -> String:
-	var door: String = Ssot.get_text(skill_id, "skill_behind_door", "").strip_edges()
-	return door if door != "" and door != skill_id and Ssot.has_row(door) else ""
-
-
 func _door_full(door_id: String) -> bool:
 	return _level_of(door_id) >= SkillDecay.door_full_points(_difficulty())
 
 
-## Deuren van één deur-ring (tier) die in de boom staan.
-func _doors_of_tier(tier: int) -> Array:
-	return _nodes.keys().filter(func(s): return SkillDecay.is_door(s) and SkillTreeLayout.tier_of(s) == tier)
+## Hoeveel stappen je vooruit kunt kijken in de boom (1 + skill_vision tree_view_distance).
+func _vision_range() -> int:
+	var vision_range: int = 1
+	if _level_of("skill_vision") > 0:
+		vision_range += maxi(Ssot.get_int("skill_vision", "tree_view_distance", 1), 0)
+	return vision_range
 
 
-## Mag je hier punten in zetten / vrijspelen?
-## - skill_behind_door ingevuld: die deur moet vol zijn.
-## - Anders per tier: een skill van tier N (en een deur van tier N) kan pas als minstens één deur van
-##   tier N-1 vol is. Tier 1 kan altijd. Staan er geen deuren in die ring, dan is hij open.
+## Mag je hier punten in zetten / vrijspelen? (Daan, 29 nov laat)
+## Deuren werken als gewone skills. Het enige verschil: op de normale weg moet de deur vol zijn voordat je
+## de skill erachter kunt kopen. Zie je de skill op een andere manier, dan hoeft de deur niet vol:
+## - Zichtbereik: een skill vóór de deur (of het midden) met NU punten, binnen je zichtbereik.
+## - Shortcut / Skill Tree Jump tussen armen: nog niet gebouwd (skill_jump heeft nog geen effect). Zodra
+##   die er is, moet een skill die je via de jump ziet hier ook true geven.
+## "Ooit gehad" telt niet: alleen skills met nu punten (level > 0) tellen als plek waar je vanaf kijkt.
+## We lopen vanaf de skill omhoog naar het midden:
+## - Eerst een skill met punten (geen deur ertussen): normale weg, open.
+## - Eerst een volle deur: open. Eerst een niet-volle deur: alleen open als je verderop binnen je
+##   zichtbereik een skill met punten (of het midden) hebt; daarbuiten is het dicht.
 func _door_open(skill_id: String) -> bool:
-	var door: String = _door_of(skill_id)
-	if door != "":
-		return _door_full(door)
-	var needed_tier: int = SkillTreeLayout.tier_of(skill_id) - 1
-	if needed_tier < 1:
-		return true
-	var doors: Array = _doors_of_tier(needed_tier)
-	if doors.is_empty():
-		return true
-	for d in doors:
-		if _door_full(d):
-			return true
-	return false
+	return _blocking_door(skill_id) == ""
+
+
+## De niet-volle deur die deze skill blokkeert, of "" als hij open is (zie _door_open).
+func _blocking_door(skill_id: String) -> String:
+	var vision: int = _vision_range()
+	var closed_door: String = ""
+	var steps: int = 0
+	var current: String = _parents.get(skill_id, "")
+	while current != "":
+		steps += 1
+		var is_root: bool = _parents.get(current, "") == ""
+		if closed_door != "":
+			if steps > vision:
+				return closed_door
+			if is_root or _level_of(current) > 0:
+				return ""
+		elif SkillDecay.is_door(current):
+			if _door_full(current):
+				return ""
+			closed_door = current
+		elif is_root or _level_of(current) > 0:
+			return ""
+		current = _parents.get(current, "")
+	return closed_door
+
+
+# --- TEGENPOLEN (Daan, 29 nov) ---
+# Twee skills die elkaars tegenpool zijn (kolom skill_exclusive_with: de id van de andere): je kunt
+# maar één van de twee hebben. Zodra de ene punten heeft, is de andere op slot. Loopt de ene helemaal
+# terug naar 0, dan gaat de andere weer open. De kolom hoeft maar bij één van de twee ingevuld te
+# zijn; we kijken beide kanten op.
+const EXCLUSIVE_COLUMN := "skill_exclusive_with"
+
+
+## De tegenpool van deze skill die nu punten heeft (dan zit deze op slot), of "".
+func _exclusive_rival(skill_id: String) -> String:
+	for other in _nodes:
+		if other == skill_id or _level_of(other) <= 0:
+			continue
+		var mine: String = Ssot.get_text(skill_id, EXCLUSIVE_COLUMN, "").strip_edges()
+		var theirs: String = Ssot.get_text(other, EXCLUSIVE_COLUMN, "").strip_edges()
+		if mine == other or theirs == skill_id:
+			return other
+	return ""
+
+
+func _exclusive_text(skill_id: String) -> String:
+	var rival: String = _exclusive_rival(skill_id)
+	if rival == "":
+		return ""
+	return "Op slot: tegenpool van %s. Je kunt maar één van de twee hebben (pas open als die op 0 staat)." % \
+			Ssot.get_text(rival, "ingame_name", rival)
 
 
 ## Tekst voor de popup: welke deur je eerst moet vullen.
 func _door_needed_text(skill_id: String) -> String:
-	var door: String = _door_of(skill_id)
-	var full: int = SkillDecay.door_full_points(_difficulty())
-	if door != "":
-		return "Achter de negatieve deur %s: vul die eerst tot %d." % [Ssot.get_text(door, "ingame_name", door), full]
-	var names: PackedStringArray = []
-	for d in _doors_of_tier(SkillTreeLayout.tier_of(skill_id) - 1):
-		names.append(Ssot.get_text(d, "ingame_name", d))
-	return "Tier %d: vul eerst een negatieve deur van tier %d tot %d (%s)." % [
-			SkillTreeLayout.tier_of(skill_id), SkillTreeLayout.tier_of(skill_id) - 1, full, ", ".join(names)]
+	var door: String = _blocking_door(skill_id)
+	if door == "":
+		return ""
+	return "Achter de negatieve deur %s: vul die eerst tot %d, of kijk er met je zichtbereik overheen." % [
+			Ssot.get_text(door, "ingame_name", door), SkillDecay.door_full_points(_difficulty())]
 
 
 # =========================================================================
@@ -348,6 +398,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			var tree_node: SkillTreeNode = _nodes.get(skill_id)
 			if tree_node != null and tree_node.visible and not _door_open(skill_id):
 				_keepium_message = _door_needed_text(skill_id)
+				_update_popup()
+			elif tree_node != null and tree_node.visible and _exclusive_rival(skill_id) != "":
+				_keepium_message = _exclusive_text(skill_id)
 				_update_popup()
 			elif tree_node != null and tree_node.visible and not _is_unlocked(skill_id):
 				# Eerste klik selecteert (prijs in de popup), tweede klik op dezelfde skill koopt.
@@ -603,6 +656,8 @@ func _update_popup() -> void:
 		popup_title.text = title
 	if not _door_open(_hovered_id):
 		cost_text += "\n" + _door_needed_text(_hovered_id)
+	if _exclusive_rival(_hovered_id) != "":
+		cost_text += "\n" + _exclusive_text(_hovered_id)
 	if SkillDecay.is_door(_hovered_id):
 		cost_text += "\nNegatieve deur: vol bij %d. Loopt terug met %d punten per %d minuten." % [
 				SkillDecay.door_full_points(_difficulty()), roundi(SkillDecay.door_loss(SkillDecay.door_interval_seconds())),

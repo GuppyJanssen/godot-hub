@@ -65,6 +65,8 @@ static func refresh_from_save() -> void:
 			_door_carry_cache[skill_id] = float(entry["door_carry"])
 		_bought_cache[skill_id] = float(entry.get("level", 0)) if entry is Dictionary else 0.0
 	refresh_decay()
+	# Omkeer-item: de momentopname van deze run weer in Mods (na Continue, of weg bij een nieuwe run).
+	ReverseItem.restore()
 
 
 ## Zet de skills opnieuw in Mods met de levels van nu. Op Hard lopen ze tijdens de run terug

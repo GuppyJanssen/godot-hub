@@ -16,9 +16,11 @@ class_name SkillTreeLayout
 ##   tier 1 → deuren tier 1 → tier 2 → deuren tier 2 → tier 3
 ## (kolom skill_tier, 1-3, leeg = 1; deuren: skill_is_door = 1, hun skill_tier = welke deur-ring, 1-2).
 ## Elke skill staat op een willekeurige plek (per save) binnen zijn eigen ring. De parent wordt dan ook
-## per save gekozen, uit skills in dezelfde ring of een ring dichter bij het midden. parent_skill_id uit de
-## sheet telt alleen als die parent niet in een verdere ring ligt. Welke skills je mag vullen (een tier
-## pas na een volle deur van de tier ervoor) regelt skill_tree.gd.
+## per save gekozen, uit skills in dezelfde ring of de ring direct ervoor (Daan, 29 nov laat): zo hangt
+## een tier-2-skill altijd via de takken achter een deur van tier 1, en tier 3 achter een deur van tier 2.
+## Alleen als de ring ervoor leeg is (geen deuren in de sheet), mag het een ring verder naar binnen.
+## parent_skill_id uit de sheet telt alleen als die parent in dezelfde ring of de ring ervoor ligt.
+## De deur-regel zelf (volle deur op de normale weg, omzeilen via zichtbereik) staat in skill_tree.gd.
 ##
 ## Ontwikkelaarsnotities:
 ## - Een skill verbergen: zet skill_menu_visible op 0 in de sheet.
@@ -129,17 +131,24 @@ static func build_tiered_parents(ids: Array, tree_seed: int) -> Dictionary:
 		var band: int = band_of(skill_id)
 		var wanted: String = Ssot.get_text(skill_id, PARENT_COLUMN, "").strip_edges()
 		var pick: String = ""
-		if wanted != "" and wanted != skill_id and parents.has(wanted) and band_of(wanted) <= band:
+		if wanted != "" and wanted != skill_id and parents.has(wanted) and band_of(wanted) in [band, band - 1]:
 			pick = wanted
 		else:
-			# Eerst dezelfde ring (soms een ring dichterbij, voor spreiding), dan steeds dichterbij.
-			var tries: Array = [band, band - 1, band - 2] if rng.randf() < 0.6 else [band - 1, band, band - 2]
+			# Dezelfde ring of de ring direct ervoor (willekeurige volgorde voor spreiding).
+			var tries: Array = [band, band - 1] if rng.randf() < 0.6 else [band - 1, band]
 			for b in tries:
 				var options: Array = (placed_by_band.get(b, []) as Array).filter(
 						func(s): return int(child_count.get(s, 0)) < AUTO_MAX_CHILDREN)
 				if not options.is_empty():
 					pick = options[rng.randi_range(0, options.size() - 1)]
 					break
+			# Alles vol: dan zonder maximum aantal kinderen, eerst dezelfde twee ringen, dan verder naar binnen.
+			if pick == "":
+				for b in [band, band - 1, band - 2, band - 3, band - 4]:
+					var any_options: Array = placed_by_band.get(b, []) as Array
+					if not any_options.is_empty():
+						pick = any_options[rng.randi_range(0, any_options.size() - 1)]
+						break
 			if pick == "":
 				pick = parents.keys()[rng.randi_range(0, parents.size() - 1)]
 		parents[skill_id] = pick

@@ -112,7 +112,9 @@ func _process(_delta: float) -> void:
 					
 			# 2. LOCATIE LABEL BIJWERKEN
 			if is_instance_valid(LevelManager) and is_instance_valid(location_label):
-				if LevelManager.in_test_room:
+				if LevelManager.in_arena:
+					location_label.text = "LOCATIE: Imperial Arena (terug: omhoog vliegen)"
+				elif LevelManager.in_test_room:
 					location_label.text = "LOCATIE: Testkamer (terug: omhoog vliegen)"
 				elif LevelManager.current_layer == 0:
 					location_label.text = "LOCATIE: Zuidpool (Startbasis)"

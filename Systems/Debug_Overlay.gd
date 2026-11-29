@@ -131,6 +131,8 @@ func _update_dashboard() -> void:
 	_add_dashboard_row("AI-labels", "Wat vijanden doen", "Labels: " + ("AAN" if Game.debug_ai_labels else "UIT"), _toggle_ai_labels)
 	_add_dashboard_row("Zicht", "Zichtcirkel (stappen)", "Stand: [" + ("UIT" if Game.debug_view_scale <= 0.0 else str(Game.debug_view_scale) + "x") + "]", _cycle_view)
 	_add_dashboard_row("Zoomtest", "Kamer en camera", "Camera: [" + ("HELE KAMER" if Game.debug_zoom_overview else "NORMAAL") + "]", _toggle_classic_room)
+	_add_dashboard_row("Zuiden", "Terug naar het zuiden", "Toggle: " + ("OPEN" if RunState.extra.get("south_unlocked", false) else "DICHT"), _toggle_south)
+	_add_dashboard_row("Omkeer-item", "Stats omdraaien", "Gebruiken", _use_reverse_item)
 	_add_dashboard_row("Mirror Spawn", "Transitielogica", "Modus: [" + ("MIRROR" if Game.debug_use_mirror_spawn else "CENTER") + "]", _toggle_mirror_spawn)
 	
 	_add_dashboard_row("Max Speed", "Multiplier", "Mult: [" + str(Game.debug_max_speed_multiplier) + "x]", _cycle_max_speed)
@@ -277,6 +279,16 @@ func _cycle_view() -> void:
 	var index: int = VIEW_STEPS.find(Game.debug_view_scale)
 	Game.debug_view_scale = float(VIEW_STEPS[(index + 1) % VIEW_STEPS.size()])
 	_update_dashboard()
+
+
+## Test voor het zuiden (RoomBounds.south_open): later zet een item of skill dit aan.
+func _toggle_south() -> void:
+	RunState.extra["south_unlocked"] = not bool(RunState.extra.get("south_unlocked", false))
+	_update_dashboard()
+
+
+func _use_reverse_item() -> void:
+	ReverseItem.use()
 
 
 func _toggle_mirror_spawn() -> void:

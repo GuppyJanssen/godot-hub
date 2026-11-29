@@ -7,8 +7,12 @@ class_name RoomBounds
 ##   - Noordpool (laatste ring): bovenkant is altijd dicht. Links en rechts loop je rond, maar zolang er
 ##     vijanden leven zijn de zijkanten en de onderkant dicht.
 ##   - Gewone ringen: zolang er vijanden leven zijn alle vier de kanten dicht.
-##   - Testkamer (onder de startkamer): links, rechts en onder dicht, boven open (terug naar de zuidpool).
+##   - Testkamer (onder de startkamer): links en rechts dicht, boven open (terug naar de zuidpool); onder
+##     open met God Mode, naar de Imperial Arena. De arena zelf: alleen boven open (terug naar de testkamer).
 ##   - God Mode: de speler vliegt overal doorheen, ook door de onderkant van de zuidpool (naar de testkamer).
+##   - Zuiden (Daan, 29 nov): de speler kan standaard NIET terug naar het zuiden. De onderkant (blauwe balk)
+##     blijft dicht, ook als de kamer leeg is. Pas met een item of skill (later) gaat hij open: die zet
+##     RunState.extra["south_unlocked"] = true (wordt met de run bewaard). God Mode mag altijd.
 ##
 ## Gebruik (na move_and_slide):
 ##   RoomBounds.apply(self, 30.0, enemies_alive)
@@ -38,6 +42,11 @@ static func scale_from_base() -> Vector2:
 	return size() / BASE_SIZE
 
 
+## Mag de speler naar het zuiden (een ring terug)? Zie de regel bovenaan.
+static func south_open() -> bool:
+	return Game.debug_is_invincible or bool(RunState.extra.get("south_unlocked", false))
+
+
 static func apply(body: CharacterBody2D, radius: float, enemies_alive: bool) -> void:
 	var layer: int = LevelManager.current_layer
 	var last_layer: int = LevelManager.LAYER_WIDTHS.size() - 1
@@ -50,7 +59,9 @@ static func apply(body: CharacterBody2D, radius: float, enemies_alive: bool) -> 
 
 	if LevelManager.in_test_room:
 		pos.x = clampf(pos.x, radius, room_w - radius)
-		if pos.y > room_h - radius:
+		# Onder de testkamer ligt de Imperial Arena: de speler mag daar (met God Mode) doorheen.
+		var arena_below: bool = is_player and not LevelManager.in_arena and Game.debug_is_invincible
+		if pos.y > room_h - radius and not arena_below:
 			pos.y = room_h - radius
 			vel.y = 0.0
 		body.global_position = pos
@@ -97,9 +108,6 @@ static func apply(body: CharacterBody2D, radius: float, enemies_alive: bool) -> 
 			elif pos.x > room_w - radius:
 				pos.x = room_w - radius
 				vel.x = 0.0
-			if pos.y > room_h - radius:
-				pos.y = room_h - radius
-				vel.y = 0.0
 	elif enemies_alive:
 		if pos.x < radius:
 			pos.x = radius
@@ -110,9 +118,12 @@ static func apply(body: CharacterBody2D, radius: float, enemies_alive: bool) -> 
 		if pos.y < radius:
 			pos.y = radius
 			vel.y = 0.0
-		elif pos.y > room_h - radius:
-			pos.y = room_h - radius
-			vel.y = 0.0
+
+	# Onderkant van gewone ringen en de noordpool: dicht met vijanden, en voor de speler ook als het
+	# zuiden nog niet open is (zie south_open).
+	if layer > 0 and (enemies_alive or (is_player and not south_open())) and pos.y > room_h - radius:
+		pos.y = room_h - radius
+		vel.y = 0.0
 
 	body.global_position = pos
 	body.velocity = vel
