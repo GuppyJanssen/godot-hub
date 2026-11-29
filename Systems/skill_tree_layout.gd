@@ -11,6 +11,15 @@ class_name SkillTreeLayout
 ##    Takken kruisen elkaar nooit en lopen niet vlak langs een andere skill, zodat altijd
 ##    duidelijk is welke lijn waarheen loopt.
 ##
+## TIERS EN NEGATIEVE DEUREN (Daan, 29 nov):
+## De boom bestaat uit ringen rond het midden, van binnen naar buiten:
+##   tier 1 → deuren tier 1 → tier 2 → deuren tier 2 → tier 3
+## (kolom skill_tier, 1-3, leeg = 1; deuren: skill_is_door = 1, hun skill_tier = welke deur-ring, 1-2).
+## Elke skill staat op een willekeurige plek (per save) binnen zijn eigen ring. De parent wordt dan ook
+## per save gekozen, uit skills in dezelfde ring of een ring dichter bij het midden. parent_skill_id uit de
+## sheet telt alleen als die parent niet in een verdere ring ligt. Welke skills je mag vullen (een tier
+## pas na een volle deur van de tier ervoor) regelt skill_tree.gd.
+##
 ## Ontwikkelaarsnotities:
 ## - Een skill verbergen: zet skill_menu_visible op 0 in de sheet.
 ## - De eerste zichtbare skill in de sheet (of een skill met parent_skill_id "root") is het midden.
@@ -40,6 +49,45 @@ const PLACE_ROUNDS := 12
 const LAYOUT_ATTEMPTS := 20
 
 
+const TIER_COLUMN := "skill_tier"
+const MAX_TIER := 3
+## Minimale breedte van een ring (pixels): skill-ringen en deur-ringen. Een ring wordt breder als er
+## meer skills in moeten (zie _band_radii).
+const MIN_TIER_BAND := 420.0
+const MIN_DOOR_BAND := 200.0
+## Ruimte die een skill nodig heeft in een ring (keer MIN_NODE_SPACING²): hoe hoger, hoe ruimer.
+const BAND_AREA_PER_SKILL := 2.4
+
+
+static func tier_of(skill_id: String) -> int:
+	var max_tier: int = MAX_TIER - 1 if SkillDecay.is_door(skill_id) else MAX_TIER
+	return clampi(roundi(Ssot.get_number(skill_id, TIER_COLUMN, 1.0)), 1, max_tier)
+
+
+## Ring-nummer: 0 = tier 1, 1 = deuren tier 1, 2 = tier 2, 3 = deuren tier 2, 4 = tier 3.
+static func band_of(skill_id: String) -> int:
+	var tier: int = tier_of(skill_id)
+	return tier * 2 - 1 if SkillDecay.is_door(skill_id) else (tier - 1) * 2
+
+
+## Binnen- en buitenstraal per ring, op basis van hoeveel skills erin moeten.
+static func _band_radii(ids: Array) -> Array:
+	var counts: Array = []
+	counts.resize(MAX_TIER * 2 - 1)
+	counts.fill(0)
+	for skill_id in ids:
+		counts[band_of(skill_id)] += 1
+	var radii: Array = []
+	var inner: float = 0.0
+	for band in counts.size():
+		var needed: float = float(counts[band]) * MIN_NODE_SPACING * MIN_NODE_SPACING * BAND_AREA_PER_SKILL
+		var outer: float = sqrt(inner * inner + needed / PI)
+		outer = maxf(outer, inner + (MIN_DOOR_BAND if band % 2 == 1 else MIN_TIER_BAND))
+		radii.append(Vector2(inner, outer))
+		inner = outer
+	return radii
+
+
 ## Alle skills die in de boom horen, in de volgorde van de sheet.
 static func skill_ids() -> Array:
 	var result: Array = []
@@ -48,6 +96,59 @@ static func skill_ids() -> Array:
 			continue
 		result.append(skill_id)
 	return result
+
+
+## Parents per ring (zie bovenaan). Verschilt per save (tree_seed), maar is vast binnen een save.
+static func build_tiered_parents(ids: Array, tree_seed: int) -> Dictionary:
+	var parents: Dictionary = {}
+	if ids.is_empty():
+		return parents
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([tree_seed, "parents"])
+	# Midden: een skill met parent "root" in ring 0, anders de eerste skill van ring 0.
+	var root_id: String = ""
+	for skill_id in ids:
+		if band_of(skill_id) == 0 and Ssot.get_text(skill_id, PARENT_COLUMN, "").strip_edges().to_lower() == ROOT_MARKER:
+			root_id = skill_id
+			break
+	if root_id == "":
+		for skill_id in ids:
+			if band_of(skill_id) == 0:
+				root_id = skill_id
+				break
+	if root_id == "":
+		root_id = ids[0]
+	parents[root_id] = ""
+	var child_count: Dictionary = {root_id: 0}
+	var placed_by_band: Dictionary = {band_of(root_id): [root_id]}
+	# Per ring van binnen naar buiten, binnen een ring in willekeurige volgorde.
+	var order: Array = ids.filter(func(s): return s != root_id)
+	_shuffle(order, rng)
+	order.sort_custom(func(a, b): return band_of(a) < band_of(b))
+	for skill_id in order:
+		var band: int = band_of(skill_id)
+		var wanted: String = Ssot.get_text(skill_id, PARENT_COLUMN, "").strip_edges()
+		var pick: String = ""
+		if wanted != "" and wanted != skill_id and parents.has(wanted) and band_of(wanted) <= band:
+			pick = wanted
+		else:
+			# Eerst dezelfde ring (soms een ring dichterbij, voor spreiding), dan steeds dichterbij.
+			var tries: Array = [band, band - 1, band - 2] if rng.randf() < 0.6 else [band - 1, band, band - 2]
+			for b in tries:
+				var options: Array = (placed_by_band.get(b, []) as Array).filter(
+						func(s): return int(child_count.get(s, 0)) < AUTO_MAX_CHILDREN)
+				if not options.is_empty():
+					pick = options[rng.randi_range(0, options.size() - 1)]
+					break
+			if pick == "":
+				pick = parents.keys()[rng.randi_range(0, parents.size() - 1)]
+		parents[skill_id] = pick
+		child_count[pick] = int(child_count.get(pick, 0)) + 1
+		child_count[skill_id] = 0
+		if not placed_by_band.has(band):
+			placed_by_band[band] = []
+		placed_by_band[band].append(skill_id)
+	return parents
 
 
 ## Geeft een Dictionary skill_id -> parent_id ("" voor het midden). Gelijk voor elke save.
@@ -125,6 +226,7 @@ static func build_positions(parents: Dictionary, tree_seed: int) -> Dictionary:
 ## Legt de boom één keer. Geeft een lege Dictionary als een tak klem zit (tenzij allow_crossing).
 static func _try_layout(parents: Dictionary, tree_seed: int, allow_crossing: bool = false) -> Dictionary:
 	var positions: Dictionary = {}
+	var radii: Array = _band_radii(parents.keys())
 	var outward: Dictionary = {}   # richting (hoek in radialen) waarin elke tak groeit
 	var segments: Array = []       # alle getekende takken als [van, naar], om kruisen te voorkomen
 	var rng := RandomNumberGenerator.new()
@@ -161,7 +263,7 @@ static func _try_layout(parents: Dictionary, tree_seed: int, allow_crossing: boo
 				base_angle += deg_to_rad(rng.randf_range(-15.0, 15.0))
 			else:
 				base_angle = outward[parent_id] + deg_to_rad(rng.randf_range(-MAX_BEND_DEGREES, MAX_BEND_DEGREES))
-			var spot: Vector2 = _find_spot(positions[parent_id], base_angle, positions, segments, rng)
+			var spot: Vector2 = _find_spot(positions[parent_id], base_angle, positions, segments, rng, radii[band_of(skill_id)])
 			if not spot.is_finite():
 				if not allow_crossing:
 					return {}
@@ -175,8 +277,9 @@ static func _try_layout(parents: Dictionary, tree_seed: int, allow_crossing: boo
 
 ## Zoekt een vrije plek in de buurt van de gewenste richting. Lukt het niet, dan wordt de tak langer.
 ## Geen plek gevonden: geeft Vector2(INF, INF).
+## 'band' = binnen- en buitenstraal van de ring waar de skill in moet (x, y).
 static func _find_spot(from: Vector2, angle: float, taken: Dictionary, segments: Array,
-		rng: RandomNumberGenerator) -> Vector2:
+		rng: RandomNumberGenerator, band: Vector2 = Vector2(0.0, INF)) -> Vector2:
 	var length: float = rng.randf_range(MIN_LINK_LENGTH, MAX_LINK_LENGTH)
 	for _round in PLACE_ROUNDS:
 		for attempt in PLACE_ATTEMPTS:
@@ -184,7 +287,8 @@ static func _find_spot(from: Vector2, angle: float, taken: Dictionary, segments:
 			var spread: float = deg_to_rad(10.0 + 170.0 * float(attempt) / float(PLACE_ATTEMPTS))
 			var try_angle: float = angle + rng.randf_range(-spread, spread)
 			var spot: Vector2 = from + Vector2.from_angle(try_angle) * length
-			if _is_free(spot, from, taken, segments):
+			var dist: float = spot.length()
+			if dist >= band.x and dist <= band.y and _is_free(spot, from, taken, segments):
 				return spot
 		length += MIN_LINK_LENGTH * 0.5
 	return Vector2(INF, INF)

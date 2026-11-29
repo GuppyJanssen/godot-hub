@@ -96,7 +96,8 @@ func _build_tree() -> void:
 	if ids.is_empty():
 		push_warning("SKILL TREE: geen skills (data_type upgrade_skill) in de SSOT gevonden.")
 		return
-	_parents = SkillTreeLayout.build_parents(ids)
+	# Ringen per tier (Daan, 29 nov): tier 1, deuren 1, tier 2, deuren 2, tier 3.
+	_parents = SkillTreeLayout.build_tiered_parents(ids, current_meta.tree_seed)
 	var positions: Dictionary = SkillTreeLayout.build_positions(_parents, current_meta.tree_seed)
 
 	# Eerst de lijnen, zodat ze achter de cirkels liggen.
@@ -243,9 +244,46 @@ func _door_of(skill_id: String) -> String:
 	return door if door != "" and door != skill_id and Ssot.has_row(door) else ""
 
 
+func _door_full(door_id: String) -> bool:
+	return _level_of(door_id) >= SkillDecay.door_full_points(_difficulty())
+
+
+## Deuren van één deur-ring (tier) die in de boom staan.
+func _doors_of_tier(tier: int) -> Array:
+	return _nodes.keys().filter(func(s): return SkillDecay.is_door(s) and SkillTreeLayout.tier_of(s) == tier)
+
+
+## Mag je hier punten in zetten / vrijspelen?
+## - skill_behind_door ingevuld: die deur moet vol zijn.
+## - Anders per tier: een skill van tier N (en een deur van tier N) kan pas als minstens één deur van
+##   tier N-1 vol is. Tier 1 kan altijd. Staan er geen deuren in die ring, dan is hij open.
 func _door_open(skill_id: String) -> bool:
 	var door: String = _door_of(skill_id)
-	return door == "" or _level_of(door) >= SkillDecay.door_full_points(_difficulty())
+	if door != "":
+		return _door_full(door)
+	var needed_tier: int = SkillTreeLayout.tier_of(skill_id) - 1
+	if needed_tier < 1:
+		return true
+	var doors: Array = _doors_of_tier(needed_tier)
+	if doors.is_empty():
+		return true
+	for d in doors:
+		if _door_full(d):
+			return true
+	return false
+
+
+## Tekst voor de popup: welke deur je eerst moet vullen.
+func _door_needed_text(skill_id: String) -> String:
+	var door: String = _door_of(skill_id)
+	var full: int = SkillDecay.door_full_points(_difficulty())
+	if door != "":
+		return "Achter de negatieve deur %s: vul die eerst tot %d." % [Ssot.get_text(door, "ingame_name", door), full]
+	var names: PackedStringArray = []
+	for d in _doors_of_tier(SkillTreeLayout.tier_of(skill_id) - 1):
+		names.append(Ssot.get_text(d, "ingame_name", d))
+	return "Tier %d: vul eerst een negatieve deur van tier %d tot %d (%s)." % [
+			SkillTreeLayout.tier_of(skill_id), SkillTreeLayout.tier_of(skill_id) - 1, full, ", ".join(names)]
 
 
 # =========================================================================
@@ -309,7 +347,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if skill_id != "":
 			var tree_node: SkillTreeNode = _nodes.get(skill_id)
 			if tree_node != null and tree_node.visible and not _door_open(skill_id):
-				_keepium_message = "Eerst de deur %s vullen." % Ssot.get_text(_door_of(skill_id), "ingame_name", _door_of(skill_id))
+				_keepium_message = _door_needed_text(skill_id)
 				_update_popup()
 			elif tree_node != null and tree_node.visible and not _is_unlocked(skill_id):
 				# Eerste klik selecteert (prijs in de popup), tweede klik op dezelfde skill koopt.
@@ -563,9 +601,8 @@ func _update_popup() -> void:
 			cost_text += "\n" + _keepium_message
 	if is_instance_valid(popup_title):
 		popup_title.text = title
-	if _door_of(_hovered_id) != "" and not _door_open(_hovered_id):
-		cost_text += "\nAchter de negatieve deur %s: vul die eerst tot %d." % [
-				Ssot.get_text(_door_of(_hovered_id), "ingame_name", _door_of(_hovered_id)), SkillDecay.door_full_points(_difficulty())]
+	if not _door_open(_hovered_id):
+		cost_text += "\n" + _door_needed_text(_hovered_id)
 	if SkillDecay.is_door(_hovered_id):
 		cost_text += "\nNegatieve deur: vol bij %d. Loopt terug met %d punten per %d minuten." % [
 				SkillDecay.door_full_points(_difficulty()), roundi(SkillDecay.door_loss(SkillDecay.door_interval_seconds())),
