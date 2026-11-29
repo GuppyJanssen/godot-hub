@@ -213,7 +213,7 @@ func _recount() -> void:
 	for node in get_tree().get_nodes_in_group("targets"):
 		if node == Game.active_player or not is_instance_valid(node) or node.is_queued_for_deletion():
 			continue
-		if not "faction" in node or bool(node.get("is_destroyed")):
+		if not "faction" in node or node.get("is_destroyed") == true:
 			continue
 		var f: String = str(node.faction)
 		counts[f] = int(counts.get(f, 0)) + 1

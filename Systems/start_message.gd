@@ -23,7 +23,8 @@ class_name StartMessage
 
 const SETTINGS_ROW := "world"
 const SEEN_KEY := "start_text_seen"
-const DEFAULT_TEXT := "Tutorial en lore volgen hier (tekst van Maik).\nVlieg naar het noorden om te beginnen."
+## Tijdelijke testtekst voor Daan en Maik (29 nov); de echte tekst komt later in SSoT world/start_text.
+const DEFAULT_TEXT := "Welkom, testpiloot!\n\nF1 = debugmenu (God Mode, geld, wapens, zicht, voortgang resetten).\nF2 = kaart van de factie-oorlog.  F3 = de oorlog versnellen (op de kaart).\n\nMet God Mode kun je vanaf hier omlaag vliegen naar de testkamer. Daaronder zit de Imperial Arena, waar je facties tegen elkaar laat vechten.\n\nVlieg naar het noorden om te beginnen."
 const DEFAULT_HINT := "(druk op een toets)"
 ## Breedte van het vak en de ruimte tussen het vak en het schip (wereld-pixels, vóór schalen).
 const BOX_WIDTH := 760.0
