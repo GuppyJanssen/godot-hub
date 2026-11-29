@@ -9,6 +9,7 @@ class_name StartMessage
 ## Uit de SSoT (rij world; ontbreekt de kolom, dan de tekst hieronder):
 ##   start_text        de tekst. "\n" in de sheet = nieuwe regel.
 ##   start_text_hint   de regel eronder, standaard "(druk op een toets)". Leeg in de sheet = geen hint.
+##   start_text_offset afstand van het vak boven het schip in pixels, standaard GAP_ABOVE_SHIP.
 ##
 ## Ontwikkelaarsnotities:
 ## - Eén keer per run: RunState.extra["start_text_seen"]. extra wordt geleegd bij een nieuwe run,
@@ -26,7 +27,8 @@ const DEFAULT_TEXT := "Tutorial en lore volgen hier (tekst van Maik).\nVlieg naa
 const DEFAULT_HINT := "(druk op een toets)"
 ## Breedte van het vak en de ruimte tussen het vak en het schip (wereld-pixels, vóór schalen).
 const BOX_WIDTH := 760.0
-const GAP_ABOVE_SHIP := 70.0
+## Standaard; in te stellen met SSOT world/start_text_offset (Daan, 29 nov: hoger, was 70).
+const GAP_ABOVE_SHIP := 220.0
 ## Bescherming tegen een hele lap tekst in de sheet.
 const MAX_TEXT_LENGTH := 2000
 const FADE_SECONDS := 0.2
@@ -82,9 +84,10 @@ func _ready() -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(_panel):
 		return
-	_panel.position = Vector2(-_panel.size.x / 2.0, -_panel.size.y - GAP_ABOVE_SHIP)
-	# Schalen rond de onderkant-midden, zodat het vak boven het schip blijft hangen.
-	_panel.pivot_offset = Vector2(_panel.size.x / 2.0, _panel.size.y + GAP_ABOVE_SHIP)
+	var gap: float = clampf(Ssot.get_number(SETTINGS_ROW, "start_text_offset", GAP_ABOVE_SHIP), 0.0, 1000.0)
+	_panel.position = Vector2(-_panel.size.x / 2.0, -_panel.size.y - gap)
+	# Schalen rond het schip, zodat de afstand tot het schip meeschaalt met de camera.
+	_panel.pivot_offset = Vector2(_panel.size.x / 2.0, _panel.size.y + gap)
 	_panel.scale = Vector2.ONE * GameCamera.ui_scale()
 	_panel.visible = true
 

@@ -21,8 +21,15 @@ var _armed_until: int = 0            # Time.get_ticks_msec() tot wanneer
 
 func _ready() -> void:
 	print("Kies een Save Slot om verder te gaan...")
+	# Eerste scherm van het spel (Daan, 29 nov): zelfde titelscherm als het hoofdmenu.
+	MenuBackground.create(self)
+	MenuBackground.add_title(self)
 	_build_wipe_buttons()
 	_refresh_slot_texts()
+	# Het vorige slot krijgt de focus: met controller of Enter meteen verder spelen.
+	var focus_btn: Button = get_node_or_null(SLOT_BUTTONS.get(Game.active_save_slot, "VBoxContainer/Slot1Button")) as Button
+	if focus_btn != null:
+		focus_btn.call_deferred("grab_focus")
 
 
 func _build_wipe_buttons() -> void:

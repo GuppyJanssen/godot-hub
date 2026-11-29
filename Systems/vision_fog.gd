@@ -19,7 +19,7 @@ extends CanvasLayer
 ## gaat (base_view_radius + skills). Aan de rand is het precies je echte zicht.
 ## - Hoe ver je bent: afstand tot de dichtstbijzijnde uitgang-rand, gedeeld door die afstand op de
 ##   startplek (South Pole spawn, zie start_position()). 1 = startplek of verder, 0 = op de rand.
-## - Zicht = lerp(echt zicht, hele kamer, die verhouding). "Hele kamer" = de diagonaal van de kamer,
+## - Zicht = lerp(echt zicht, hele kamer, verhouding ^ start_view_falloff). "Hele kamer" = de diagonaal van de kamer,
 ##   zodat je vanaf elke plek alles ziet. Geldt elke keer dat je in de Zuidpool bent, niet alleen bij de start.
 ## - F1 "Zicht" UIT zet ook dit uit; de F1-vermenigvuldiger werkt op het echte zicht.
 
@@ -30,6 +30,9 @@ const DEFAULT_RADIUS := 650.0
 const EDGE := 0.18
 ## Startplek in de Zuidpool: zoveel pixels boven de onderrand (SSOT world/start_spawn_from_bottom).
 const DEFAULT_START_FROM_BOTTOM := 150.0
+## Hoe snel het Zuidpool-zicht kleiner wordt (SSOT world/start_view_falloff). 1 = gelijkmatig
+## tot de rand; hoger = het krimpt al vlak na de startplek (Daan, 29 nov: eerder beginnen). 1 t/m 6.
+const DEFAULT_VIEW_FALLOFF := 3.0
 
 var _rect: ColorRect = null
 var _material: ShaderMaterial = null
@@ -84,7 +87,9 @@ static func radius_at(pos: Vector2) -> float:
 	if start_dist <= 1.0:
 		return own
 	var t: float = clampf(_exit_distance(pos) / start_dist, 0.0, 1.0)
-	return lerpf(own, maxf(own, full), t)
+	# t^falloff: bij 3 is op een kwart van de weg al ~58% van het extra zicht weg, halverwege 88%.
+	var falloff: float = clampf(Ssot.get_number("world", "start_view_falloff", DEFAULT_VIEW_FALLOFF), 1.0, 6.0)
+	return lerpf(own, maxf(own, full), pow(t, falloff))
 
 
 func _process(_delta: float) -> void:
