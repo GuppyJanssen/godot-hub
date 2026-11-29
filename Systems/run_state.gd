@@ -145,12 +145,18 @@ func room_key(room_ring: int, room_index: int) -> String:
 
 ## Onthoud dat deze vijand dood is. Hij komt dan niet meer terug in deze kamer.
 func mark_dead(room_ring: int, room_index: int, enemy_name: String) -> void:
+	# Testkamer en Imperial Arena: niets onthouden. Daar staat LevelManager nog op de kamer waar je
+	# vandaan kwam; een dode arena-fabriek of -unit zou anders een echte in die kamer "dood" maken.
+	if LevelManager.in_test_room:
+		return
 	var dead: Array = _room(room_ring, room_index)["dead"]
 	if not dead.has(enemy_name):
 		dead.append(enemy_name)
 
 
 func is_dead(room_ring: int, room_index: int, enemy_name: String) -> bool:
+	if LevelManager.in_test_room:
+		return false  # zie mark_dead
 	var key: String = room_key(room_ring, room_index)
 	if not rooms.has(key):
 		return false

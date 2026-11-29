@@ -7,7 +7,17 @@ func _ready() -> void:
 	# Titelscherm (Daan, 29 nov): "Last Sojourner" bovenin, "Lemmers en Janssen productions" onderin.
 	MenuBackground.add_title(self)
 	# Bepaal of er een actieve run openstaat op de schijf (Net als bij jullie Continue-knop!)
-	var has_active_run: bool = SaveSystem.has_current_run()
+	var has_active_run: bool = SaveSystem.has_current_run() or RunState.has_saved_run()
+
+	# Continue alleen als er een run openstaat (Daan, 29 nov: na wissen stond hij er nog).
+	# Dan krijgt Continue de focus, anders New Run (controller/Enter).
+	var continue_btn: Button = find_child("ContinueButton", true, false) as Button
+	var new_run_btn: Button = find_child("NewRunButton", true, false) as Button
+	if is_instance_valid(continue_btn):
+		continue_btn.visible = has_active_run
+	var focus_btn: Button = continue_btn if has_active_run else new_run_btn
+	if is_instance_valid(focus_btn):
+		focus_btn.call_deferred("grab_focus")
 	
 	# Zoek de Skill Tree knop op in het hoofdmenu
 	# Pas deze naam aan als jullie knop in de scèneboom anders heet (bijv. SkillTreeButton)

@@ -4,8 +4,9 @@ extends Control
 ## Slot wissen (Daan, 29 nov): naast elk slot een knop "Wissen". Eerste druk = "Zeker?", tweede druk
 ## binnen WIPE_CONFIRM_SECONDS = het slot is leeg (Game.wipe_slot_progress). Geen back-up.
 ## Ontwikkelaarsnotities:
-## - De knoppen worden hier in code gemaakt (naast de VBoxContainer uit pre_menu.tscn), zodat de scene
-##   niet aangepast hoeft te worden. Werkt met muis, toetsenbord/controller (focus) en touch (tikken).
+## - De wisknoppen worden hier in code gemaakt: elke slotknop uit pre_menu.tscn gaat met zijn wisknop
+##   in een eigen rij (HBoxContainer), zodat ze nooit overlappen. De scene hoeft niet aangepast te worden;
+##   de signalen uit de scene blijven werken na reparent. Werkt met muis, toetsenbord/controller (focus) en touch (tikken).
 ## - Een leeg slot krijgt "(leeg)" achter de naam en een uitgeschakelde wisknop.
 const WIPE_CONFIRM_SECONDS := 4.0
 const SLOT_BUTTONS: Dictionary = {
@@ -15,6 +16,8 @@ const SLOT_BUTTONS: Dictionary = {
 }
 
 var _wipe_buttons: Dictionary = {}   # slotnaam -> Button
+## Slotknoppen na het verplaatsen naar hun rij: slotnaam -> Button.
+var _slot_buttons: Dictionary = {}
 var _armed_slot: String = ""         # welk slot wacht op de tweede druk
 var _armed_until: int = 0            # Time.get_ticks_msec() tot wanneer
 
@@ -27,27 +30,50 @@ func _ready() -> void:
 	_build_wipe_buttons()
 	_refresh_slot_texts()
 	# Het vorige slot krijgt de focus: met controller of Enter meteen verder spelen.
-	var focus_btn: Button = get_node_or_null(SLOT_BUTTONS.get(Game.active_save_slot, "VBoxContainer/Slot1Button")) as Button
+	var focus_btn: Button = _slot_buttons.get(Game.active_save_slot, _slot_buttons.get("Slot_1")) as Button
 	if focus_btn != null:
 		focus_btn.call_deferred("grab_focus")
 
 
 func _build_wipe_buttons() -> void:
-	var slots_box: Control = get_node_or_null("VBoxContainer") as Control
+	var slots_box: VBoxContainer = get_node_or_null("VBoxContainer") as VBoxContainer
 	if slots_box == null:
 		push_warning("PreMenu: VBoxContainer niet gevonden; geen wisknoppen.")
 		return
-	var wipe_box := VBoxContainer.new()
-	wipe_box.name = "WipeButtons"
-	wipe_box.position = slots_box.position + Vector2(slots_box.size.x + 16.0, 0.0)
-	wipe_box.add_theme_constant_override("separation", slots_box.get_theme_constant("separation"))
-	add_child(wipe_box)
+	# Per slot een rij: [Save Slot n] [Wissen]. In een rij (HBoxContainer) duwen de knoppen elkaar
+	# opzij als de tekst langer wordt ("(leeg)", "Zeker? Druk nog eens"), in plaats van te overlappen.
 	for slot_name in SaveSystem.SLOT_NAMES:
-		var btn := Button.new()
-		btn.name = "Wipe" + str(slot_name)
-		btn.pressed.connect(_on_wipe_pressed.bind(str(slot_name)))
-		wipe_box.add_child(btn)
-		_wipe_buttons[slot_name] = btn
+		var slot_btn: Button = get_node_or_null(SLOT_BUTTONS.get(slot_name, "")) as Button
+		if slot_btn == null:
+			continue
+		var index: int = slot_btn.get_index()
+		var row := HBoxContainer.new()
+		row.name = "Row" + str(slot_name)
+		row.add_theme_constant_override("separation", 12)
+		slots_box.add_child(row)
+		slots_box.move_child(row, index)
+		slot_btn.reparent(row)
+		slot_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot_btn.custom_minimum_size = Vector2(220, 0)  # alle slots even breed, ook met "(leeg)"
+		var wipe_btn := Button.new()
+		wipe_btn.name = "Wipe" + str(slot_name)
+		wipe_btn.custom_minimum_size = Vector2(190, 0)  # breed genoeg voor "Zeker? Druk nog eens"
+		wipe_btn.pressed.connect(_on_wipe_pressed.bind(str(slot_name)))
+		row.add_child(wipe_btn)
+		_wipe_buttons[slot_name] = wipe_btn
+		# reparent verandert het pad: voortaan via de rij.
+		_slot_buttons[slot_name] = slot_btn
+	slots_box.resized.connect(_center_slots.bind(slots_box))
+	_center_slots.call_deferred(slots_box)
+
+
+## Houdt het blok met slots midden in beeld (de breedte verandert met de tekst op de knoppen).
+func _center_slots(slots_box: Control) -> void:
+	if not is_instance_valid(slots_box):
+		return
+	slots_box.size = slots_box.get_combined_minimum_size()
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	slots_box.global_position = Vector2((screen.x - slots_box.size.x) / 2.0, screen.y * 0.45)
 
 
 ## Tekst van de slot- en wisknoppen: "(leeg)" bij een leeg slot, "Zeker?" bij een gewapende knop.
@@ -55,7 +81,7 @@ func _refresh_slot_texts() -> void:
 	var armed: bool = Time.get_ticks_msec() < _armed_until
 	for slot_name in SaveSystem.SLOT_NAMES:
 		var has_data: bool = SaveSystem.slot_has_data(slot_name)
-		var slot_btn: Button = get_node_or_null(SLOT_BUTTONS.get(slot_name, "")) as Button
+		var slot_btn: Button = _slot_buttons.get(slot_name) as Button
 		if slot_btn != null:
 			slot_btn.text = "Save Slot %s%s" % [str(slot_name).trim_prefix("Slot_"), "" if has_data else " (leeg)"]
 		var wipe_btn: Button = _wipe_buttons.get(slot_name) as Button

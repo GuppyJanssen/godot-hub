@@ -14,12 +14,10 @@ extends CanvasLayer
 ## - Laag 2: net boven de wereld, onder alle menu's (pauze 120, wapenwiel 50, HUD 100, F1 100).
 ## - Alles op de grond (vizier, labels) buiten de cirkel valt ook weg; de HUD blijft zichtbaar.
 ##
-## Zuidpool (Daan, 29 nov): onderin de kamer zie je de hele kamer. Hoe dichter je bij een uitgang komt
-## (de rand boven, links of rechts; onderin is geen uitgang), hoe meer het zicht naar je echte zicht
-## gaat (base_view_radius + skills). Aan de rand is het precies je echte zicht.
-## - Hoe ver je bent: afstand tot de dichtstbijzijnde uitgang-rand, gedeeld door die afstand op de
-##   startplek (South Pole spawn, zie start_position()). 1 = startplek of verder, 0 = op de rand.
-## - Zicht = lerp(echt zicht, hele kamer, verhouding ^ start_view_falloff). "Hele kamer" = de diagonaal van de kamer,
+## Zuidpool (Daan, 29 nov): onderin de kamer zie je de hele kamer. Hoe hoger je komt, hoe meer het
+## zicht naar je echte zicht gaat (base_view_radius + skills); aan de bovenrand is het precies je echte
+## zicht. Opzij vliegen maakt het maar een beetje kleiner (start_view_side_weight), zie radius_at().
+## - Zicht = lerp(echt zicht, hele kamer, t). "Hele kamer" = de diagonaal van de kamer,
 ##   zodat je vanaf elke plek alles ziet. Geldt elke keer dat je in de Zuidpool bent, niet alleen bij de start.
 ## - F1 "Zicht" UIT zet ook dit uit; de F1-vermenigvuldiger werkt op het echte zicht.
 
@@ -33,6 +31,8 @@ const DEFAULT_START_FROM_BOTTOM := 150.0
 ## Hoe snel het Zuidpool-zicht kleiner wordt (SSOT world/start_view_falloff). 1 = gelijkmatig
 ## tot de rand; hoger = het krimpt al vlak na de startplek (Daan, 29 nov: eerder beginnen). 1 t/m 6.
 const DEFAULT_VIEW_FALLOFF := 3.0
+## Hoeveel opzij vliegen het zicht kleiner maakt (SSOT world/start_view_side_weight), 0 t/m 1.
+const DEFAULT_SIDE_WEIGHT := 0.25
 
 var _rect: ColorRect = null
 var _material: ShaderMaterial = null
@@ -71,25 +71,27 @@ static func start_position() -> Vector2:
 	return Vector2(room.x / 2.0, room.y - from_bottom)
 
 
-## Afstand tot de dichtstbijzijnde uitgang van de Zuidpool: boven, links of rechts.
-static func _exit_distance(pos: Vector2) -> float:
-	var room: Vector2 = RoomBounds.size()
-	return maxf(0.0, minf(pos.y, minf(pos.x, room.x - pos.x)))
-
-
 ## Zicht op deze plek: in de Zuidpool van de hele kamer naar het echte zicht; elders het echte zicht.
+## Vooral naar boven (Daan, 29 nov): de hoogte bepaalt het meeste; naar opzij krimpt het maar een beetje
+## (start_view_side_weight: 0 = opzij doet niets, 1 = opzij even sterk als naar boven).
 static func radius_at(pos: Vector2) -> float:
 	var own: float = view_radius()
 	if LevelManager.current_layer != 0 or LevelManager.in_test_room:
 		return own
-	var full: float = RoomBounds.size().length()
-	var start_dist: float = _exit_distance(start_position())
-	if start_dist <= 1.0:
+	var room: Vector2 = RoomBounds.size()
+	var start_y: float = start_position().y
+	if start_y <= 1.0 or room.x <= 2.0:
 		return own
-	var t: float = clampf(_exit_distance(pos) / start_dist, 0.0, 1.0)
-	# t^falloff: bij 3 is op een kwart van de weg al ~58% van het extra zicht weg, halverwege 88%.
+	# Naar boven: 1 op de startplek (of lager), 0 aan de bovenrand.
+	var t_up: float = clampf(pos.y / start_y, 0.0, 1.0)
+	# Naar opzij: 1 in het midden, 0 tegen de linker- of rechterrand.
+	var t_side: float = clampf(minf(pos.x, room.x - pos.x) / (room.x / 2.0), 0.0, 1.0)
 	var falloff: float = clampf(Ssot.get_number("world", "start_view_falloff", DEFAULT_VIEW_FALLOFF), 1.0, 6.0)
-	return lerpf(own, maxf(own, full), pow(t, falloff))
+	var side_weight: float = clampf(Ssot.get_number("world", "start_view_side_weight", DEFAULT_SIDE_WEIGHT), 0.0, 1.0)
+	# t^falloff: bij 3 is halverwege naar boven al 88% van het extra zicht weg.
+	var t: float = pow(t_up, falloff) * lerpf(1.0, t_side, side_weight)
+	var full: float = room.length()
+	return lerpf(own, maxf(own, full), t)
 
 
 func _process(_delta: float) -> void:
