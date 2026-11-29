@@ -164,12 +164,14 @@ func _ready() -> void:
 
 	call_deferred("_fade_in")
 	
-	# 5a. Begin van de run in de Zuidpool: in het midden van de kamer (Daan, 26 nov).
+	# 5a. Begin van de run in de Zuidpool: onderin het midden, met veel zicht (Daan, 29 nov; was het
+	# midden). Bij een nieuwe run komt er een tekstvak boven het schip (StartMessage, tutorial en lore).
 	if is_instance_valid(active_player) and my_layer == 0 and not LevelManager.in_test_room \
 			and not LevelManager.has_meta("coming_from") and not Game.should_load_run:
-		active_player.global_position = RoomBounds.center()
+		active_player.global_position = VisionFog.start_position()
 		if "camera" in active_player and is_instance_valid(active_player.camera):
 			active_player.camera.snap()
+		StartMessage.show_once(self, active_player.global_position)
 
 	# 5. TOGGLE-AFHANKELIJKE RANDSPAWN
 	if is_instance_valid(active_player) and LevelManager.has_meta("coming_from"):

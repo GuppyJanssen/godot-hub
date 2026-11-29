@@ -213,6 +213,39 @@ static func has_current_run() -> bool:
 	return full_path != "" and FileAccess.file_exists(full_path)
 
 
+# ---------------------------------------------------------------- slot wissen (Daan, 29 nov)
+
+## Bestaat er iets in dit slot (een kluis of een run)? Voor de tekst in het slotscherm.
+static func slot_has_data(slot_name: String) -> bool:
+	if not is_valid_slot(slot_name):
+		return false
+	var dir: DirAccess = DirAccess.open("user://" + slot_name + "/")
+	return dir != null and dir.get_files().size() > 0
+
+
+## Wist ALLES in een slot: kluis, skills, bossoverwinningen en de lopende run. Niet terug te draaien;
+## de knoppen vragen eerst om bevestiging (pre_menu.gd, F1 "Voortgang").
+## Veiligheid: alleen de vaste slotnamen (is_valid_slot), dus nooit een map buiten de save-map.
+## Alleen de bestanden in de slotmap zelf; submappen gebruikt het spel niet en blijven staan.
+## Geeft true als alles weg is.
+static func wipe_slot(slot_name: String) -> bool:
+	if not is_valid_slot(slot_name):
+		push_error("SaveSystem: ongeldig slot '%s', niets gewist." % slot_name)
+		return false
+	var path: String = "user://" + slot_name + "/"
+	var dir: DirAccess = DirAccess.open(path)
+	if dir == null:
+		return true  # nog nooit gebruikt: al leeg
+	var ok: bool = true
+	for file_name in dir.get_files():
+		var err: Error = DirAccess.remove_absolute(path + file_name)
+		if err != OK:
+			push_error("SaveSystem: kan %s niet wissen (fout %d)." % [path + file_name, err])
+			ok = false
+	print("SAVESYSTEM: slot %s gewist (gelukt: %s)." % [slot_name, ok])
+	return ok
+
+
 # ---------------------------------------------------------------- laatst gebruikte slot
 
 ## Slaat het laatst gebruikte slot op ("" = geen). Ongeldige namen worden niet opgeslagen.

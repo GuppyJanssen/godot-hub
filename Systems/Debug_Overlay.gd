@@ -8,6 +8,10 @@ var _scroll: ScrollContainer = null
 const PANEL_WIDTH := 460.0
 const PANEL_HEIGHT := 650.0
 var _seed_label_timer: float = 0.0
+## "Voortgang resetten" vraagt eerst om bevestiging: de tweede klik moet binnen zoveel seconden.
+const RESET_CONFIRM_SECONDS := 4.0
+## Tot wanneer (Time.get_ticks_msec) de tweede klik telt. 0 = niet gewapend.
+var _reset_armed_until: int = 0
 
 ## Het F1-menu (God Mode, geld, schaal) staat alleen aan in de editor en in debug-builds.
 ## In een gewone export (release) is het uit, zodat spelers niet kunnen valsspelen.
@@ -121,6 +125,9 @@ func _update_dashboard() -> void:
 
 	# Voortgang van de save: hoe vaak de boss al verslagen is (voor testen van de wereldgrootte).
 	_add_boss_wins_row()
+	# Alle voortgang van dit slot wissen (Daan, 29 nov). Twee keer klikken, zie _reset_progress.
+	var armed: bool = Time.get_ticks_msec() < _reset_armed_until
+	_add_dashboard_row("Voortgang", "Dit slot helemaal leeg", "ZEKER? Klik nog eens" if armed else "Alles resetten", _reset_progress)
 
 	_add_dashboard_row("God Mode", "Geen schade/energie", "Toggle: " + ("AAN" if Game.debug_is_invincible else "UIT"), _toggle_invincible)
 	_add_dashboard_row("Refill", "HP, schild, energie", "Alles vol", _refill_player)
@@ -285,6 +292,28 @@ func _cycle_view() -> void:
 func _toggle_south() -> void:
 	RunState.extra["south_unlocked"] = not bool(RunState.extra.get("south_unlocked", false))
 	_update_dashboard()
+
+
+## Eerste klik: wapenen (knop wordt "ZEKER?"). Tweede klik binnen RESET_CONFIRM_SECONDS: het actieve
+## slot wordt helemaal gewist (Game.wipe_slot_progress) en je gaat naar het hoofdmenu, met een lege save.
+func _reset_progress() -> void:
+	if Time.get_ticks_msec() >= _reset_armed_until:
+		_reset_armed_until = Time.get_ticks_msec() + int(RESET_CONFIRM_SECONDS * 1000.0)
+		_update_dashboard()
+		# Na de wachttijd de knop weer normaal maken (als het menu nog open staat).
+		get_tree().create_timer(RESET_CONFIRM_SECONDS, true).timeout.connect(func() -> void:
+			if visible and Time.get_ticks_msec() >= _reset_armed_until:
+				_update_dashboard())
+		return
+	_reset_armed_until = 0
+	if not SaveSystem.is_valid_slot(Game.active_save_slot):
+		push_warning("F1: geen geldig actief slot, niets gewist.")
+		_update_dashboard()
+		return
+	Game.wipe_slot_progress(Game.active_save_slot)
+	visible = false
+	get_tree().paused = false
+	get_tree().call_deferred("change_scene_to_file", "res://Systems/main_menu.tscn")
 
 
 func _use_reverse_item() -> void:

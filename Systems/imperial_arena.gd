@@ -4,9 +4,10 @@ class_name ImperialArena
 ## tegen elkaar, zodat je kunt zien wie wint en of de balans klopt (Daan, 29 nov).
 ##
 ## Bediening (werkt met toetsenbord, controller en touch, want je vliegt er alleen overheen):
-##   - Vlak links:  vlieg erover = volgende factie voor team links.
-##   - Vlak rechts: vlieg erover = volgende factie voor team rechts.
-##   - Vlak midden: vlieg erover = gevecht (opnieuw) starten. Oude units verdwijnen eerst.
+##   - Vlak links (geel):  vlieg erover = volgende factie voor de Yellow corner.
+##   - Vlak rechts (blauw): vlieg erover = volgende factie voor de Blue corner.
+##   - Vlak midden (groen): vlieg erover = gevecht (opnieuw) starten. Oude units verdwijnen eerst.
+##   - Vlak eronder (rood): vlieg erover = stop/reset. Alle units weg, tellers op 0 (Daan, 29 nov).
 ## Bovenaan staat hoeveel units per team nog leven, en wie gewonnen heeft.
 ##
 ## Uit de SSoT (rij world):
@@ -32,6 +33,13 @@ const PAD_SIZE := Vector2(220, 90)
 const LEFT_PAD := Vector2(360, 260)
 const START_PAD := Vector2(960, 260)
 const RIGHT_PAD := Vector2(1560, 260)
+## Stop/reset onder de startknop, tussen de twee teams in (die beginnen op y = 600).
+const STOP_PAD := Vector2(960, 400)
+## Namen en kleuren van de twee kanten (Daan, 29 nov: rood werd geel = Yellow corner).
+const LEFT_NAME := "Yellow corner"
+const RIGHT_NAME := "Blue corner"
+const LEFT_COLOR := Color(0.9, 0.8, 0.2, 0.5)
+const RIGHT_COLOR := Color(0.3, 0.4, 0.9, 0.5)
 
 var _factions: Array = []
 var _left_index: int = 0
@@ -60,9 +68,11 @@ func _ready() -> void:
 	if _factions.is_empty():
 		_factions.append("a")
 	_right_index = mini(1, _factions.size() - 1)
-	_left_label = _make_pad(LEFT_PAD, Color(0.8, 0.3, 0.3, 0.5), _next_left)
+	_left_label = _make_pad(LEFT_PAD, LEFT_COLOR, _next_left)
 	_start_label = _make_pad(START_PAD, Color(0.3, 0.8, 0.4, 0.5), _start_fight)
-	_right_label = _make_pad(RIGHT_PAD, Color(0.3, 0.4, 0.9, 0.5), _next_right)
+	_right_label = _make_pad(RIGHT_PAD, RIGHT_COLOR, _next_right)
+	var stop_label: Label = _make_pad(STOP_PAD, Color(0.85, 0.25, 0.25, 0.5), _stop_fight)
+	stop_label.text = "Stop / reset\n(vlieg erover)"
 	_score_label = Label.new()
 	_score_label.position = Vector2(560, 110)
 	_score_label.size = Vector2(800, 60)
@@ -93,17 +103,30 @@ func _team() -> Array:
 
 
 func _start_fight() -> void:
-	for unit in _units:
-		if is_instance_valid(unit):
-			unit.queue_free()
-	_units.clear()
-	_round += 1
-	_alive = {"left": 0, "right": 0}
+	_clear_units()
 	var team: Array = _team()
 	_spawn_team(_factions[_left_index], team, LEFT_START, "left")
 	_spawn_team(_factions[_right_index], team, RIGHT_START, "right")
 	_running = true
 	_update_labels()
+
+
+## Stop/reset: alle units weg, tellers op 0, geen winnaar. De gekozen facties blijven staan.
+func _stop_fight() -> void:
+	_clear_units()
+	_running = false
+	_update_labels()
+
+
+## Haalt alle units van het lopende gevecht weg. _round gaat eerst omhoog, zodat hun
+## tree_exited (_on_unit_gone) niet meer meetelt en er geen "Winnaar" verschijnt.
+func _clear_units() -> void:
+	_round += 1
+	for unit in _units:
+		if is_instance_valid(unit):
+			unit.queue_free()
+	_units.clear()
+	_alive = {"left": 0, "right": 0}
 
 
 func _spawn_team(faction: String, team: Array, start: Vector2, side: String) -> void:
@@ -152,18 +175,19 @@ func _faction_name(index: int) -> String:
 
 
 func _update_labels() -> void:
-	_left_label.text = "Links: %s\n(vlieg erover: volgende)" % _faction_name(_left_index)
-	_right_label.text = "Rechts: %s\n(vlieg erover: volgende)" % _faction_name(_right_index)
+	_left_label.text = "%s: %s\n(vlieg erover: volgende)" % [LEFT_NAME, _faction_name(_left_index)]
+	_right_label.text = "%s: %s\n(vlieg erover: volgende)" % [RIGHT_NAME, _faction_name(_right_index)]
 	_start_label.text = "Imperial Arena\n(vlieg erover: start)"
 	var left_name: String = _faction_name(_left_index)
 	var right_name: String = _faction_name(_right_index)
-	var text: String = "%s: %d levend   —   %s: %d levend" % [left_name, _alive["left"], right_name, _alive["right"]]
+	var text: String = "%s (%s): %d levend   —   %s (%s): %d levend" % [
+		LEFT_NAME, left_name, _alive["left"], RIGHT_NAME, right_name, _alive["right"]]
 	if _running and (_alive["left"] == 0 or _alive["right"] == 0):
 		_running = false
 		if _alive["left"] == _alive["right"]:
 			text += "\nGelijkspel"
 		else:
-			text += "\nWinnaar: %s" % (left_name if _alive["left"] > 0 else right_name)
+			text += "\nWinnaar: %s" % ("%s (%s)" % [LEFT_NAME, left_name] if _alive["left"] > 0 else "%s (%s)" % [RIGHT_NAME, right_name])
 	_score_label.text = text
 
 

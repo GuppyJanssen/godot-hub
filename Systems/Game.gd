@@ -49,3 +49,29 @@ func _ready() -> void:
 func save_live_run_state_to_disk() -> void:
 	if is_instance_valid(active_player) and active_player.has_method("save_live_run_state_to_disk"):
 		active_player.save_live_run_state_to_disk()
+
+
+## Wist alle voortgang van een slot: kluis, skills, bossoverwinningen en de lopende run (Daan, 29 nov).
+## Gebruikt door F1 "Voortgang resetten" (actieve slot) en het slotscherm ("Wissen").
+## Niet terug te draaien: de knoppen vragen eerst om bevestiging. Er wordt geen back-up gemaakt (Daan).
+## Is het het actieve slot, dan wordt ook alles in het geheugen vergeten, zodat er niets van de
+## oude run teruggeschreven wordt. Geeft true als het wissen gelukt is.
+func wipe_slot_progress(slot_name: String) -> bool:
+	if not SaveSystem.is_valid_slot(slot_name):
+		push_error("Game: ongeldig slot '%s', niets gewist." % slot_name)
+		return false
+	if slot_name == active_save_slot:
+		# Eerst 'active' uit: anders schrijft end_run het skill-verval van deze run nog in de kluis.
+		RunState.active = false
+		RunState.end_run()
+		should_load_run = false
+		remove_meta("transit_health")
+		remove_meta("transit_shield")
+		remove_meta("transit_energy")
+		if is_instance_valid(LevelManager):
+			LevelManager.reset_manager_for_new_run()
+	var ok: bool = SaveSystem.wipe_slot(slot_name)
+	if slot_name == active_save_slot:
+		# Skills uit Mods halen: de kluis is nu leeg.
+		SkillEffects.refresh_from_save()
+	return ok

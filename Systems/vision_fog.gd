@@ -13,12 +13,23 @@ extends CanvasLayer
 ##   van het schip op het scherm en de straal (rekening houdend met de camerazoom).
 ## - Laag 2: net boven de wereld, onder alle menu's (pauze 120, wapenwiel 50, HUD 100, F1 100).
 ## - Alles op de grond (vizier, labels) buiten de cirkel valt ook weg; de HUD blijft zichtbaar.
+##
+## Zuidpool (Daan, 29 nov): onderin de kamer zie je de hele kamer. Hoe dichter je bij een uitgang komt
+## (de rand boven, links of rechts; onderin is geen uitgang), hoe meer het zicht naar je echte zicht
+## gaat (base_view_radius + skills). Aan de rand is het precies je echte zicht.
+## - Hoe ver je bent: afstand tot de dichtstbijzijnde uitgang-rand, gedeeld door die afstand op de
+##   startplek (South Pole spawn, zie start_position()). 1 = startplek of verder, 0 = op de rand.
+## - Zicht = lerp(echt zicht, hele kamer, die verhouding). "Hele kamer" = de diagonaal van de kamer,
+##   zodat je vanaf elke plek alles ziet. Geldt elke keer dat je in de Zuidpool bent, niet alleen bij de start.
+## - F1 "Zicht" UIT zet ook dit uit; de F1-vermenigvuldiger werkt op het echte zicht.
 
 const SHADER_PATH := "res://Systems/vision_fog.gdshader"
 const PLAYER_ROW := "player_base"
 const DEFAULT_RADIUS := 650.0
 ## Breedte van de zachte rand, als deel van de straal.
 const EDGE := 0.18
+## Startplek in de Zuidpool: zoveel pixels boven de onderrand (SSOT world/start_spawn_from_bottom).
+const DEFAULT_START_FROM_BOTTOM := 150.0
 
 var _rect: ColorRect = null
 var _material: ShaderMaterial = null
@@ -49,6 +60,33 @@ static func view_radius() -> float:
 	return maxf(50.0, base) * maxf(0.0, Game.debug_view_scale)
 
 
+## Startplek van een nieuwe run: onderin het midden van de Zuidpool (game_room.gd stap 5a).
+static func start_position() -> Vector2:
+	var room: Vector2 = RoomBounds.size()
+	var from_bottom: float = clampf(Ssot.get_number("world", "start_spawn_from_bottom", DEFAULT_START_FROM_BOTTOM),
+		60.0, room.y / 2.0)
+	return Vector2(room.x / 2.0, room.y - from_bottom)
+
+
+## Afstand tot de dichtstbijzijnde uitgang van de Zuidpool: boven, links of rechts.
+static func _exit_distance(pos: Vector2) -> float:
+	var room: Vector2 = RoomBounds.size()
+	return maxf(0.0, minf(pos.y, minf(pos.x, room.x - pos.x)))
+
+
+## Zicht op deze plek: in de Zuidpool van de hele kamer naar het echte zicht; elders het echte zicht.
+static func radius_at(pos: Vector2) -> float:
+	var own: float = view_radius()
+	if LevelManager.current_layer != 0 or LevelManager.in_test_room:
+		return own
+	var full: float = RoomBounds.size().length()
+	var start_dist: float = _exit_distance(start_position())
+	if start_dist <= 1.0:
+		return own
+	var t: float = clampf(_exit_distance(pos) / start_dist, 0.0, 1.0)
+	return lerpf(own, maxf(own, full), t)
+
+
 func _process(_delta: float) -> void:
 	var player: Node2D = Game.active_player
 	var on: bool = Game.debug_view_scale > 0.0 and is_instance_valid(player)
@@ -59,6 +97,6 @@ func _process(_delta: float) -> void:
 	var screen_pos: Vector2 = canvas * player.global_position
 	var zoom: float = canvas.get_scale().x
 	_material.set_shader_parameter("center", screen_pos)
-	_material.set_shader_parameter("radius", view_radius() * zoom)
+	_material.set_shader_parameter("radius", radius_at(player.global_position) * zoom)
 	_material.set_shader_parameter("edge", EDGE)
 	_material.set_shader_parameter("rect_size", _rect.size)
