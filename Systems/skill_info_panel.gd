@@ -39,6 +39,12 @@ const OK := Color(0.45, 0.88, 0.52)
 const INFO := Color(0.55, 0.75, 1.0)
 const TONES := {"bad": BAD, "warn": WARN, "ok": OK, "info": INFO}
 const KEEPIUM_COLOR := Color(0.75, 0.25, 0.70)
+## Breedtes voor tekst die afbreekt (pixels). Moeten passen bij WIDTH en de marges in _set_frame
+## (14 links en rechts) en _section (10 links, 8 rechts).
+const INNER_W := WIDTH - 28.0
+const SECTION_W := INNER_W - 18.0
+## Titel naast "100 / 100".
+const TITLE_W := INNER_W - 95.0
 
 var _box: VBoxContainer = null
 ## Uitgebreide stand aan/uit. Zet hem met set_expanded(); skill_tree.gd bewaart hem in de save.
@@ -85,14 +91,14 @@ func show_info(data: Dictionary, meta: MetaProgress) -> void:
 	# 1. Kop
 	var head := HBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var title := _label(str(data.get("title", "")), 20, TEXT)
+	var title := _label(str(data.get("title", "")), 20, TEXT, TITLE_W)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
-	var discovered: bool = bool(data.get("discovered", false))
+	var discovered: bool = bool(data.get("discovered", 0.0))
 	var max_level: int = maxi(1, int(data.get("max_level", 100)))
 	var level: int = clampi(int(data.get("level", 0)), 0, max_level)
 	if discovered:
-		head.add_child(_label("%d / %d" % [level, max_level], 18, accent, false))
+		head.add_child(_label("%d / %d" % [level, max_level], 18, accent, 0.0))
 	_box.add_child(head)
 	if discovered:
 		var bar := ProgressBar.new()
@@ -112,12 +118,12 @@ func show_info(data: Dictionary, meta: MetaProgress) -> void:
 		_box.add_child(bar)
 	var kind_text: String = str(data.get("kind_text", ""))
 	if kind_text != "" and expanded:
-		_box.add_child(_label(kind_text, 13, MUTED))
+		_box.add_child(_label(kind_text, 13, MUTED, INNER_W))
 
 	# 2. Omschrijving
 	var description: String = str(data.get("description", "")).strip_edges()
 	if description != "":
-		_box.add_child(_label(description, 15, TEXT))
+		_box.add_child(_label(description, 15, TEXT, INNER_W))
 
 	if expanded:
 		_build_details(data, meta)
@@ -128,13 +134,13 @@ func show_info(data: Dictionary, meta: MetaProgress) -> void:
 	var tone: String = str(data.get("status_tone", "info"))
 	var hint: String = str(data.get("hint", ""))
 	if hint != "":
-		_box.add_child(_label(hint, 14, accent if tone != "bad" else MUTED))
+		_box.add_child(_label(hint, 14, accent if tone != "bad" else MUTED, INNER_W))
 	var message: String = str(data.get("message", ""))
 	if message != "":
-		_box.add_child(_label(message, 14, WARN))
-	var pinned: bool = bool(data.get("pinned", false))
+		_box.add_child(_label(message, 14, WARN, INNER_W))
+	var pinned: bool = bool(data.get("pinned", 0.0))
 	if pinned and expanded:
-		_box.add_child(_label("Vastgezet. Klik op de achtergrond of druk Esc om los te laten.", 12, MUTED))
+		_box.add_child(_label("Vastgezet. Klik op de achtergrond of druk Esc om los te laten.", 12, MUTED, INNER_W))
 	# Wisselknop. Alleen aan te klikken als het vak vastgezet is (anders loopt het met de muis mee);
 	# Tab of Select werkt altijd.
 	var toggle := Button.new()
@@ -174,13 +180,13 @@ func _build_details(data: Dictionary, meta: MetaProgress) -> void:
 	var tone: String = str(data.get("status_tone", "info"))
 	var tone_color: Color = TONES.get(tone, INFO)
 	var status := _section("STATUS", tone_color)
-	status.add_child(_label(str(data.get("status_title", "")), 16, tone_color))
+	status.add_child(_label(str(data.get("status_title", "")), 16, tone_color, SECTION_W))
 	for line in data.get("status_lines", []):
-		status.add_child(_label("• " + str(line), 14, TEXT))
+		status.add_child(_label("• " + str(line), 14, TEXT, SECTION_W))
 
 	# 4. Kosten
 	var costs := _section("KOSTEN", MUTED)
-	var unlock_needed: bool = bool(data.get("unlock_needed", false))
+	var unlock_needed: bool = bool(data.get("unlock_needed", 0.0))
 	var unlock_cost: Dictionary = data.get("unlock_cost", {})
 	if unlock_needed:
 		_cost_row(costs, "Vrijspelen (eenmalig)", unlock_cost, meta)
@@ -199,25 +205,25 @@ func _build_details(data: Dictionary, meta: MetaProgress) -> void:
 		var missing: String = str(data.get("step_missing", ""))
 		_text_row(costs, "Koopstap ×%d" % step,
 				"te weinig %s" % LootResources.display_name(missing) if missing != "" else "nu niet te koop", BAD)
-	costs.add_child(_label("Stap wisselen: Q / E of L1 / R1 (×1, ×10, ×25, ×50)", 12, MUTED))
+	costs.add_child(_label("Stap wisselen: Q / E of L1 / R1 (×1, ×10, ×25, ×50)", 12, MUTED, SECTION_W))
 
 	# 5. Keepium-slot
 	var keep: Dictionary = data.get("keepium", {})
 	if not keep.is_empty():
 		var slot := _section("KEEPIUM-SLOT", KEEPIUM_COLOR)
-		var filled: bool = bool(keep.get("filled", false))
+		var filled: bool = bool(keep.get("filled", 0.0))
 		_text_row(slot, "Slot", "gevuld" if filled else "leeg", KEEPIUM_COLOR if filled else MUTED)
 		_text_row(slot, "Prijs", "%d Keepium per run" % int(keep.get("cost", 1)), TEXT)
-		_text_row(slot, "Auto-vullen", "aan" if bool(keep.get("auto", false)) else "uit", TEXT)
-		slot.add_child(_label("Normal: loopt na de run niet terug. Hard: loopt langzamer terug.", 13, MUTED))
-		slot.add_child(_label("Slot: K, Shift+klik of driehoek. Auto: L, Ctrl+klik of vierkantje.", 12, MUTED))
+		_text_row(slot, "Auto-vullen", "aan" if bool(keep.get("auto", 0.0)) else "uit", TEXT)
+		slot.add_child(_label("Normal: loopt na de run niet terug. Hard: loopt langzamer terug.", 13, MUTED, SECTION_W))
+		slot.add_child(_label("Slot: K, Shift+klik of driehoek. Auto: L, Ctrl+klik of vierkantje.", 12, MUTED, SECTION_W))
 
 	# 6. Extra (deur, overcharge)
 	var extra: Array = data.get("extra_lines", [])
 	if not extra.is_empty():
 		var extra_box := _section("EXTRA", INFO)
 		for line in extra:
-			extra_box.add_child(_label(str(line), 14, TEXT))
+			extra_box.add_child(_label(str(line), 14, TEXT, SECTION_W))
 
 
 ## Compacte stand: alleen wat een ervaren speler nodig heeft.
@@ -228,9 +234,9 @@ func _build_compact(data: Dictionary, meta: MetaProgress) -> void:
 	var status_text: String = str(data.get("status_title", ""))
 	if str(data.get("status_tone", "")) == "bad" and not lines.is_empty():
 		status_text += ": " + str(lines[0])
-	_box.add_child(_label(status_text, 14, tone_color))
+	_box.add_child(_label(status_text, 14, tone_color, INNER_W))
 
-	var unlock_needed: bool = bool(data.get("unlock_needed", false))
+	var unlock_needed: bool = bool(data.get("unlock_needed", 0.0))
 	if unlock_needed:
 		_compact_cost_row("Vrijspelen", data.get("unlock_cost", {}), meta)
 	_compact_cost_row("Per level", data.get("per_point", {}), meta)
@@ -248,7 +254,7 @@ func _build_compact(data: Dictionary, meta: MetaProgress) -> void:
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.custom_minimum_size = Vector2(16, 16)
 		box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var filled: bool = bool(keep.get("filled", false))
+		var filled: bool = bool(keep.get("filled", 0.0))
 		var box_style := StyleBoxFlat.new()
 		box_style.bg_color = KEEPIUM_COLOR if filled else Color(0, 0, 0, 0)
 		box_style.border_color = KEEPIUM_COLOR
@@ -258,9 +264,9 @@ func _build_compact(data: Dictionary, meta: MetaProgress) -> void:
 		box.tooltip_text = "Keepium-slot gevuld" if filled else "Keepium-slot leeg"
 		row.add_child(box)
 		# Woord naast het vakje, zodat het ook zonder kleur te lezen is.
-		row.add_child(_label("vol" if filled else "leeg", 13, MUTED, false))
-		var auto_on: bool = bool(keep.get("auto", false))
-		var tag := _label("AUTO", 11, TEXT if auto_on else Color(MUTED, 0.5), false)
+		row.add_child(_label("vol" if filled else "leeg", 13, MUTED, 0.0))
+		var auto_on: bool = bool(keep.get("auto", 0.0))
+		var tag := _label("AUTO", 11, TEXT if auto_on else Color(MUTED, 0.5), 0.0)
 		var tag_style := StyleBoxFlat.new()
 		tag_style.bg_color = Color(KEEPIUM_COLOR, 0.8) if auto_on else Color(0, 0, 0, 0)
 		tag_style.border_color = KEEPIUM_COLOR if auto_on else Color(MUTED, 0.4)
@@ -277,7 +283,7 @@ func _compact_row(name_text: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 6)
-	var left := _label(name_text, 13, MUTED, false)
+	var left := _label(name_text, 13, MUTED, 0.0)
 	left.custom_minimum_size = Vector2(96, 0)
 	row.add_child(left)
 	_box.add_child(row)
@@ -285,7 +291,7 @@ func _compact_row(name_text: String) -> HBoxContainer:
 
 
 func _compact_text_row(name_text: String, value: String, color: Color) -> void:
-	_compact_row(name_text).add_child(_label(value, 13, color, false))
+	_compact_row(name_text).add_child(_label(value, 13, color, 0.0))
 
 
 ## Kosten als blokjes naast elkaar: [kleur] aantal. Te weinig = rood, met "(heb x)" erbij.
@@ -315,14 +321,13 @@ func _compact_cost_row(name_text: String, cost: Dictionary, meta: MetaProgress) 
 		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		chip.add_child(dot)
 		var enough: bool = have >= need
-		chip.add_child(_label(str(need) if enough else "%d (heb %d)" % [need, have], 14, TEXT if enough else BAD, false))
+		chip.add_child(_label(str(need) if enough else "%d (heb %d)" % [need, have], 14, TEXT if enough else BAD, 0.0))
 		chips.add_child(chip)
 	row.add_child(chips)
 
 
-## Labels met regelafbreking worden bij het opbouwen gemeten alsof ze heel smal zijn (dus heel hoog);
-## pas nadat Godot de breedte heeft uitgedeeld klopt hun hoogte. Daarom één frame later nog een keer
-## krimpen naar de echte maat. Gebeurt alleen na show_info, niet elk frame.
+## Vangnet: één frame later nog een keer krimpen naar de echte maat (de labels krijgen hun breedte
+## al bij het maken, zie _label, dus normaal verandert hier niets). Alleen na show_info, niet elk frame.
 func _shrink_after_layout() -> void:
 	await get_tree().process_frame
 	if is_inside_tree():
@@ -354,15 +359,21 @@ func _set_frame(accent: Color) -> void:
 	add_theme_stylebox_override("panel", style)
 
 
-## wrap = false voor korte waarden rechts in een rij (een afbrekend label zonder breedte zou letter
-## voor letter afbreken).
-func _label(text: String, font_size: int, color: Color, wrap: bool = true) -> Label:
+## wrap_width = 0: één regel, niet afbreken (korte waarden en kopjes).
+## wrap_width > 0: tekst afbreken op die breedte (INNER_W in het vak, SECTION_W in een vakje).
+func _label(text: String, font_size: int, color: Color, wrap_width: float = 0.0) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap_width > 0.0 else TextServer.AUTOWRAP_OFF
+	# Eerst de lettergrootte, dan pas de breedte: de hoogte wordt met de juiste letter uitgerekend.
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
+	if wrap_width > 0.0:
+		# Meteen de echte breedte geven: dan rekent Godot de hoogte van de afgebroken tekst direct
+		# goed uit (anders meet hij eerst met breedte 0 en wordt het vak één frame heel hoog).
+		label.custom_minimum_size = Vector2(wrap_width, 0)
+		label.size = Vector2(wrap_width, 0)
 	return label
 
 
@@ -394,7 +405,7 @@ func _text_row(parent: Control, name_text: String, value: String, color: Color) 
 	var left := _label(name_text, 14, MUTED)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(left)
-	var right := _label(value, 14, color, false)
+	var right := _label(value, 14, color, 0.0)
 	right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(right)
 	parent.add_child(row)
@@ -426,7 +437,7 @@ func _cost_row(parent: Control, name_text: String, cost: Dictionary, meta: MetaP
 		row.add_child(amount)
 		var enough: bool = have >= need
 		var have_text: String = "je hebt %d" % have if enough else "je hebt %d (tekort %d)" % [have, need - have]
-		var have_label := _label(have_text, 13, OK if enough else BAD, false)
+		var have_label := _label(have_text, 13, OK if enough else BAD, 0.0)
 		have_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(have_label)
 		parent.add_child(row)
