@@ -9,10 +9,10 @@ class_name EnemyStats
 ## Een vijand = de basis van zijn type, aangepast met de modifiers van zijn factie:
 ##   eindwaarde = base_<stat> van het type × (1 + <stat>_modifier van het type + <stat>_modifier van de factie)
 ##
-## Uitzonderingen (overrides): bestaat er een eigen rij enemy_<factienaam>_<type> (bijvoorbeeld
-## enemy_organic_light) en is de stat daar ingevuld, dan gaat die rij voor. Lege cel = type + factie.
-## De factienaam is de ingame_name van de factie-rij, in kleine letters met _ in plaats van spaties
-## (faction_a heet "Organic", dus enemy_organic_...). Heeft de factie nog geen naam, dan werkt de letter: enemy_bc_light.
+## Uitzonderingen (overrides): bestaat er een eigen rij enemy_<letter>_<type> (bijvoorbeeld
+## enemy_a_light) en is de stat daar ingevuld, dan gaat die rij voor. Lege cel = type + factie.
+## Sinds 3 dec 2026 staan de override-rijen op LETTER, zodat een nieuwe factienaam (ingame_name,
+## bijvoorbeeld "Vanguard") niets breekt. Een rij op naam (enemy_vanguard_light) werkt ook nog.
 ##
 ## Voorbeeld:
 ##   var hp: float = EnemyStats.value("a", "grunt", "max_health", 50.0)
@@ -23,7 +23,7 @@ class_name EnemyStats
 ## Hoe de rijen in de SSOT heten. Pas aan als jullie een andere naamgeving kiezen.
 const UNIT_PREFIX := "unit_"         # unit_grunt
 const FACTION_PREFIX := "faction_"   # faction_a
-const ENEMY_PREFIX := "enemy_"       # enemy_organic_light (uitzondering)
+const ENEMY_PREFIX := "enemy_"       # enemy_a_light (uitzondering)
 
 ## Kolom op de factie-rij met de kleur, als hex (bijvoorbeeld #4CAF50).
 const COLOR_COLUMN := "faction_color"
@@ -62,12 +62,15 @@ static func faction_key(faction: String) -> String:
 	return key if key != "" else faction.to_lower()
 
 
-## De eigen rij (override) van deze vijand: eerst op naam (enemy_organic_light), dan op letter (enemy_a_light).
+## De eigen rij (override) van deze vijand: eerst op letter (enemy_a_light), dan op naam (enemy_vanguard_light).
 static func enemy_row(faction: String, unit_type: String) -> String:
+	var by_letter: String = ENEMY_PREFIX + faction.to_lower() + "_" + unit_type.to_lower()
+	if Ssot.has_row(by_letter):
+		return by_letter
 	var by_name: String = ENEMY_PREFIX + faction_key(faction) + "_" + unit_type.to_lower()
 	if Ssot.has_row(by_name):
 		return by_name
-	return ENEMY_PREFIX + faction.to_lower() + "_" + unit_type.to_lower()
+	return by_letter
 
 
 ## Staat er iets over deze vijand in de SSOT (een type-rij of een eigen rij)?

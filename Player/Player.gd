@@ -61,6 +61,8 @@ var _dead: bool = false
 var camera: GameCamera = null
 ## Het vizier; draaien en de camera volgen dit punt in plaats van de muis op het scherm.
 var crosshair: Crosshair = null
+## Tweede vuurknop (L2 / rechtermuisknop): opladen of laten ontploffen, per wapen. Zie alt_fire.gd.
+var _alt_fire: AltFire = null
 
 
 func _ready() -> void:
@@ -75,6 +77,11 @@ func _ready() -> void:
 	grabber.name = "AsteroidGrabber"
 	grabber.player = self
 	add_child(grabber)
+	# Alt fire (weapon_alt_fire / alt_fire_settings in de SSOT).
+	_alt_fire = AltFire.new()
+	_alt_fire.name = "AltFire"
+	_alt_fire.player = self
+	add_child(_alt_fire)
 	# Hitbox passend bij de sprite van het schip.
 	var fitted: float = SpriteFit.fit(self, HITBOX_SHRINK)
 	if fitted > 0.0:
@@ -233,8 +240,9 @@ func _physics_process(delta: float) -> void:
 		var enemies_alive: bool = get_tree().get_nodes_in_group("targets").size() + get_tree().get_nodes_in_group("enemies").size() > 0
 		RoomBounds.apply(self, body_radius, enemies_alive)
 
-	# 5. Schieten (full-auto: knop vasthouden, semi: per klik).
-	if can_fire:
+	# 5. Schieten (full-auto: knop vasthouden, semi: per klik). Niet tijdens het opladen van alt fire.
+	var alt_charging: bool = is_instance_valid(_alt_fire) and _alt_fire.is_charging()
+	if can_fire and not alt_charging:
 		var weapon_is_auto: bool = float(current_weapon_stats.get("is_full_auto", 0.0)) == 1.0
 		if weapon_is_auto:
 			if Input.is_action_pressed("fire_primary"):
@@ -382,22 +390,29 @@ func _load_weapon_stats(weapon_key: String) -> void:
 		current_weapon_stats["is_full_auto"] = 0.0
 
 
-func fire_primary_weapon() -> void:
+## overrides (alleen alt fire, zie AltFire): single = één kogel uit één loop zonder spreiding;
+## damage_mult, speed_mult, range_mult, size_mult = vermenigvuldigers voor dit ene schot.
+func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 	if not weapon_output_scene or stats == null:
 		return
 
 	# Energie: wapens met energy_cost_per_dps in de SSOT kosten energie per schot.
-	var energy_cost: float = float(current_weapon_stats.get("energy_per_shot", 0.0))
+	var damage_mult: float = maxf(0.0, float(overrides.get("damage_mult", 1.0)))
+	var speed_mult: float = maxf(0.0, float(overrides.get("speed_mult", 1.0)))
+	var range_mult: float = maxf(0.0, float(overrides.get("range_mult", 1.0)))
+	var size_mult: float = maxf(0.0, float(overrides.get("size_mult", 1.0)))
+	var single: bool = bool(overrides.get("single", false))
+	var energy_cost: float = float(current_weapon_stats.get("energy_per_shot", 0.0)) * damage_mult
 	var god: bool = Game.debug_is_invincible
 	if energy_cost > 0.0 and stats.current_energy <= 0 and not god:
 		return
 
 	can_fire = false
 
-	var bullets_to_spawn: int = maxi(1, int(current_weapon_stats.get("bullet_per_shot", 1)))
-	var spread_rad: float = deg_to_rad(maxf(0.0, float(current_weapon_stats.get("bullet_spread", 0.0))))
-	var dmg: float = float(current_weapon_stats.get("damage", 1.0))
-	var muzzles: int = Game.debug_muzzle_count if Game.debug_muzzle_count > 0 else maxi(1, int(current_weapon_stats.get("muzzle_count", 1)))
+	var bullets_to_spawn: int = 1 if single else maxi(1, int(current_weapon_stats.get("bullet_per_shot", 1)))
+	var spread_rad: float = 0.0 if single else deg_to_rad(maxf(0.0, float(current_weapon_stats.get("bullet_spread", 0.0))))
+	var dmg: float = float(current_weapon_stats.get("damage", 1.0)) * damage_mult
+	var muzzles: int = 1 if single else (Game.debug_muzzle_count if Game.debug_muzzle_count > 0 else maxi(1, int(current_weapon_stats.get("muzzle_count", 1))))
 	var side: Vector2 = global_transform.y.normalized()
 
 	for shot in range(bullets_to_spawn * muzzles):
@@ -414,11 +429,13 @@ func fire_primary_weapon() -> void:
 			final_spread = randf_range(-spread_rad, spread_rad)
 
 		# Vóór add_child, want de kogel rekent in _ready verder.
-		bullet.speed = float(current_weapon_stats.get("bullet_speed", bullet.speed))
+		bullet.speed = float(current_weapon_stats.get("bullet_speed", bullet.speed)) * speed_mult
+		bullet.weapon_id = Game.active_weapon_key
 		bullet.damage_type = str(current_weapon_stats.get("damage_type", ""))
-		bullet.size_scale = float(current_weapon_stats.get("size_multiplier", 1.0))
+		bullet.size_scale = float(current_weapon_stats.get("size_multiplier", 1.0)) * size_mult
 		bullet.damage = dmg
-		bullet.range_override = float(current_weapon_stats.get("weapon_range", -1.0))
+		var base_range: float = float(current_weapon_stats.get("weapon_range", -1.0))
+		bullet.range_override = base_range * range_mult if base_range > 0.0 else base_range
 		bullet.pierce_left = int(current_weapon_stats.get("pierce_count", 0))
 		bullet.bounce_left = int(current_weapon_stats.get("bounce_count", 0))
 		bullet.knockback_force = float(current_weapon_stats.get("knockback_force", 0.0))

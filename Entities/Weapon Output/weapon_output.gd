@@ -42,6 +42,8 @@ var bounce_left: int = 0
 var knockback_force: float = 0.0
 var explosion_damage: float = 0.0
 var explosion_radius: float = 0.0
+## Van welk wapen deze kogel komt (SSOT-rij), voor alt fire "detonate". Zet de schutter vóór add_child.
+var weapon_id: String = ""
 var _hit_ids: Dictionary = {}
 var _exploded: bool = false
 
@@ -316,6 +318,15 @@ func hit_damage() -> int:
 # --- ONTHOUDEN: de drie functies voor de groep "saveable" ---
 
 # Een kogel heeft geen vaste naam, dus elke kogel krijgt een eigen nummer.
+## Alt fire "detonate": nu ontploffen. Alleen kogels met een explosie; geeft true als het lukte.
+func detonate() -> bool:
+	if _exploded or explosion_radius <= 0.0 or explosion_damage <= 0.0 or not is_inside_tree():
+		return false
+	_explode()
+	queue_free()
+	return true
+
+
 func get_run_id() -> String:
 	return "bullet_" + str(get_instance_id())
 
@@ -343,6 +354,7 @@ func get_run_state() -> Dictionary:
 		"knockback": knockback_force,
 		"explosion_damage": explosion_damage,
 		"explosion_radius": explosion_radius,
+		"weapon": weapon_id,
 	}
 
 
@@ -367,6 +379,10 @@ func apply_run_state(data: Dictionary) -> void:
 	var saved_faction: String = str(data.get("faction", ""))
 	if saved_faction.length() <= 2 and (saved_faction == "" or saved_faction.is_valid_identifier()):
 		shooter_faction = saved_faction
+	# Wapen-id: alleen een korte, nette naam (zelfde reden).
+	var saved_weapon: String = str(data.get("weapon", ""))
+	if saved_weapon.length() <= 48 and (saved_weapon == "" or saved_weapon.is_valid_identifier()):
+		weapon_id = saved_weapon
 	var saved_type: String = str(data.get("type", damage_type))
 	if saved_type.length() <= 24 and (saved_type == "" or saved_type.is_valid_identifier()):
 		damage_type = saved_type
