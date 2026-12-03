@@ -31,6 +31,8 @@ class_name MetaProgress
 # --- INSTELLINGEN VAN DEZE SAVE ---
 ## Koopstap in de skill tree (1, 10, 25 of 50 levels per klik). Zie skill_tree.gd BUY_STEPS.
 @export var buy_step: int = 1
+## Infovak in de skill tree uitgebreid (true) of compact (false). Zie SkillInfoPanel.
+@export var skill_info_expanded: bool = false
 
 
 func get_amount(id: String) -> int:

@@ -2,7 +2,15 @@ class_name SkillInfoPanel
 extends PanelContainer
 ## SkillInfoPanel – het infovak naast de muis in de skill tree (Daan, 3 dec: mooier en duidelijker).
 ##
-## Vaste indeling, altijd in dezelfde volgorde:
+## Twee standen (Daan, 3 dec): COMPACT (standaard, voor ervaren spelers) en UITGEBREID.
+## Wisselen: knop "Meer info" (als het vak vastgezet is), Tab, of Select op de controller.
+## De keuze wordt per save onthouden (MetaProgress.skill_info_expanded, via skill_tree.gd).
+##
+## Compact: kop, omschrijving, status op één regel (+ reden als hij op slot zit), kosten als blokjes
+## (vrijspelen / per level / koopstap; rood getal = te weinig, met wat je hebt erbij), keepium als
+## vakje (vol/leeg) met een AUTO-label voor auto-vullen.
+##
+## Uitgebreid, vaste indeling, altijd in dezelfde volgorde:
 ##   1. Kop: naam, level "37 / 100" en een balk; daaronder soort en tier.
 ##   2. Omschrijving (tekst uit de SSOT).
 ##   3. Vak STATUS: OP SLOT / VRIJ TE SPELEN / TE KOOP / MAXIMUM, met de reden(en) in woorden.
@@ -33,6 +41,13 @@ const TONES := {"bad": BAD, "warn": WARN, "ok": OK, "info": INFO}
 const KEEPIUM_COLOR := Color(0.75, 0.25, 0.70)
 
 var _box: VBoxContainer = null
+## Uitgebreide stand aan/uit. Zet hem met set_expanded(); skill_tree.gd bewaart hem in de save.
+var expanded: bool = false
+var _last_data: Dictionary = {}
+var _last_meta: MetaProgress = null
+
+## De speler heeft de stand gewisseld (knop). skill_tree.gd slaat dat op.
+signal expanded_toggled(is_expanded: bool)
 
 
 func _ready() -> void:
@@ -58,6 +73,8 @@ func _ready() -> void:
 func show_info(data: Dictionary, meta: MetaProgress) -> void:
 	if _box == null:
 		return
+	_last_data = data
+	_last_meta = meta
 	# Eerst weghalen, dan pas vrijgeven: anders telt de oude inhoud nog mee bij reset_size().
 	for child in _box.get_children():
 		_box.remove_child(child)
@@ -94,7 +111,7 @@ func show_info(data: Dictionary, meta: MetaProgress) -> void:
 		bar.add_theme_stylebox_override("background", track)
 		_box.add_child(bar)
 	var kind_text: String = str(data.get("kind_text", ""))
-	if kind_text != "":
+	if kind_text != "" and expanded:
 		_box.add_child(_label(kind_text, 13, MUTED))
 
 	# 2. Omschrijving
@@ -102,6 +119,57 @@ func show_info(data: Dictionary, meta: MetaProgress) -> void:
 	if description != "":
 		_box.add_child(_label(description, 15, TEXT))
 
+	if expanded:
+		_build_details(data, meta)
+	else:
+		_build_compact(data, meta)
+
+	# 7. Klik en melding (en of het vak vastgezet is)
+	var tone: String = str(data.get("status_tone", "info"))
+	var hint: String = str(data.get("hint", ""))
+	if hint != "":
+		_box.add_child(_label(hint, 14, accent if tone != "bad" else MUTED))
+	var message: String = str(data.get("message", ""))
+	if message != "":
+		_box.add_child(_label(message, 14, WARN))
+	var pinned: bool = bool(data.get("pinned", false))
+	if pinned and expanded:
+		_box.add_child(_label("Vastgezet. Klik op de achtergrond of druk Esc om los te laten.", 12, MUTED))
+	# Wisselknop. Alleen aan te klikken als het vak vastgezet is (anders loopt het met de muis mee);
+	# Tab of Select werkt altijd.
+	var toggle := Button.new()
+	toggle.text = ("Minder info" if expanded else "Meer info") + "  (Tab)"
+	toggle.flat = true
+	toggle.focus_mode = Control.FOCUS_NONE
+	toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	toggle.add_theme_font_size_override("font_size", 12)
+	toggle.add_theme_color_override("font_color", MUTED)
+	toggle.add_theme_color_override("font_hover_color", TEXT)
+	toggle.mouse_filter = Control.MOUSE_FILTER_STOP if pinned else Control.MOUSE_FILTER_IGNORE
+	toggle.pressed.connect(_on_toggle_pressed)
+	_box.add_child(toggle)
+
+	visible = true
+	reset_size()
+	_shrink_after_layout()
+
+
+## Uitgebreid aan/uit en opnieuw opbouwen met de laatste gegevens.
+func set_expanded(value: bool) -> void:
+	if expanded == value:
+		return
+	expanded = value
+	if visible and not _last_data.is_empty():
+		show_info(_last_data, _last_meta)
+
+
+func _on_toggle_pressed() -> void:
+	set_expanded(not expanded)
+	expanded_toggled.emit(expanded)
+
+
+## Uitgebreide stand: de vakken STATUS, KOSTEN, KEEPIUM-SLOT en EXTRA met alle uitleg.
+func _build_details(data: Dictionary, meta: MetaProgress) -> void:
 	# 3. Status
 	var tone: String = str(data.get("status_tone", "info"))
 	var tone_color: Color = TONES.get(tone, INFO)
@@ -151,19 +219,105 @@ func show_info(data: Dictionary, meta: MetaProgress) -> void:
 		for line in extra:
 			extra_box.add_child(_label(str(line), 14, TEXT))
 
-	# 7. Klik en melding (en of het vak vastgezet is)
-	var hint: String = str(data.get("hint", ""))
-	if hint != "":
-		_box.add_child(_label(hint, 14, accent if tone != "bad" else MUTED))
-	var message: String = str(data.get("message", ""))
-	if message != "":
-		_box.add_child(_label(message, 14, WARN))
-	if bool(data.get("pinned", false)):
-		_box.add_child(_label("Vastgezet. Klik op de achtergrond of druk Esc om los te laten.", 12, MUTED))
 
-	visible = true
-	reset_size()
-	_shrink_after_layout()
+## Compacte stand: alleen wat een ervaren speler nodig heeft.
+func _build_compact(data: Dictionary, meta: MetaProgress) -> void:
+	# Status op één regel; zit hij op slot, dan de eerste reden erbij (anders snap je de klik niet).
+	var tone_color: Color = TONES.get(str(data.get("status_tone", "info")), INFO)
+	var lines: Array = data.get("status_lines", [])
+	var status_text: String = str(data.get("status_title", ""))
+	if str(data.get("status_tone", "")) == "bad" and not lines.is_empty():
+		status_text += ": " + str(lines[0])
+	_box.add_child(_label(status_text, 14, tone_color))
+
+	var unlock_needed: bool = bool(data.get("unlock_needed", false))
+	if unlock_needed:
+		_compact_cost_row("Vrijspelen", data.get("unlock_cost", {}), meta)
+	_compact_cost_row("Per level", data.get("per_point", {}), meta)
+	var step: int = int(data.get("step", 1))
+	if not unlock_needed and int(data.get("room", 0)) > 0:
+		if int(data.get("step_qty", 0)) > 0:
+			_compact_cost_row("×%d  (+%d)" % [step, int(data["step_qty"])], data.get("step_cost", {}), meta)
+		else:
+			_compact_text_row("×%d" % step, "te weinig loot", BAD)
+
+	var keep: Dictionary = data.get("keepium", {})
+	if not keep.is_empty():
+		var row := _compact_row("Keepium")
+		var box := Panel.new()
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.custom_minimum_size = Vector2(16, 16)
+		box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var filled: bool = bool(keep.get("filled", false))
+		var box_style := StyleBoxFlat.new()
+		box_style.bg_color = KEEPIUM_COLOR if filled else Color(0, 0, 0, 0)
+		box_style.border_color = KEEPIUM_COLOR
+		box_style.set_border_width_all(2)
+		box_style.set_corner_radius_all(3)
+		box.add_theme_stylebox_override("panel", box_style)
+		box.tooltip_text = "Keepium-slot gevuld" if filled else "Keepium-slot leeg"
+		row.add_child(box)
+		# Woord naast het vakje, zodat het ook zonder kleur te lezen is.
+		row.add_child(_label("vol" if filled else "leeg", 13, MUTED, false))
+		var auto_on: bool = bool(keep.get("auto", false))
+		var tag := _label("AUTO", 11, TEXT if auto_on else Color(MUTED, 0.5), false)
+		var tag_style := StyleBoxFlat.new()
+		tag_style.bg_color = Color(KEEPIUM_COLOR, 0.8) if auto_on else Color(0, 0, 0, 0)
+		tag_style.border_color = KEEPIUM_COLOR if auto_on else Color(MUTED, 0.4)
+		tag_style.set_border_width_all(1)
+		tag_style.set_corner_radius_all(3)
+		tag_style.content_margin_left = 4
+		tag_style.content_margin_right = 4
+		tag.add_theme_stylebox_override("normal", tag_style)
+		row.add_child(tag)
+
+
+## Rij met een vast-breed kopje links; geeft de rij terug.
+func _compact_row(name_text: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 6)
+	var left := _label(name_text, 13, MUTED, false)
+	left.custom_minimum_size = Vector2(96, 0)
+	row.add_child(left)
+	_box.add_child(row)
+	return row
+
+
+func _compact_text_row(name_text: String, value: String, color: Color) -> void:
+	_compact_row(name_text).add_child(_label(value, 13, color, false))
+
+
+## Kosten als blokjes naast elkaar: [kleur] aantal. Te weinig = rood, met "(heb x)" erbij.
+func _compact_cost_row(name_text: String, cost: Dictionary, meta: MetaProgress) -> void:
+	if CostText.is_invalid(cost):
+		_compact_text_row(name_text, "fout in de prijs", BAD)
+		return
+	if cost.is_empty():
+		_compact_text_row(name_text, "gratis", OK)
+		return
+	var row := _compact_row(name_text)
+	var chips := HFlowContainer.new()
+	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chips.add_theme_constant_override("h_separation", 10)
+	for id in cost:
+		var need: int = int(cost[id])
+		var have: int = meta.get_amount(str(id)) if meta != null else 0
+		var chip := HBoxContainer.new()
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.add_theme_constant_override("separation", 4)
+		chip.tooltip_text = LootResources.display_name(str(id))
+		var dot := ColorRect.new()
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dot.color = LootResources.color(str(id))
+		dot.custom_minimum_size = Vector2(10, 10)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		chip.add_child(dot)
+		var enough: bool = have >= need
+		chip.add_child(_label(str(need) if enough else "%d (heb %d)" % [need, have], 14, TEXT if enough else BAD, false))
+		chips.add_child(chip)
+	row.add_child(chips)
 
 
 ## Labels met regelafbreking worden bij het opbouwen gemeten alsof ze heel smal zijn (dus heel hoog);

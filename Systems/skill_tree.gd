@@ -14,6 +14,7 @@ extends Control
 ## - Infovak (Daan, 3 dec): zonder selectie volgt het de muis (hover). Klik je op een skill, dan is die
 ##   geselecteerd en blijft het vak op die plek staan met die skill, ook als je over andere skills gaat.
 ##   Klik op de achtergrond of Esc = selectie weg, het vak volgt weer de muis. Een tweede Esc = terug.
+##   Compact (standaard) of uitgebreid: knop "Meer info", Tab of Select; onthouden per save.
 ## - Kopen in stappen (Daan, 3 dec): ×1 / ×10 / ×25 / ×50, wisselen met Q/E of L1/R1 (BUY_STEPS).
 ##   Een klik koopt zoveel als de stap, maar nooit meer dan je kunt betalen of dan het maximum
 ##   (100, of hoger met overcharge). De stap wordt onthouden in de save (MetaProgress.buy_step).
@@ -459,6 +460,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		_change_buy_step(step_dir)
 		get_viewport().set_input_as_handled()
 		return
+	# Infovak compact/uitgebreid: Tab, of Select (Back) op de controller.
+	if (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB) \
+			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_BACK):
+		_toggle_info_expanded()
+		get_viewport().set_input_as_handled()
+		return
 	# Auto-vullen keepium-slot aan/uit: L, Ctrl+klik, of vierkantje (X) op de controller.
 	var auto_toggle: bool = (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_L) \
 			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X) \
@@ -743,8 +750,26 @@ func _replace_popup() -> void:
 		holder = self
 	if is_instance_valid(skill_popup):
 		skill_popup.queue_free()
+	panel.expanded = current_meta.skill_info_expanded if current_meta != null else false
+	panel.expanded_toggled.connect(_on_info_expanded_toggled)
 	holder.add_child(panel)
 	skill_popup = panel
+
+
+## Compact/uitgebreid gewisseld (knop in het vak, Tab of Select): onthouden in de save.
+func _on_info_expanded_toggled(is_expanded: bool) -> void:
+	if current_meta == null or current_meta.skill_info_expanded == is_expanded:
+		return
+	current_meta.skill_info_expanded = is_expanded
+	_save_meta()
+
+
+func _toggle_info_expanded() -> void:
+	if not (skill_popup is SkillInfoPanel):
+		return
+	var panel := skill_popup as SkillInfoPanel
+	panel.set_expanded(not panel.expanded)
+	_on_info_expanded_toggled(panel.expanded)
 
 
 ## Soort en tier als tekst, bijvoorbeeld "Soort: wapen · Tier 2".

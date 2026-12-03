@@ -137,6 +137,7 @@ func get_loaded_meta_progress() -> MetaProgress:
 	# Koopstap: alleen bekende waarden, anders 1 (een aangepaste save kan niets geks instellen).
 	var step: int = _safe_int(save_dict.get("buy_step", 1))
 	meta_res.buy_step = step if step in [1, 10, 25, 50] else 1
+	meta_res.skill_info_expanded = save_dict.get("skill_info_expanded", false) == true
 	for skill_id in array_or_empty(save_dict.get("discovered_skills")):
 		if skill_id is String and Ssot.has_row(skill_id) and not meta_res.discovered_skills.has(skill_id):
 			meta_res.discovered_skills.append(skill_id)
@@ -153,6 +154,7 @@ func save_meta_progress(meta_resource: MetaProgress) -> void:
 		"discovered_skills": meta_resource.discovered_skills,
 		"boss_wins": clampi(meta_resource.boss_wins, 0, MAX_BOSS_WINS),
 		"buy_step": meta_resource.buy_step,
+		"skill_info_expanded": meta_resource.skill_info_expanded,
 	})
 
 
