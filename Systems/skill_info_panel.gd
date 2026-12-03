@@ -163,6 +163,16 @@ func show_info(data: Dictionary, meta: MetaProgress) -> void:
 
 	visible = true
 	reset_size()
+	_shrink_after_layout()
+
+
+## Labels met regelafbreking worden bij het opbouwen gemeten alsof ze heel smal zijn (dus heel hoog);
+## pas nadat Godot de breedte heeft uitgedeeld klopt hun hoogte. Daarom één frame later nog een keer
+## krimpen naar de echte maat. Gebeurt alleen na show_info, niet elk frame.
+func _shrink_after_layout() -> void:
+	await get_tree().process_frame
+	if is_inside_tree():
+		reset_size()
 
 
 ## Zet het paneel naast de muis, maar altijd binnen het scherm.
