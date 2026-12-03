@@ -22,7 +22,8 @@ class_name DamageCalc
 ## gaat dan half om half: de factor is het gemiddelde van beide types (ook tegen schilden).
 ##
 ## Ontwikkelaarsnotities:
-## - "corrosive" is hetzelfde als "acid" en "kinetic" hetzelfde als "physical" (normalize). Physical = geen element.
+## - "corrosive" is hetzelfde als "acid", "kinetic" als "physical" en "fission" als "radiation" (normalize). Physical = geen element.
+## - Light (licht) is het element van Luminance (C) sinds 3 dec; radiation hoort bij Sievert (I).
 ## - Een samengesteld type blijft overal één tekst ("acid/magnetic"); alleen factor() en shield_factor()
 ##   splitsen hem. Hooguit MAX_TYPES delen, zodat een rare tekst geen lange lus wordt.
 ## - De lijst wordt één keer per tekst ontleed en bewaard (_cache); daarna is het een opzoeking.

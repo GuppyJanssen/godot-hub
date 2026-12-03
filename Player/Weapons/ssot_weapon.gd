@@ -112,12 +112,15 @@ func bullet_data() -> Dictionary:
 	}
 
 
-## Eén naam per damage type. "kinetic" is hetzelfde als physical (oude waarde), leeg = physical
+## Eén naam per damage type. "kinetic" is hetzelfde als physical en "fission" als radiation (oude waarden), leeg = physical
 ## (= geen element, Daan 26 nov).
 static func normalize_damage_type(type: String) -> String:
 	var clean: String = type.strip_edges().to_lower()
 	if clean == "" or clean == "kinetic":
 		return "physical"
+	# Fission is opgegaan in radiation (Daan, 3 dec); oude waarden blijven zo werken.
+	if clean == "fission":
+		return "radiation"
 	return clean
 
 
