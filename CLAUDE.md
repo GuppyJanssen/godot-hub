@@ -234,3 +234,24 @@ Basisopzet van Thomas, nog niet in gebruik: `Quirk/BaseQuirk.gd`, `Entities/Obje
   (`loot_drop._ensure_grid`) en `loot_max_pieces_per_drop`.
 - **Kogels:** pierce, bounce, knockback en explosies in `weapon_output.gd`; vijandschilden in `EnemyShield`.
 - `base_bullet_spread` = hoek naar elke kant (20 = waaier van 40°), voor speler en vijanden.
+
+## Toegevoegd op 3 december 2026
+
+- **Tabblad "Units"** in de sheet: alle unit-stats (unit_*, faction_*, enemy_*), gegroepeerd en gekleurd.
+  SSoT rij 85-131 verwijst daarheen (`=IF(ISBLANK(Units!..),"",Units!..)`, ook kolom A en B). Units-rij = SSoT-rij min 82.
+  Daar tweaken, niet op SSoT. Nieuwe unit-rij of -kolom: op beide tabbladen zetten en koppelen.
+- **Kleuren SSoT/Units:** per onderwerp een groepskleur (rij 1 = groepsnaam); `_modifier`-kolommen
+  (en `loot_drop_multiplier`) een lichtere tint; rij 1-3 houden de basiskleur.
+- **Factienamen** (gele vakjes, Open punten): A Vanguard, B Apex Frame, C Luminance, AB Cyborgs, BC Prism Corps,
+  CA Bio-Flare, D Cryon, E Pyre, F Eddies, DE Thermocline, EF Coronal, FD Aurora, G Barycenter, H Parallax,
+  I Sievert, GH Rift, HI Cherenkov, IG The Unbound. Override-rijen heten nu `enemy_<letter>_<type>`
+  (enemy_a_light ...); `EnemyStats.enemy_row` zoekt eerst op letter, dan op naam.
+- **Elementen** volgens de gele vakjes: B physical, C laser/radiation, I radiation; hybrides nemen de types van
+  beide ouders (BC physical/laser/radiation, CA laser/radiation/acid). DamageCalc kan tot 4 types.
+- **Alt fire** (`Player/alt_fire.gd`, L2 / rechtermuisknop): `weapon_alt_fire` = charge, charge_range,
+  charge_big of detonate; getallen in `alt_fire_settings` ("charge_time:1.5/damage:3"). Opladen blokkeert gewoon
+  schieten; `Player.fire_primary_weapon(overrides)`. Kogels kennen hun `weapon_id` (ook in de save).
+  `beam` (laserbeam) is nog niet gebouwd. Detonate werkt alleen op kogels met base_explosion_damage/_radius.
+- **SSoT-kolommen world:** start_text ... skilltree_background_dim staan nu in de sheet (na arena_team).
+- CSV: 303 kolommen, laatste kolom KQ. Let op: "alleen opmaak plakken" zette een als datum opgeslagen tekst
+  (grabber_size_classes "1/2") om in een getal; die cel is nu een formule `="1/2"`.

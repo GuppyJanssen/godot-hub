@@ -7,7 +7,7 @@ class_name InputDevice
 ##   Linker stick      vliegen (move_*; toetsenbord WASD)
 ##   Rechter stick     richten (alleen de richting; de afstand is aim_stick_distance × bereik)
 ##   R2                schieten (fire_primary; muis links of spatie). Losse schoten: de trigger werkt als knop
-##   L2                alt fire (fire_secondary; muis rechts). Nog geen effect in het spel
+##   L2                alt fire (fire_secondary; muis rechts). Zie Player/alt_fire.gd
 ##   Pijltjes / D-pad  wapen kiezen: boven, rechts, onder, links = vak 1 t/m 4 van het wapenwiel
 ##   Start             pauze (ui_cancel, net als Esc)
 ##   In menu's: kruisje = kiezen (ui_accept), rondje = terug (ui_cancel), D-pad = door de knoppen,
