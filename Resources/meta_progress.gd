@@ -28,6 +28,10 @@ class_name MetaProgress
 ## (base_world_triangles, wins_per_extra_triangle, max_world_triangles). In te stellen in F1 vóór de run.
 @export var boss_wins: int = 0
 
+# --- INSTELLINGEN VAN DEZE SAVE ---
+## Koopstap in de skill tree (1, 10, 25 of 50 levels per klik). Zie skill_tree.gd BUY_STEPS.
+@export var buy_step: int = 1
+
 
 func get_amount(id: String) -> int:
 	return int(resources.get(id, 0))

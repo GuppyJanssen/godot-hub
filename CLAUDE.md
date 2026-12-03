@@ -255,3 +255,13 @@ Basisopzet van Thomas, nog niet in gebruik: `Quirk/BaseQuirk.gd`, `Entities/Obje
 - **SSoT-kolommen world:** start_text ... skilltree_background_dim staan nu in de sheet (na arena_team).
 - CSV: 303 kolommen, laatste kolom KQ. Let op: "alleen opmaak plakken" zette een als datum opgeslagen tekst
   (grabber_size_classes "1/2") om in een getal; die cel is nu een formule `="1/2"`.
+
+## Toegevoegd op 3 december 2026 (avond)
+
+- **Prijzen als tekst** (`Systems/cost_text.gd`, CostText): kolom `cost_unlock` (eenmalig vrijspelen, skills en wapens)
+  en `fill_costs_per_point` (per punt), bijvoorbeeld `olrite 20; metal 30; circuitry 10`. Ook `olrite:5` of alleen een getal
+  (= olrite) werkt. Elke grondstof uit de loot-rijen mag. Een onbekende naam of kapot getal = niet te koop (nooit gratis).
+  Leeg `cost_unlock` = oude losse kolommen (`cost_unlock_<id>` of `<id>`), die nu leeg zijn en weg mogen.
+- **Kopen in stappen** in de skill tree: ×1/×10/×25/×50 (Q/E, L1/R1), onthouden als `buy_step` in meta_data.json.
+- **Speler-sprite**: `Player/player_sprite.gd` (node "Ship"), sheets in `Player/Sprites`, aantal frames en fps in de bestandsnaam.
+- **Damage types**: Luminance = laser/light, `damage_light` (was damage_fission); "fission" wordt gelezen als radiation.

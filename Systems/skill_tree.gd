@@ -11,6 +11,12 @@ extends Control
 ## - Achtergrond: MenuBackground (zelfde ruimte als het titelscherm) met een donkere laag erover.
 ## - De rand van een cirkel heeft de kleur van de soort skill (kolom skill_kind in de SSOT).
 ## - Linkermuisknop: kopen. Rechtermuisknop slepen: kaart verschuiven. Muiswiel: zoomen. Esc: terug.
+## - Kopen in stappen (Daan, 3 dec): ×1 / ×10 / ×25 / ×50, wisselen met Q/E of L1/R1 (BUY_STEPS).
+##   Een klik koopt zoveel als de stap, maar nooit meer dan je kunt betalen of dan het maximum
+##   (100, of hoger met overcharge). De stap wordt onthouden in de save (MetaProgress.buy_step).
+## - Prijzen (Daan, 3 dec): tekst met elke grondstof, ook factie-loot, bijvoorbeeld
+##   "olrite 20; metal 30; circuitry 10". Kolommen cost_unlock (vrijspelen) en fill_costs_per_point
+##   (per punt). Lezen en betalen gaat via CostText (Systems/cost_text.gd). Fout in de prijs = niet te koop.
 ##
 ## Ontwikkelaarsnotities:
 ## - skills_data in de save houdt de vorm {"level", "currency", "loss_per_minute"} (currency = grondstof-id),
@@ -45,7 +51,9 @@ const FALLBACK_KIND := {
 }
 
 var current_meta: MetaProgress = null
-## Hoeveel levels er per klik worden gekocht.
+## Keuzes voor hoeveel levels er per klik worden gekocht (Q/E of L1/R1 om te wisselen).
+const BUY_STEPS: Array[int] = [1, 10, 25, 50]
+## Hoeveel levels er per klik worden gekocht (een van BUY_STEPS).
 var buy_amount: int = 1
 ## Laatste melding over het keepium-slot (in de popup, tot je een andere skill aanwijst).
 var _keepium_message: String = ""
@@ -74,6 +82,7 @@ var is_dragging: bool = false
 func _ready() -> void:
 	get_viewport().gui_release_focus()
 	current_meta = _load_meta()
+	buy_amount = current_meta.buy_step if BUY_STEPS.has(current_meta.buy_step) else BUY_STEPS[0]
 	_ensure_tree_seed()
 	_mark_bought_as_discovered()
 
@@ -418,6 +427,22 @@ func _skill_under_mouse() -> String:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Koopstap wisselen: Q/E, of L1/R1 op de controller.
+	var step_dir: int = 0
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_Q:
+			step_dir = -1
+		elif event.keycode == KEY_E:
+			step_dir = 1
+	elif event is InputEventJoypadButton and event.pressed:
+		if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
+			step_dir = -1
+		elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+			step_dir = 1
+	if step_dir != 0:
+		_change_buy_step(step_dir)
+		get_viewport().set_input_as_handled()
+		return
 	# Auto-vullen keepium-slot aan/uit: L, Ctrl+klik, of vierkantje (X) op de controller.
 	var auto_toggle: bool = (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_L) \
 			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X) \
@@ -490,35 +515,72 @@ func _try_buy(skill_id: String) -> void:
 		return
 	var current_level: int = _level_of(skill_id)
 	var max_level: int = _max_level(skill_id)
-	var qty: int = mini(buy_amount, max_level - current_level)
+	var plan: Dictionary = _buy_plan(skill_id)
+	var qty: int = int(plan["qty"])
 	if qty <= 0:
+		if mini(buy_amount, max_level - current_level) > 0:
+			var missing: String = str(plan.get("missing", ""))
+			_keepium_message = "Prijs klopt niet in de sheet." if CostText.is_invalid(plan["cost"]) \
+					else "Niet genoeg %s." % LootResources.display_name(missing)
+			_update_popup()
 		return
-	var cost: Dictionary = _cost(skill_id)
-	# Levels boven 100 (overcharge) kosten meer.
-	var over_levels: int = maxi(0, current_level + qty - maxi(current_level, NORMAL_MAX))
-	var multiplier: float = maxf(1.0, Ssot.get_number(SETTINGS_ROW, "overcharge_cost_multiplier", 2.5))
-	var total: int = int(cost["price"]) * qty + roundi(float(cost["price"]) * (multiplier - 1.0) * over_levels)
-	if not current_meta.try_spend(cost["id"], total):
-		print("SKILL TREE: onvoldoende ", cost["id"], " voor ", skill_id, " (kosten: ", total, ")")
-		return
+	if not CostText.spend(current_meta, plan["cost"]):
+		return  # kan niet: _buy_plan heeft het al gecontroleerd; voor de zekerheid toch niets doen
 
-	var data: Dictionary = {"level": 0, "currency": cost["id"], "loss_per_minute": _loss_per_minute(skill_id)}
+	var per_point: Dictionary = CostText.per_point(skill_id)
+	var currency: String = str(per_point.keys()[0]) if not per_point.is_empty() else "olrite"
+	var data: Dictionary = {"level": 0, "currency": currency, "loss_per_minute": _loss_per_minute(skill_id)}
 	var old = current_meta.skills_data.get(skill_id)
 	if old is Dictionary:
 		data = old.duplicate()
 	# Het opgeslagen level kan een kommagetal zijn (verval); dat deel blijft behouden.
 	var stored_level: float = float(data.get("level", current_level))
 	data["level"] = minf(stored_level + qty, float(max_level))
-	data["currency"] = cost["id"]
+	data["currency"] = currency  # eerste grondstof van de prijs; alleen ter info (verval gebruikt hem niet)
 	data.erase("currency_type")  # oude sleutel (een nummer) uit eerdere saves
 	data["loss_per_minute"] = _loss_per_minute(skill_id)
 	current_meta.skills_data[skill_id] = data
 	if not current_meta.discovered_skills.has(skill_id):
 		current_meta.discovered_skills.append(skill_id)
 		print("SKILL TREE: ontdekt: ", skill_id)
+	_keepium_message = "" if qty == buy_amount else "%d van %d gekocht (maximum of te weinig loot)." % [qty, buy_amount]
 
 	_save_meta()
 	update_skill_tree_visuals()
+	_update_popup()
+
+
+## Wat een klik nu zou kopen: {"qty": aantal levels, "cost": totaalprijs, "missing": grondstof die
+## tekort is}. Zoveel als de stap, maar nooit boven het maximum of boven wat je kunt betalen.
+func _buy_plan(skill_id: String) -> Dictionary:
+	var current_level: int = _level_of(skill_id)
+	var wanted: int = mini(buy_amount, _max_level(skill_id) - current_level)
+	var per_point: Dictionary = CostText.per_point(skill_id)
+	if wanted <= 0 or CostText.is_invalid(per_point):
+		return {"qty": 0, "cost": per_point, "missing": ""}
+	var multiplier: float = maxf(1.0, Ssot.get_number(SETTINGS_ROW, "overcharge_cost_multiplier", 2.5))
+	var missing: String = ""
+	# Van groot naar klein: het grootste aantal dat je kunt betalen (hooguit BUY_STEPS max keer rekenen).
+	for qty in range(wanted, 0, -1):
+		# Levels boven 100 (overcharge) kosten meer.
+		var over_levels: int = clampi(current_level + qty - maxi(current_level, NORMAL_MAX), 0, qty)
+		var cost: Dictionary = CostText.scaled(per_point, qty - over_levels, over_levels, multiplier)
+		if CostText.can_afford(current_meta, cost):
+			return {"qty": qty, "cost": cost, "missing": ""}
+		if missing == "":
+			missing = CostText.first_missing(current_meta, cost)
+	return {"qty": 0, "cost": {}, "missing": missing}
+
+
+## Volgende of vorige koopstap (×1, ×10, ×25, ×50), en onthouden in de save.
+func _change_buy_step(direction: int) -> void:
+	var index: int = maxi(0, BUY_STEPS.find(buy_amount))
+	index = clampi(index + direction, 0, BUY_STEPS.size() - 1)
+	if BUY_STEPS[index] == buy_amount:
+		return
+	buy_amount = BUY_STEPS[index]
+	current_meta.buy_step = buy_amount
+	_save_meta()
 	_update_popup()
 
 
@@ -597,20 +659,14 @@ func _keepium_text(skill_id: String) -> String:
 	return text
 
 
-# --- EENMALIG VRIJSPELEN (Daan, 28 nov) ---
-# De valuta-kolommen op de skill-rij (olrite, metal, biomass ... dezelfde id's als LootResources)
-# zijn de eenmalige vrijspeelprijs. Klik op een zichtbare, nog niet vrijgespeelde skill = betalen.
-# Daarna is hij ontdekt en kun je er punten in zetten. Geen prijs = altijd vrijgespeeld.
-# Ontwikkelaarsnotitie: boss_drop_token staat ook in die groep, maar is (nog) geen grondstof in de
-# kluis; die kolom telt pas mee als er een loot-rij boss_drop_token komt.
+# --- EENMALIG VRIJSPELEN (Daan, 28 nov; prijs als tekst sinds 3 dec) ---
+# Kolom cost_unlock op de skill-rij, bijvoorbeeld "olrite 20; metal 30; circuitry 10" (CostText.unlock).
+# Leeg = de oude losse kolommen per grondstof, en zijn die ook leeg: altijd vrijgespeeld.
+# Klik op een zichtbare, nog niet vrijgespeelde skill = selecteren, tweede klik = betalen.
+# Daarna is hij ontdekt en kun je er punten in zetten. Een fout in de prijs = niet vrij te spelen.
 
 func _unlock_cost(skill_id: String) -> Dictionary:
-	var out: Dictionary = {}
-	for id in LootResources.ids():
-		var amount: int = roundi(Ssot.get_number(skill_id, str(id), 0.0))
-		if amount > 0:
-			out[str(id)] = amount
-	return out
+	return CostText.unlock(skill_id)
 
 
 func _is_unlocked(skill_id: String) -> bool:
@@ -630,14 +686,15 @@ func _select(skill_id: String) -> void:
 
 func _try_unlock(skill_id: String) -> void:
 	var cost: Dictionary = _unlock_cost(skill_id)
-	# Eerst alles controleren, dan pas afschrijven: nooit half betalen.
-	for id in cost:
-		if current_meta.get_amount(id) < int(cost[id]):
-			_keepium_message = "Niet genoeg %s om vrij te spelen." % LootResources.display_name(id)
-			_update_popup()
-			return
-	for id in cost:
-		current_meta.try_spend(id, int(cost[id]))
+	if CostText.is_invalid(cost):
+		_keepium_message = "De vrijspeelprijs klopt niet in de sheet."
+		_update_popup()
+		return
+	# CostText.spend controleert eerst alles en schrijft dan pas af: nooit half betalen.
+	if not CostText.spend(current_meta, cost):
+		_keepium_message = "Niet genoeg %s om vrij te spelen." % LootResources.display_name(CostText.first_missing(current_meta, cost))
+		_update_popup()
+		return
 	current_meta.unlocked_skills.append(skill_id)
 	_select("")
 	if not current_meta.discovered_skills.has(skill_id):
@@ -650,29 +707,7 @@ func _try_unlock(skill_id: String) -> void:
 
 
 func _cost_list_text(cost: Dictionary) -> String:
-	var parts: PackedStringArray = []
-	for id in cost:
-		parts.append("%d %s" % [cost[id], LootResources.display_name(id)])
-	return ", ".join(parts)
-
-
-## Prijs uit de SSOT-kolom fill_costs_per_point: "grondstof:prijs per level", bijvoorbeeld "olrite:5".
-## Alleen een getal = olrite. Geeft {"id": grondstof-id, "price": prijs per level}.
-func _cost(skill_id: String) -> Dictionary:
-	var id: String = "olrite"
-	var price: int = 5
-	var text: String = Ssot.get_text(skill_id, "fill_costs_per_point", "")
-	if ":" in text:
-		var parts: PackedStringArray = text.split(":")
-		var wanted: String = LootResources.normalize(parts[0])
-		if LootResources.exists(wanted):
-			id = wanted
-		else:
-			push_warning("SKILL TREE: onbekende grondstof '%s' in fill_costs_per_point van %s." % [parts[0], skill_id])
-		price = int(parts[1].strip_edges().to_float())
-	elif text.is_valid_float():
-		price = int(text.to_float())
-	return {"id": id, "price": maxi(price, 0)}
+	return CostText.describe(cost)
 
 
 func _loss_per_minute(skill_id: String) -> int:
@@ -687,8 +722,17 @@ func _update_popup() -> void:
 		skill_popup.visible = false
 		return
 	var node: SkillTreeNode = _nodes[_hovered_id]
-	var cost: Dictionary = _cost(_hovered_id)
-	var cost_text: String = "Kosten: %d %s per level" % [cost["price"], LootResources.display_name(cost["id"])]
+	var cost_text: String = "Kosten per level: %s." % CostText.describe(CostText.per_point(_hovered_id))
+	var room: int = _max_level(_hovered_id) - _level_of(_hovered_id)
+	if room > 0:
+		var plan: Dictionary = _buy_plan(_hovered_id)
+		cost_text += "\nKoopstap ×%d (Q/E, L1/R1): " % buy_amount
+		if int(plan["qty"]) > 0:
+			cost_text += "+%d voor %s." % [int(plan["qty"]), CostText.describe(plan["cost"])]
+		elif str(plan.get("missing", "")) != "":
+			cost_text += "niet genoeg %s." % LootResources.display_name(str(plan["missing"]))
+		else:
+			cost_text += "niet te koop."
 	var title: String
 	var info: String
 	if node.discovered:
