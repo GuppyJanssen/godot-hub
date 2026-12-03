@@ -9,7 +9,8 @@ class_name SpriteFit
 ##   var radius: float = SpriteFit.fit(self)   # -1 als er geen sprite is (dan blijft alles zoals het was)
 ##
 ## Wat er gebeurt:
-## - De eerste Sprite2D direct onder het object bepaalt de maat.
+## - De eerste Sprite2D of AnimatedSprite2D direct onder het object bepaalt de maat
+##   (bij een animatie: het frame dat op dat moment getoond wordt).
 ## - Elke CollisionShape2D direct onder het object, en onder een Area2D direct onder het object
 ##   (bijvoorbeeld "HitBox"), krijgt een vorm van die maat, op de plek van de sprite.
 ##   Rechthoek = de sprite, cirkel = de kleinste kant, capsule = de sprite in de lengte.
@@ -36,11 +37,12 @@ static var _solid_cache: Dictionary = {}
 
 ## Past de botsvormen aan. Geeft de straal terug (gemiddelde halve maat), of -1 zonder sprite.
 static func fit(root: Node2D, shrink: float = SHRINK) -> float:
-	var sprite: Sprite2D = _first_sprite(root)
-	if sprite == null or sprite.texture == null:
+	var sprite: Node2D = _first_sprite(root)
+	var texture: Texture2D = _texture_of(sprite)
+	if texture == null:
 		return -1.0
-	var full: Rect2 = sprite.get_rect()
-	var solid: Rect2 = _solid_rect(sprite)
+	var full: Rect2 = _rect_of(sprite, texture)
+	var solid: Rect2 = _solid_rect(sprite, texture, full)
 	var visual: Vector2 = _rotated_size(solid.size * sprite.scale.abs(), sprite.rotation) * shrink
 	if visual.x <= 0.0 or visual.y <= 0.0:
 		return -1.0
@@ -51,26 +53,75 @@ static func fit(root: Node2D, shrink: float = SHRINK) -> float:
 	return (visual.x + visual.y) / 4.0
 
 
-## Het zichtbare deel van de sprite (ten opzichte van de linkerbovenhoek van get_rect()).
-## Bij sprite-sheets (frames) of een region: het hele frame, want dan is meten per frame niet zinvol.
-static func _solid_rect(sprite: Sprite2D) -> Rect2:
-	var full := Rect2(Vector2.ZERO, sprite.get_rect().size)
-	if sprite.region_enabled or sprite.hframes * sprite.vframes > 1:
-		return full
-	var key: int = sprite.texture.get_instance_id()
+## De textuur die nu getoond wordt. AnimatedSprite2D: het huidige frame van de huidige animatie
+## (de speler meet zo zijn eerste frame; alle frames van een sheet zijn even groot).
+static func _texture_of(sprite: Node2D) -> Texture2D:
+	if sprite is Sprite2D:
+		return (sprite as Sprite2D).texture
+	if sprite is AnimatedSprite2D:
+		var anim := sprite as AnimatedSprite2D
+		var frames: SpriteFrames = anim.sprite_frames
+		if frames == null or not frames.has_animation(anim.animation):
+			return null
+		if anim.frame < 0 or anim.frame >= frames.get_frame_count(anim.animation):
+			return null
+		return frames.get_frame_texture(anim.animation, anim.frame)
+	return null
+
+
+## Rechthoek van het plaatje in de eigen ruimte van de sprite (zoals Sprite2D.get_rect()).
+static func _rect_of(sprite: Node2D, texture: Texture2D) -> Rect2:
+	if sprite is Sprite2D:
+		return (sprite as Sprite2D).get_rect()
+	var anim := sprite as AnimatedSprite2D
+	var size: Vector2 = texture.get_size()
+	var top_left: Vector2 = anim.offset - (size / 2.0 if anim.centered else Vector2.ZERO)
+	return Rect2(top_left, size)
+
+
+## Het zichtbare deel van de sprite (ten opzichte van de linkerbovenhoek van de rechthoek).
+## Bij een Sprite2D met sheet (hframes/vframes) of region: het hele frame, want dan is meten per frame
+## niet zinvol. Een AnimatedSprite2D heeft per frame een eigen (atlas)textuur: die wordt wel gemeten.
+static func _solid_rect(sprite: Node2D, texture: Texture2D, full_rect: Rect2) -> Rect2:
+	var full := Rect2(Vector2.ZERO, full_rect.size)
+	if sprite is Sprite2D:
+		var plain := sprite as Sprite2D
+		if plain.region_enabled or plain.hframes * plain.vframes > 1:
+			return full
+	var key: int = texture.get_instance_id()
 	if _solid_cache.has(key):
 		return _solid_cache[key]
 	var found: Rect2 = full
-	var image: Image = sprite.texture.get_image()
+	var image: Image = _image_of(texture)
 	if image != null and not image.is_empty():
-		if image.is_compressed():
-			image = image.duplicate()
-			if image.decompress() != OK:
-				image = null
-		if image != null:
-			found = _scan_solid(image, full)
+		found = _scan_solid(image, full)
 	_solid_cache[key] = found
 	return found
+
+
+## Pixels van een textuur, ontcomprimeerd. Bij een AtlasTexture alleen het eigen stukje.
+static func _image_of(texture: Texture2D) -> Image:
+	var source: Texture2D = texture
+	var region := Rect2i()
+	if texture is AtlasTexture:
+		var atlas_tex := texture as AtlasTexture
+		if atlas_tex.atlas == null:
+			return null
+		source = atlas_tex.atlas
+		region = Rect2i(atlas_tex.region)
+	var image: Image = source.get_image()
+	if image == null or image.is_empty():
+		return null
+	if image.is_compressed():
+		image = image.duplicate()
+		if image.decompress() != OK:
+			return null
+	if region.size.x > 0 and region.size.y > 0:
+		region = region.intersection(Rect2i(Vector2i.ZERO, image.get_size()))
+		if region.size.x <= 0 or region.size.y <= 0:
+			return null
+		image = image.get_region(region)
+	return image
 
 
 static func _scan_solid(image: Image, fallback: Rect2) -> Rect2:
@@ -92,9 +143,10 @@ static func _scan_solid(image: Image, fallback: Rect2) -> Rect2:
 	return Rect2(Vector2(min_p) * k, Vector2(end - min_p) * k)
 
 
-static func _first_sprite(root: Node) -> Sprite2D:
+## De eerste Sprite2D of AnimatedSprite2D direct onder het object.
+static func _first_sprite(root: Node) -> Node2D:
 	for child in root.get_children():
-		if child is Sprite2D:
+		if child is Sprite2D or child is AnimatedSprite2D:
 			return child
 	return null
 

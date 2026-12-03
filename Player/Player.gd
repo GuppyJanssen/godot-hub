@@ -38,7 +38,7 @@ const MUZZLE_SPACING := 14.0
 const MIN_FIRE_INTERVAL := 0.02
 ## Rand van de speler als de sprite ontbreekt; anders rekent SpriteFit hem uit (body_radius).
 const BODY_RADIUS := 30.0
-## Het schip is een gedraaide driehoek; alleen dit deel van de omhullende rechthoek telt als raakbaar.
+## Alleen dit deel van de omhullende rechthoek van het schip telt als raakbaar (vleugelpunten niet).
 const HITBOX_SHRINK := 0.7
 var body_radius: float = BODY_RADIUS
 ## Duw van buitenaf die blijft hangen en langzaam uitdooft (zwart gat): komt bovenop je eigen
@@ -63,6 +63,10 @@ var camera: GameCamera = null
 var crosshair: Crosshair = null
 ## Tweede vuurknop (L2 / rechtermuisknop): opladen of laten ontploffen, per wapen. Zie alt_fire.gd.
 var _alt_fire: AltFire = null
+## Het schip in beeld (Player/player_sprite.gd): vliegen, weinig HP, ontploffen, schaduw.
+var _visual: Node = null
+## Onder deze fractie van de max HP knipperen de lampjes (SSOT player_base: low_health_fraction).
+const LOW_HEALTH_FRACTION := 0.25
 
 
 func _ready() -> void:
@@ -82,6 +86,8 @@ func _ready() -> void:
 	_alt_fire.name = "AltFire"
 	_alt_fire.player = self
 	add_child(_alt_fire)
+	# Het schip in beeld (child "Ship"). Bouwt zijn animaties in zijn eigen _ready, dus die zijn er al.
+	_visual = get_node_or_null("Ship")
 	# Hitbox passend bij de sprite van het schip.
 	var fitted: float = SpriteFit.fit(self, HITBOX_SHRINK)
 	if fitted > 0.0:
@@ -215,6 +221,7 @@ func _physics_process(delta: float) -> void:
 	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if input_dir.length() > 1.0:
 		input_dir = input_dir.normalized()
+	_update_visual(input_dir != Vector2.ZERO)
 
 	var current_accel: float = _stat("acceleration", 1600.0) * Game.debug_acceleration_multiplier
 	var current_friction: float = _stat("friction", 300.0) * Game.debug_friction_multiplier
@@ -550,7 +557,44 @@ func _die() -> void:
 	RunState.end_run()
 	if is_instance_valid(LevelManager):
 		LevelManager.reset_manager_for_new_run()
-	get_tree().call_deferred("change_scene_to_file", "res://Systems/death_screen.tscn")
+	_play_death_then_leave()
+
+
+## Ontploffing laten zien, daarna pas het game-over-scherm. De run is dan al netjes afgesloten
+## (buit in de kluis, save weg), dus stoppen tijdens de animatie kost niets.
+func _play_death_then_leave() -> void:
+	# Een wrak raakt niets meer en wordt niet meer geraakt.
+	var hitbox: Area2D = get_node_or_null("Area2D") as Area2D
+	if hitbox != null:
+		hitbox.set_deferred("monitoring", false)
+		hitbox.set_deferred("monitorable", false)
+	var wait: float = 0.0
+	if is_instance_valid(_visual) and _visual.has_method("play_death"):
+		wait = clampf(float(_visual.play_death()), 0.0, MAX_DEATH_WAIT)
+	if wait > 0.0 and is_inside_tree():
+		# false = de timer staat stil zolang het spel op pauze staat.
+		await get_tree().create_timer(wait, false).timeout
+	if is_inside_tree():
+		get_tree().call_deferred("change_scene_to_file", "res://Systems/death_screen.tscn")
+
+
+## Langste wachttijd voor de ontploffing (veiligheidsgrens bij een rare sheet).
+const MAX_DEATH_WAIT := 5.0
+
+
+## Animatie van het schip bijwerken: vlammen bij gas geven, lampjes bij weinig HP.
+func _update_visual(thrusting: bool) -> void:
+	if not is_instance_valid(_visual) or stats == null or not _visual.has_method("update_state"):
+		return
+	var fraction: float = float(stats.current_health) / float(maxi(1, stats.max_health))
+	var threshold: float = clampf(_stat("low_health_fraction", LOW_HEALTH_FRACTION), 0.0, 1.0)
+	_visual.update_state(thrusting, fraction, threshold)
+
+
+## Schaduw onder het schip aan/uit (boven een planeet of nevel). Nog nergens aangeroepen.
+func set_shadow(on: bool) -> void:
+	if is_instance_valid(_visual) and _visual.has_method("set_shadow"):
+		_visual.set_shadow(on)
 
 
 # ---------------------------------------------------------------- opslaan en Continue

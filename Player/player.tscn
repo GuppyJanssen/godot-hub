@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://m0mslkm41ksd"]
 
 [ext_resource type="Script" uid="uid://vyhb4l80yfa2" path="res://Player/Player.gd" id="1_4ntmi"]
-[ext_resource type="Texture2D" uid="uid://d02072hf1oivp" path="res://Assets/cursor.png" id="1_l8h54"]
+[ext_resource type="Script" path="res://Player/player_sprite.gd" id="2_ship"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_wdaq0"]
 height = 36.0
@@ -9,11 +9,9 @@ height = 36.0
 [node name="Player" type="CharacterBody2D" unique_id=1754520072]
 script = ExtResource("1_4ntmi")
 
-[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1099126305]
-position = Vector2(-3, 1)
-rotation = 2.0420353
-scale = Vector2(0.109375, 0.109375)
-texture = ExtResource("1_l8h54")
+[node name="Ship" type="AnimatedSprite2D" parent="." unique_id=1099126305]
+texture_filter = 1
+script = ExtResource("2_ship")
 
 [node name="Area2D" type="Area2D" parent="." unique_id=155803145 groups=["player"]]
 position = Vector2(0, -9.0897083e-07)
