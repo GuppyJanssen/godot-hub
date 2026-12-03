@@ -68,9 +68,9 @@ var _hovered_id: String = ""
 
 @onready var tree_camera: Camera2D = $TreeCamera
 @onready var back_button: Button = find_child("back_to_main_menu", true, false) as Button
-@onready var skill_popup: PanelContainer = find_child("SkillPopup", true, false) as PanelContainer
-@onready var popup_title: Label = find_child("PopupTitle", true, false) as Label
-@onready var popup_description: Label = find_child("PopupDescription", true, false) as Label
+## Het infovak naast de muis (SkillInfoPanel, in code gemaakt). Het oude SkillPopup uit de scene
+## wordt in _ready vervangen; zijn plek in de HUD (CanvasLayer) wordt hergebruikt.
+@onready var skill_popup: Control = find_child("SkillPopup", true, false) as Control
 
 # --- CAMERA ---
 var min_zoom: float = 0.35
@@ -94,6 +94,7 @@ func _ready() -> void:
 	# Achtergrond (Daan, 29 nov): dezelfde ruimte als het titelscherm, iets donkerder zodat de boom opvalt.
 	MenuBackground.create(self)
 	_add_background_dim()
+	_replace_popup()
 	_build_tree()
 	update_skill_tree_visuals()
 
@@ -412,9 +413,9 @@ func _process(_delta: float) -> void:
 		if _nodes.has(_hovered_id):
 			_nodes[_hovered_id].set_hovered(true)
 		_update_popup()
-	if is_instance_valid(skill_popup) and skill_popup.visible:
+	if is_instance_valid(skill_popup) and skill_popup.visible and skill_popup is SkillInfoPanel:
 		# De popup zit in een CanvasLayer, dus schermcoördinaten (niet die van de camera).
-		skill_popup.position = get_viewport().get_mouse_position() + Vector2(25, 25)
+		(skill_popup as SkillInfoPanel).place_near(get_viewport().get_mouse_position(), get_viewport().get_visible_rect().size)
 
 
 func _skill_under_mouse() -> String:
@@ -646,19 +647,6 @@ func _toggle_keepium_auto(skill_id: String) -> void:
 	_update_popup()
 
 
-func _keepium_text(skill_id: String) -> String:
-	var cost: int = SkillDecay.keepium_cost(skill_id)
-	var state: String = "gevuld" if _has_keepium(skill_id) else "leeg"
-	var how: String = "K, Shift+klik of driehoek"
-	var entry: Variant = current_meta.skills_data.get(skill_id)
-	var auto_on: bool = entry is Dictionary and bool(entry.get("keepium_auto", false))
-	var text: String = "Keepium-slot: %s (%d keepium; %s). Normal: loopt na de run niet terug. Hard: loopt langzamer terug." % [state, cost, how]
-	text += "\nAuto-vullen: %s (L, Ctrl+klik of vierkantje)." % ("aan" if auto_on else "uit")
-	if _keepium_message != "":
-		text += "\n" + _keepium_message
-	return text
-
-
 # --- EENMALIG VRIJSPELEN (Daan, 28 nov; prijs als tekst sinds 3 dec) ---
 # Kolom cost_unlock op de skill-rij, bijvoorbeeld "olrite 20; metal 30; circuitry 10" (CostText.unlock).
 # Leeg = de oude losse kolommen per grondstof, en zijn die ook leeg: altijd vrijgespeeld.
@@ -715,60 +703,123 @@ func _loss_per_minute(skill_id: String) -> int:
 			Ssot.get_number("player_base", "base_decay_per_minute", 1.0)))
 
 
+## Vervangt het oude, kale SkillPopup (scene) door het SkillInfoPanel, op dezelfde plek in de HUD.
+func _replace_popup() -> void:
+	var panel := SkillInfoPanel.new()
+	panel.name = "SkillInfoPanel"
+	var holder: Node = skill_popup.get_parent() if is_instance_valid(skill_popup) else null
+	if holder == null:
+		holder = find_child("Hud", true, false)
+	if holder == null:
+		holder = self
+	if is_instance_valid(skill_popup):
+		skill_popup.queue_free()
+	holder.add_child(panel)
+	skill_popup = panel
+
+
+## Soort en tier als tekst, bijvoorbeeld "Soort: wapen · Tier 2".
+func _kind_text(skill_id: String) -> String:
+	var kind: String = Ssot.get_text(skill_id, KIND_COLUMN, "").strip_edges().to_lower()
+	if kind == "":
+		kind = FALLBACK_KIND.get(skill_id, "overig")
+	var text: String = "Soort: " + kind
+	var tier: int = roundi(Ssot.get_number(skill_id, "skill_tier", 0.0))
+	if tier > 0:
+		text += " · Tier %d" % tier
+	if SkillDecay.is_door(skill_id):
+		text += " · Negatieve deur"
+	return text
+
+
+## Alles wat het infovak laat zien, in vaste vakken (zie SkillInfoPanel).
 func _update_popup() -> void:
-	if not is_instance_valid(skill_popup):
+	if not is_instance_valid(skill_popup) or not (skill_popup is SkillInfoPanel):
 		return
 	if not _nodes.has(_hovered_id):
 		skill_popup.visible = false
 		return
-	var node: SkillTreeNode = _nodes[_hovered_id]
-	var cost_text: String = "Kosten per level: %s." % CostText.describe(CostText.per_point(_hovered_id))
-	var room: int = _max_level(_hovered_id) - _level_of(_hovered_id)
-	if room > 0:
-		var plan: Dictionary = _buy_plan(_hovered_id)
-		cost_text += "\nKoopstap ×%d (Q/E, L1/R1): " % buy_amount
-		if int(plan["qty"]) > 0:
-			cost_text += "+%d voor %s." % [int(plan["qty"]), CostText.describe(plan["cost"])]
-		elif str(plan.get("missing", "")) != "":
-			cost_text += "niet genoeg %s." % LootResources.display_name(str(plan["missing"]))
-		else:
-			cost_text += "niet te koop."
-	var title: String
-	var info: String
+	var id: String = _hovered_id
+	var node: SkillTreeNode = _nodes[id]
+	var unlocked: bool = _is_unlocked(id)
+	var room: int = _max_level(id) - _level_of(id)
+	var data: Dictionary = {
+		"discovered": node.discovered,
+		"level": node.level,
+		"max_level": node.max_level,
+		"accent": _kind_color(id) if not SkillDecay.is_door(id) else SkillTreeNode.DOOR_RING_COLOR.lightened(0.3),
+		"unlock_cost": _unlock_cost(id),
+		"unlock_needed": not unlocked,
+		"per_point": CostText.per_point(id),
+		"room": room,
+		"step": buy_amount,
+		"message": _keepium_message,
+	}
 	if node.discovered:
-		title = "%s (%d/%d)" % [node.display_name, node.level, node.max_level]
-		info = Ssot.get_text(_hovered_id, "skill_pop_up_info", Ssot.get_text(_hovered_id, "description", ""))
+		data["title"] = node.display_name
+		data["kind_text"] = _kind_text(id)
+		data["description"] = Ssot.get_text(id, "skill_pop_up_info", Ssot.get_text(id, "description", ""))
 	else:
-		title = "Onbekende skill"
-		info = "Zet er een punt in om te ontdekken wat dit is." if _is_unlocked(_hovered_id) \
+		data["title"] = "Onbekende skill"
+		data["description"] = "Zet er een punt in om te ontdekken wat dit is." if unlocked \
 				else "Speel hem vrij om te ontdekken wat dit is."
-	if not _is_unlocked(_hovered_id):
-		cost_text = "Vrijspelen (eenmalig): %s." % _cost_list_text(_unlock_cost(_hovered_id))
-		cost_text += "\nKlik nog een keer om te kopen." if _selected_id == _hovered_id else "\nKlik om te selecteren."
-		if _keepium_message != "":
-			cost_text += "\n" + _keepium_message
-	if is_instance_valid(popup_title):
-		popup_title.text = title
-	if not _has_paid_ancestor(_hovered_id):
-		cost_text += "\n" + _needs_parent_text(_hovered_id)
-	elif not _door_open(_hovered_id):
-		cost_text += "\n" + _door_needed_text(_hovered_id)
-	if _exclusive_rival(_hovered_id) != "":
-		cost_text += "\n" + _exclusive_text(_hovered_id)
-	if SkillDecay.is_door(_hovered_id):
-		cost_text += "\nNegatieve deur: vol bij %d. Loopt terug met %d punten per %d minuten." % [
+	if unlocked and room > 0:
+		var plan: Dictionary = _buy_plan(id)
+		data["step_qty"] = int(plan["qty"])
+		data["step_cost"] = plan["cost"]
+		data["step_missing"] = str(plan.get("missing", ""))
+
+	# Status: eerst alle redenen waarom hij op slot zit (in woorden).
+	var lock_lines: Array = []
+	if not _has_paid_ancestor(id):
+		lock_lines.append(_needs_parent_text(id).trim_prefix("Op slot: "))
+	elif not _door_open(id):
+		lock_lines.append(_door_needed_text(id))
+	if _exclusive_rival(id) != "":
+		lock_lines.append(_exclusive_text(id).trim_prefix("Op slot: "))
+	if not lock_lines.is_empty():
+		data["status_tone"] = "bad"
+		data["status_title"] = "OP SLOT"
+		data["status_lines"] = lock_lines
+		data["hint"] = "Nu niet te kopen of vrij te spelen."
+	elif not unlocked:
+		data["status_tone"] = "warn"
+		data["status_title"] = "NOG VRIJ TE SPELEN"
+		data["status_lines"] = ["Eén keer betalen; daarna kun je er punten in zetten."]
+		data["hint"] = "Klik nog een keer om vrij te spelen." if _selected_id == id else "Klik om te selecteren (prijs hieronder)."
+	elif room <= 0:
+		data["status_tone"] = "info"
+		data["status_title"] = "MAXIMUM BEREIKT"
+		data["status_lines"] = ["Hoger kan alleen met Overcharge."] if _level_of(id) >= NORMAL_MAX \
+				and id != OVERCHARGE_ID and not SkillDecay.is_door(id) and not _can_overcharge(id) else []
+		data["hint"] = ""
+	else:
+		var qty: int = int(data.get("step_qty", 0))
+		data["status_tone"] = "ok" if qty > 0 else "warn"
+		data["status_title"] = "TE KOOP" if qty > 0 else "TE KOOP, MAAR TE WEINIG LOOT"
+		data["status_lines"] = []
+		data["hint"] = "Klik: +%d level%s kopen." % [qty, "" if qty == 1 else "s"] if qty > 0 else ""
+
+	# Extra: negatieve deur en overcharge.
+	var extra: Array = []
+	if SkillDecay.is_door(id):
+		extra.append("Negatieve deur: vol bij %d. Loopt terug met %d punten per %d minuten." % [
 				SkillDecay.door_full_points(_difficulty()), roundi(SkillDecay.door_loss(SkillDecay.door_interval_seconds())),
-				roundi(SkillDecay.door_interval_seconds() / 60.0)]
-	elif _level_of(_hovered_id) >= NORMAL_MAX and _hovered_id != OVERCHARGE_ID:
-		cost_text += "\nOvercharge: %d/%d skills boven 100 (boven 100 kost %sx)." % [
-				_overcharge_used(), _overcharge_slots(), str(Ssot.get_number(SETTINGS_ROW, "overcharge_cost_multiplier", 2.5))]
+				roundi(SkillDecay.door_interval_seconds() / 60.0)])
+	elif _level_of(id) >= NORMAL_MAX and id != OVERCHARGE_ID:
+		extra.append("Overcharge: %d van %d skills boven 100. Levels boven 100 kosten %s× zoveel." % [
+				_overcharge_used(), _overcharge_slots(), str(Ssot.get_number(SETTINGS_ROW, "overcharge_cost_multiplier", 2.5))])
+	data["extra_lines"] = extra
+
+	# Keepium-slot (alleen als je weet wat de skill is).
 	if node.discovered:
-		cost_text += "\n" + _keepium_text(_hovered_id)
-	if is_instance_valid(popup_description):
-		popup_description.text = info + "\n" + cost_text
-	skill_popup.visible = true
-	# Terug naar de kleinste maat die bij de tekst past (anders blijft hij zo hoog als de langste tekst ooit).
-	skill_popup.reset_size()
+		var entry: Variant = current_meta.skills_data.get(id)
+		data["keepium"] = {
+			"filled": _has_keepium(id),
+			"cost": SkillDecay.keepium_cost(id),
+			"auto": entry is Dictionary and bool(entry.get("keepium_auto", false)),
+		}
+	(skill_popup as SkillInfoPanel).show_info(data, current_meta)
 
 
 # =========================================================================
