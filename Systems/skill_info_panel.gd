@@ -10,7 +10,7 @@ extends PanelContainer
 ##      gekleurd blokje + aantal + wat je hebt; tekort staat er in woorden bij (niet alleen in kleur).
 ##   5. Vak KEEPIUM-SLOT (alleen bij ontdekte skills).
 ##   6. Vak EXTRA (negatieve deur, overcharge), alleen als het geldt.
-##   7. Onderaan: wat een klik nu doet, en de laatste melding.
+##   7. Onderaan: wat een klik nu doet, de laatste melding, en "Vastgezet" als een skill geselecteerd is.
 ##
 ## Gebruik: panel.show_info(data, meta). Welke sleutels data heeft: zie show_info().
 ##
@@ -54,7 +54,7 @@ func _ready() -> void:
 ##   per_point (Dictionary), room (int: levels tot het maximum),
 ##   step (int), step_qty (int), step_cost (Dictionary), step_missing (String grondstof-id),
 ##   keepium (Dictionary {filled, cost, auto}; leeg = vak niet tonen),
-##   extra_lines (Array[String]), hint (String), message (String)
+##   extra_lines (Array[String]), hint (String), message (String), pinned (bool)
 func show_info(data: Dictionary, meta: MetaProgress) -> void:
 	if _box == null:
 		return
@@ -151,13 +151,15 @@ func show_info(data: Dictionary, meta: MetaProgress) -> void:
 		for line in extra:
 			extra_box.add_child(_label(str(line), 14, TEXT))
 
-	# 7. Klik en melding
+	# 7. Klik en melding (en of het vak vastgezet is)
 	var hint: String = str(data.get("hint", ""))
 	if hint != "":
 		_box.add_child(_label(hint, 14, accent if tone != "bad" else MUTED))
 	var message: String = str(data.get("message", ""))
 	if message != "":
 		_box.add_child(_label(message, 14, WARN))
+	if bool(data.get("pinned", false)):
+		_box.add_child(_label("Vastgezet. Klik op de achtergrond of druk Esc om los te laten.", 12, MUTED))
 
 	visible = true
 	reset_size()

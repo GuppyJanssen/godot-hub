@@ -11,6 +11,9 @@ extends Control
 ## - Achtergrond: MenuBackground (zelfde ruimte als het titelscherm) met een donkere laag erover.
 ## - De rand van een cirkel heeft de kleur van de soort skill (kolom skill_kind in de SSOT).
 ## - Linkermuisknop: kopen. Rechtermuisknop slepen: kaart verschuiven. Muiswiel: zoomen. Esc: terug.
+## - Infovak (Daan, 3 dec): zonder selectie volgt het de muis (hover). Klik je op een skill, dan is die
+##   geselecteerd en blijft het vak op die plek staan met die skill, ook als je over andere skills gaat.
+##   Klik op de achtergrond of Esc = selectie weg, het vak volgt weer de muis. Een tweede Esc = terug.
 ## - Kopen in stappen (Daan, 3 dec): ×1 / ×10 / ×25 / ×50, wisselen met Q/E of L1/R1 (BUY_STEPS).
 ##   Een klik koopt zoveel als de stap, maar nooit meer dan je kunt betalen of dan het maximum
 ##   (100, of hoger met overcharge). De stap wordt onthouden in de save (MetaProgress.buy_step).
@@ -57,8 +60,11 @@ const BUY_STEPS: Array[int] = [1, 10, 25, 50]
 var buy_amount: int = 1
 ## Laatste melding over het keepium-slot (in de popup, tot je een andere skill aanwijst).
 var _keepium_message: String = ""
-## Geselecteerde, nog niet vrijgespeelde skill: een tweede klik hierop speelt hem vrij.
+## Geselecteerde skill: het infovak blijft hierop staan. Is hij nog niet vrijgespeeld, dan speelt
+## een tweede klik hem vrij.
 var _selected_id: String = ""
+## Waar de muis was bij het selecteren: daar blijft het infovak staan (schermcoördinaten).
+var _pin_anchor: Vector2 = Vector2.ZERO
 
 var _parents: Dictionary = {}
 var _nodes: Dictionary = {}        # skill_id -> SkillTreeNode
@@ -409,13 +415,22 @@ func _process(_delta: float) -> void:
 		if _nodes.has(_hovered_id):
 			_nodes[_hovered_id].set_hovered(false)
 		_hovered_id = under
-		_keepium_message = ""
 		if _nodes.has(_hovered_id):
 			_nodes[_hovered_id].set_hovered(true)
-		_update_popup()
+		# Met een geselecteerde skill blijft het vak (en zijn melding) gewoon staan.
+		if _selected_id == "":
+			_keepium_message = ""
+			_update_popup()
 	if is_instance_valid(skill_popup) and skill_popup.visible and skill_popup is SkillInfoPanel:
 		# De popup zit in een CanvasLayer, dus schermcoördinaten (niet die van de camera).
-		(skill_popup as SkillInfoPanel).place_near(get_viewport().get_mouse_position(), get_viewport().get_visible_rect().size)
+		var anchor: Vector2 = _pin_anchor if _selected_id != "" else get_viewport().get_mouse_position()
+		(skill_popup as SkillInfoPanel).place_near(anchor, get_viewport().get_visible_rect().size)
+
+
+## De skill waar een knop (K, L) op werkt: onder de muis, anders de geselecteerde.
+func _target_skill() -> String:
+	var under: String = _skill_under_mouse()
+	return under if under != "" else _selected_id
 
 
 func _skill_under_mouse() -> String:
@@ -449,7 +464,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X) \
 			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.ctrl_pressed)
 	if auto_toggle:
-		var auto_target: String = _skill_under_mouse()
+		var auto_target: String = _target_skill()
 		if auto_target != "":
 			_toggle_keepium_auto(auto_target)
 			get_viewport().set_input_as_handled()
@@ -459,7 +474,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y) \
 			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.shift_pressed)
 	if keep_toggle:
-		var target: String = _skill_under_mouse()
+		var target: String = _target_skill()
 		if target != "":
 			_toggle_keepium(target)
 			get_viewport().set_input_as_handled()
@@ -470,6 +485,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_select("")
 		if skill_id != "":
 			var tree_node: SkillTreeNode = _nodes.get(skill_id)
+			# Elke klik op een (zichtbare) skill zet het infovak erop vast. Een nog niet vrijgespeelde
+			# skill regelt dat hieronder zelf (eerste klik selecteert, tweede speelt vrij).
+			if tree_node != null and tree_node.visible and _selected_id != skill_id \
+					and (_is_unlocked(skill_id) or not _has_paid_ancestor(skill_id) or not _door_open(skill_id) \
+					or _exclusive_rival(skill_id) != ""):
+				_select(skill_id)
 			if tree_node != null and tree_node.visible and not _has_paid_ancestor(skill_id):
 				_keepium_message = _needs_parent_text(skill_id)
 				_update_popup()
@@ -492,6 +513,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE):
+		# Eerst de selectie weg (vak volgt weer de muis); pas de volgende Esc gaat terug.
+		if _selected_id != "":
+			_select("")
+			_update_popup()
+			get_viewport().set_input_as_handled()
+			return
 		_on_back_to_main_menu_pressed()
 		return
 	if not is_instance_valid(tree_camera):
@@ -663,6 +690,8 @@ func _is_unlocked(skill_id: String) -> bool:
 
 
 func _select(skill_id: String) -> void:
+	if skill_id != "":
+		_pin_anchor = get_viewport().get_mouse_position()
 	if _nodes.has(_selected_id):
 		_nodes[_selected_id].set_selected(false)
 	_selected_id = skill_id
@@ -684,7 +713,7 @@ func _try_unlock(skill_id: String) -> void:
 		_update_popup()
 		return
 	current_meta.unlocked_skills.append(skill_id)
-	_select("")
+	# Geselecteerd laten: het vak blijft staan, de volgende klik zet punten.
 	if not current_meta.discovered_skills.has(skill_id):
 		current_meta.discovered_skills.append(skill_id)
 	_keepium_message = "Vrijgespeeld! Klik opnieuw om punten te zetten."
@@ -736,10 +765,11 @@ func _kind_text(skill_id: String) -> String:
 func _update_popup() -> void:
 	if not is_instance_valid(skill_popup) or not (skill_popup is SkillInfoPanel):
 		return
-	if not _nodes.has(_hovered_id):
+	# Geselecteerd = dat vak blijft staan; anders de skill onder de muis.
+	var id: String = _selected_id if _selected_id != "" else _hovered_id
+	if not _nodes.has(id):
 		skill_popup.visible = false
 		return
-	var id: String = _hovered_id
 	var node: SkillTreeNode = _nodes[id]
 	var unlocked: bool = _is_unlocked(id)
 	var room: int = _max_level(id) - _level_of(id)
@@ -754,6 +784,7 @@ func _update_popup() -> void:
 		"room": room,
 		"step": buy_amount,
 		"message": _keepium_message,
+		"pinned": _selected_id != "",
 	}
 	if node.discovered:
 		data["title"] = node.display_name
