@@ -1,15 +1,19 @@
 extends Node2D
 class_name StartMessage
 ## StartMessage – tekstvak boven het schip aan het begin van elke run, in de Zuidpool (Daan, 29 nov).
-## Voor tutorial en lore; de teksten schrijft Maik. Nu één vak (later misschien meer achter elkaar).
+## Voor tutorial en lore; de teksten schrijft Maik. Meerdere vakken achter elkaar (4 dec): elke
+## klik/toets gaat naar het volgende vak, na het laatste is het weg.
 ##
 ## Wegklikken: elke toets, muisknop, controllerknop of tik op het scherm. NIET met Esc/pauze
 ## (ui_cancel: Esc en Start op de controller) en niet met de F-toetsen (F1-menu en debugkaart).
 ##
 ## Uit de SSoT (rij world; ontbreekt de kolom, dan de tekst hieronder):
-##   start_text        de tekst. "\n" in de sheet = nieuwe regel.
+##   start_text        de tekst. "\n" in de sheet = nieuwe regel, "||" = volgend vak.
 ##   start_text_hint   de regel eronder, standaard "(druk op een toets)". Leeg in de sheet = geen hint.
+##                     Bij meer vakken komt er "1/3" achter.
 ##   start_text_offset afstand van het vak boven het schip in pixels, standaard GAP_ABOVE_SHIP.
+##   start_text_first_run_only  1 = alleen tot je de tekst één keer helemaal hebt doorgeklikt (per
+##                     save, MetaProgress.start_text_seen); 0 of leeg = elke nieuwe run.
 ##
 ## Ontwikkelaarsnotities:
 ## - Eén keer per run: RunState.extra["start_text_seen"]. extra wordt geleegd bij een nieuwe run,
@@ -23,6 +27,10 @@ class_name StartMessage
 
 const SETTINGS_ROW := "world"
 const SEEN_KEY := "start_text_seen"
+## Scheiding tussen twee vakken in start_text.
+const PAGE_SEPARATOR := "||"
+## Bescherming tegen heel veel vakken.
+const MAX_PAGES := 20
 ## Tijdelijke testtekst voor Daan en Maik (29 nov); de echte tekst komt later in SSoT world/start_text.
 const DEFAULT_TEXT := "Welkom, testpiloot!\n\nF1 = debugmenu (God Mode, geld, wapens, zicht, voortgang resetten).\nF2 = kaart van de factie-oorlog.  F3 = de oorlog versnellen (op de kaart).\n\nMet God Mode kun je vanaf hier omlaag vliegen naar de testkamer. Daaronder zit de Imperial Arena, waar je facties tegen elkaar laat vechten.\n\nVlieg naar het noorden om te beginnen."
 const DEFAULT_HINT := "(druk op een toets)"
@@ -36,11 +44,18 @@ const FADE_SECONDS := 0.2
 
 var _panel: PanelContainer = null
 var _closing: bool = false
+var _pages: PackedStringArray = []
+var _page: int = 0
+var _hint: String = ""
+var _text_label: Label = null
+var _hint_label: Label = null
 
 
 ## Zet het tekstvak boven 'at', als het deze run nog niet getoond is.
 static func show_once(parent: Node, at: Vector2) -> void:
 	if parent == null or bool(RunState.extra.get(SEEN_KEY, false)):
+		return
+	if Ssot.get_number(SETTINGS_ROW, "start_text_first_run_only", 0.0) >= 1.0 and _load_meta().start_text_seen:
 		return
 	RunState.extra[SEEN_KEY] = true
 	var message := StartMessage.new()
@@ -65,23 +80,36 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 10)
 	_panel.add_child(box)
 
-	var text_label := Label.new()
-	text_label.text = _read_text("start_text", DEFAULT_TEXT)
-	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text_label.custom_minimum_size = Vector2(BOX_WIDTH, 0)
-	text_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(text_label)
+	_pages = _split_pages(_read_text("start_text", DEFAULT_TEXT))
+	if _pages.is_empty():
+		_closing = true
+		queue_free()  # lege start_text in de sheet = geen tekstvak
+		return
+	_text_label = Label.new()
+	_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text_label.custom_minimum_size = Vector2(BOX_WIDTH, 0)
+	_text_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_text_label)
 
-	var hint: String = _read_text("start_text_hint", DEFAULT_HINT)
-	if hint != "":
-		var hint_label := Label.new()
-		hint_label.text = hint
-		hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		hint_label.modulate = Color(1, 1, 1, 0.6)
-		box.add_child(hint_label)
+	_hint = _read_text("start_text_hint", DEFAULT_HINT)
+	if _hint != "" or _pages.size() > 1:
+		_hint_label = Label.new()
+		_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_hint_label.modulate = Color(1, 1, 1, 0.6)
+		box.add_child(_hint_label)
+	await _show_page(0)
 
-	# De grootte is pas na één frame bekend (afhankelijk van de tekst): dan pas plaatsen.
+
+## Zet vak 'index' neer. De grootte is pas na één frame bekend (afhankelijk van de tekst): dan pas
+## plaatsen, zodat het vak nooit één frame op de verkeerde plek staat.
+func _show_page(index: int) -> void:
+	_page = clampi(index, 0, maxi(0, _pages.size() - 1))
+	_text_label.text = _pages[_page] if not _pages.is_empty() else ""
+	if _hint_label != null:
+		var counter: String = "%d/%d" % [_page + 1, _pages.size()] if _pages.size() > 1 else ""
+		_hint_label.text = (_hint + "   " + counter).strip_edges()
 	_panel.visible = false
+	_panel.reset_size()
 	await get_tree().process_frame
 	if not is_instance_valid(_panel):
 		return
@@ -91,6 +119,32 @@ func _ready() -> void:
 	_panel.pivot_offset = Vector2(_panel.size.x / 2.0, _panel.size.y + gap)
 	_panel.scale = Vector2.ONE * GameCamera.ui_scale()
 	_panel.visible = true
+
+
+## "tekst 1 || tekst 2" → ["tekst 1", "tekst 2"]. Lege vakken vallen weg.
+static func _split_pages(text: String) -> PackedStringArray:
+	var pages: PackedStringArray = []
+	for part in text.split(PAGE_SEPARATOR, false):
+		var clean: String = part.strip_edges()
+		if clean != "" and pages.size() < MAX_PAGES:
+			pages.append(clean)
+	return pages
+
+
+static func _load_meta() -> MetaProgress:
+	var save_system = load("res://Systems/SaveSystem.gd").new()
+	var meta: MetaProgress = save_system.get_loaded_meta_progress() as MetaProgress
+	return meta if meta != null else MetaProgress.new()
+
+
+## Alles doorgeklikt: onthouden in de save (voor start_text_first_run_only).
+static func _mark_seen() -> void:
+	var meta: MetaProgress = _load_meta()
+	if meta.start_text_seen:
+		return
+	meta.start_text_seen = true
+	var save_system = load("res://Systems/SaveSystem.gd").new()
+	save_system.save_meta_progress(meta)
 
 
 ## Tekst uit de SSoT. Ontbreekt de kolom: 'fallback'. Bestaat hij maar is hij leeg: "".
@@ -107,7 +161,11 @@ func _input(event: InputEvent) -> void:
 	if _closing or not _is_dismiss_event(event):
 		return
 	get_viewport().set_input_as_handled()
+	if _page < _pages.size() - 1:
+		_show_page(_page + 1)
+		return
 	_closing = true
+	_mark_seen()
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "modulate:a", 0.0, FADE_SECONDS)
 	tween.tween_callback(queue_free)

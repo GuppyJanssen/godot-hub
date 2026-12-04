@@ -33,6 +33,9 @@ class_name MetaProgress
 @export var buy_step: int = 1
 ## Infovak in de skill tree uitgebreid (true) of compact (false). Zie SkillInfoPanel.
 @export var skill_info_expanded: bool = false
+## De Zuidpool-tekst is in deze save al eens helemaal doorgeklikt. Met world/start_text_first_run_only
+## = 1 komt hij daarna niet meer terug (zie StartMessage). F1 "Voortgang resetten" maakt een nieuwe save.
+@export var start_text_seen: bool = false
 
 
 func get_amount(id: String) -> int:
