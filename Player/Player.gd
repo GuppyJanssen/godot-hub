@@ -475,6 +475,24 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 	can_fire = true
 
 
+## Wapen-energie afschrijven buiten een schot om (alt fire beam). amount mag een kommagetal zijn:
+## de rest wordt bewaard (zelfde teller als gewone schoten). Geeft false als de energie op is.
+## God Mode kost niets.
+func spend_weapon_energy(amount: float) -> bool:
+	if stats == null:
+		return false
+	if amount <= 0.0 or Game.debug_is_invincible:
+		return true
+	if stats.current_energy <= 0:
+		return false
+	_shot_energy_debt += amount
+	var whole: int = int(_shot_energy_debt)
+	if whole > 0:
+		_shot_energy_debt -= whole
+		stats.current_energy = maxi(0, stats.current_energy - whole)
+	return true
+
+
 # ---------------------------------------------------------------- botsen en schade
 
 # Tegen een vijand of gebouw aan vliegen: jij krijgt zijn contactschade, hij jouw ramschade.

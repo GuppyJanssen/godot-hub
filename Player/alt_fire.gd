@@ -8,11 +8,23 @@ class_name AltFire
 ##     charge_range      idem, maar vooral verder en zonder spreiding (zuursproeier)
 ##     charge_big        kort opladen, één hele grote kogel, lange cooldown (stuiterbal)
 ##     detonate          al je eigen kogels van dit wapen ontploffen nu (orb bomb, sticky orb bomb)
-##     beam              nog niet gebouwd: doet niets
+##     beam              vasthouden = doorlopende laserstraal tot het bereik (laserbeam)
 ##   alt_fire_settings   getallen als "naam:waarde/naam:waarde", bijvoorbeeld "charge_time:1.5/damage:3"
 ##     charge_time       seconden tot helemaal opgeladen
 ##     damage, speed, range, size   vermenigvuldigers als hij helemaal is opgeladen (1 = gelijk)
 ##     cooldown          seconden voordat de alt fire weer kan
+##   Alleen voor beam:
+##     damage            vermenigvuldiger op de schade per seconde van het wapen (1 = gelijk)
+##     range, size       vermenigvuldiger op het bereik en de dikte van de straal
+##     tick              seconden tussen twee treffers (leeg = de vuursnelheid van het wapen)
+##     duration          hoe lang je hooguit achter elkaar kunt stralen (leeg/0 = zolang je energie hebt)
+##     cooldown          wachttijd na het loslaten (of als duration op is)
+##
+## Beam (4 dec): de straal raakt het eerste doel op zijn pad (vijand, gebouw, neutral) en stopt daar.
+## Doorboren (base_pierce_count van het wapen) laat hem door zoveel doelen extra gaan. Schade per
+## treffer = schade per seconde van het wapen (damage / vuursnelheid) × damage × tick, met
+## resistances (DamageCalc), net als een kogel. Energie: zoals gewoon schieten, maar per seconde
+## (energy per schot / vuursnelheid × damage). Op = de straal stopt.
 ##
 ## Half opgeladen = de helft van de bonus (van 1 naar de vermenigvuldiger). Een opgeladen schot is
 ## altijd één kogel uit één loop, zonder spreiding. Energie: zoals een gewoon schot, maal de
@@ -26,6 +38,9 @@ class_name AltFire
 ##   Kogels zonder explosie blijven liggen.
 ## - Opladen wordt niet bewaard bij pauze/opslaan: na laden begin je opnieuw met opladen.
 ## - Touch: nog geen knop (komt met de touch-bediening, zie open punten).
+## - Beam: één raycast per physics-frame zolang je vasthoudt (plus één per doorboord doel), schade
+##   alleen op de tick. Botsingslagen = die van de kogel-scene (één keer gelezen per wapenwissel).
+## - Beam-kleur en minimale dikte zijn beeld, geen balans (BEAM_COLOR, BEAM_WIDTH).
 
 const COLUMN_MODE := "weapon_alt_fire"
 const COLUMN_SETTINGS := "alt_fire_settings"
@@ -46,6 +61,17 @@ const RING_WIDTH := 3.0
 const RING_COLOR := Color(1.0, 1.0, 1.0, 0.8)
 const RING_READY_COLOR := Color(1.0, 0.85, 0.3, 1.0)
 
+## Laserstraal (tekening, geen balans).
+const BEAM_WIDTH := 4.0
+const BEAM_COLOR := Color(0.55, 1.0, 1.0, 0.9)
+const BEAM_CORE_COLOR := Color(1.0, 1.0, 1.0, 1.0)
+## Veilige grenzen voor de straal.
+const MIN_TICK := 0.02
+const MAX_TICK := 2.0
+const MAX_PIERCE := 32
+## Bereik als het wapen er geen heeft (zelfde als een kogel, WeaponOutput.FALLBACK_RANGE).
+const FALLBACK_RANGE := 600.0
+
 var player: Player = null
 
 var _weapon: String = ""
@@ -56,6 +82,14 @@ var _charging: bool = false
 var _charge: float = 0.0
 var _cooldown_left: float = 0.0
 
+var _beaming: bool = false
+var _beam_tick_left: float = 0.0
+var _beam_time: float = 0.0
+## Eindpunt van de straal (wereldcoördinaten), om te tekenen.
+var _beam_end: Vector2 = Vector2.ZERO
+## Botsingslagen van de kogel-scene; -1 = nog niet gelezen.
+var _beam_mask: int = -1
+
 
 func _ready() -> void:
 	z_index = 5
@@ -64,9 +98,9 @@ func _ready() -> void:
 		set_physics_process(false)
 
 
-## Laadt de speler nu op? Dan schiet het gewone vuren even niet.
+## Laadt de speler nu op (of straalt hij)? Dan schiet het gewone vuren even niet.
 func is_charging() -> bool:
-	return _charging
+	return _charging or _beaming
 
 
 func _physics_process(delta: float) -> void:
@@ -79,6 +113,8 @@ func _physics_process(delta: float) -> void:
 	elif _mode == "detonate":
 		if Input.is_action_just_pressed(ACTION) and _cooldown_left <= 0.0:
 			_detonate()
+	elif _mode == "beam":
+		_process_beam(delta)
 
 
 ## Leest soort en instellingen opnieuw als het wapen of de SSOT veranderd is.
@@ -91,6 +127,7 @@ func _refresh_weapon() -> void:
 	_mode = Ssot.get_text(weapon, COLUMN_MODE, "").strip_edges().to_lower()
 	_settings = parse_settings(Ssot.get_text(weapon, COLUMN_SETTINGS, ""))
 	_stop_charge()
+	_stop_beam(false)
 
 
 func _process_charge(delta: float) -> void:
@@ -141,6 +178,120 @@ func _detonate() -> void:
 		_cooldown_left = clampf(float(_settings.get("cooldown", 0.0)), 0.0, MAX_COOLDOWN)
 
 
+# ---------------------------------------------------------------- beam
+
+func _process_beam(delta: float) -> void:
+	if not _beaming:
+		if Input.is_action_pressed(ACTION) and _cooldown_left <= 0.0:
+			_beaming = true
+			_beam_time = 0.0
+			_beam_tick_left = 0.0  # meteen de eerste treffer
+		else:
+			return
+	if not Input.is_action_pressed(ACTION):
+		_stop_beam(true)
+		return
+	_beam_time += delta
+	var duration: float = clampf(float(_settings.get("duration", 0.0)), 0.0, MAX_COOLDOWN)
+	if duration > 0.0 and _beam_time >= duration:
+		_stop_beam(true)
+		return
+	var stats: Dictionary = player.current_weapon_stats
+	var interval: float = maxf(float(stats.get("base_fire_rate", 0.5)), MIN_TICK)
+	var damage_mult: float = _multiplier("damage")
+	# Energie per seconde, net als gewoon schieten (energy per schot / vuursnelheid).
+	var energy: float = float(stats.get("energy_per_shot", 0.0)) / interval * damage_mult * delta
+	if not player.spend_weapon_energy(energy):
+		_stop_beam(true)
+		return
+	var hits: Array = _beam_trace(stats)
+	_beam_tick_left -= delta
+	if _beam_tick_left <= 0.0:
+		var tick: float = clampf(float(_settings.get("tick", interval)), MIN_TICK, MAX_TICK)
+		_beam_tick_left += tick
+		_beam_tick_left = maxf(_beam_tick_left, 0.0)
+		var dps: float = float(stats.get("damage", 1.0)) / interval
+		_beam_damage(hits, dps * damage_mult * tick, str(stats.get("damage_type", "")))
+	queue_redraw()
+
+
+## Volgt de straal vanaf het schip; geeft de geraakte doelen terug en zet _beam_end.
+func _beam_trace(stats: Dictionary) -> Array:
+	var base_range: float = float(stats.get("weapon_range", -1.0))
+	if base_range <= 0.0:
+		base_range = FALLBACK_RANGE
+	var length: float = base_range * _multiplier("range")
+	var from: Vector2 = player.global_position
+	var dir: Vector2 = player.global_transform.x.normalized()
+	var to: Vector2 = from + dir * length
+	_beam_end = to
+	var hits: Array = []
+	var space: PhysicsDirectSpaceState2D = player.get_world_2d().direct_space_state
+	if space == null:
+		return hits
+	var query := PhysicsRayQueryParameters2D.create(from, to, _ray_mask())
+	query.collide_with_areas = false
+	var exclude: Array[RID] = [player.get_rid()]
+	var pierce_left: int = clampi(int(stats.get("pierce_count", 0)), 0, MAX_PIERCE)
+	while true:
+		query.exclude = exclude
+		var result: Dictionary = space.intersect_ray(query)
+		if result.is_empty():
+			break
+		var body: Object = result.get("collider")
+		if not _beam_can_hit(body):
+			_beam_end = result["position"]  # muur of iets dat niet kapot kan: hier stopt de straal
+			break
+		hits.append(body)
+		if pierce_left <= 0:
+			_beam_end = result["position"]
+			break
+		pierce_left -= 1
+		exclude.append(result["rid"])
+	return hits
+
+
+func _beam_can_hit(body: Object) -> bool:
+	if not is_instance_valid(body) or not body is Node:
+		return false
+	var node: Node = body as Node
+	return node.has_method("take_damage") and (node.is_in_group("neutrals") or node.is_in_group("targets") \
+			or node.is_in_group("enemies") or node.is_in_group("Enemies"))
+
+
+## Schade zoals een kogel: resistances via DamageCalc, de testdummy hoort het type.
+func _beam_damage(hits: Array, amount: float, damage_type: String) -> void:
+	if amount <= 0.0:
+		return
+	var dir: Vector2 = player.global_transform.x.normalized()
+	for body in hits:
+		if not is_instance_valid(body):
+			continue
+		if body.has_method("on_hit_info"):
+			body.on_hit_info(amount, damage_type)
+		body.take_damage(DamageCalc.scaled(amount, damage_type, body), true, dir)
+
+
+func _ray_mask() -> int:
+	if _beam_mask < 0:
+		_beam_mask = 1 | 2
+		if player.weapon_output_scene != null:
+			var probe: Node = player.weapon_output_scene.instantiate()
+			if probe is CollisionObject2D:
+				_beam_mask = (probe as CollisionObject2D).collision_mask | 2  # ook asteroïden en kometen
+			probe.free()
+	return _beam_mask
+
+
+func _stop_beam(start_cooldown: bool) -> void:
+	if not _beaming:
+		return
+	_beaming = false
+	if start_cooldown:
+		_cooldown_left = clampf(float(_settings.get("cooldown", 0.0)), 0.0, MAX_COOLDOWN)
+	queue_redraw()
+
+
 func _charge_time() -> float:
 	return clampf(float(_settings.get("charge_time", MIN_CHARGE_TIME)), MIN_CHARGE_TIME, MAX_CHARGE_TIME)
 
@@ -175,7 +326,15 @@ static func parse_settings(text: String) -> Dictionary:
 
 
 func _draw() -> void:
-	if not _charging or player == null:
+	if player == null:
+		return
+	if _beaming:
+		var width: float = BEAM_WIDTH * clampf(_multiplier("size"), 0.25, 4.0)
+		var end_local: Vector2 = to_local(_beam_end)
+		draw_line(Vector2.ZERO, end_local, BEAM_COLOR, width, true)
+		draw_line(Vector2.ZERO, end_local, BEAM_CORE_COLOR, maxf(1.0, width * 0.35), true)
+		return
+	if not _charging:
 		return
 	var amount: float = clampf(_charge / _charge_time(), 0.0, 1.0)
 	var radius: float = player.body_radius + RING_GAP
