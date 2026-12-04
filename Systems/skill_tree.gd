@@ -491,31 +491,37 @@ func _unhandled_input(event: InputEvent) -> void:
 		if skill_id == "" and _selected_id != "":
 			_select("")
 		if skill_id != "":
-			var tree_node: SkillTreeNode = _nodes.get(skill_id)
-			# Elke klik op een (zichtbare) skill zet het infovak erop vast. Een nog niet vrijgespeelde
-			# skill regelt dat hieronder zelf (eerste klik selecteert, tweede speelt vrij).
-			if tree_node != null and tree_node.visible and _selected_id != skill_id \
-					and (_is_unlocked(skill_id) or not _has_paid_ancestor(skill_id) or not _door_open(skill_id) \
-					or _exclusive_rival(skill_id) != ""):
-				_select(skill_id)
-			if tree_node != null and tree_node.visible and not _has_paid_ancestor(skill_id):
-				_keepium_message = _needs_parent_text(skill_id)
-				_update_popup()
-			elif tree_node != null and tree_node.visible and not _door_open(skill_id):
-				_keepium_message = _door_needed_text(skill_id)
-				_update_popup()
-			elif tree_node != null and tree_node.visible and _exclusive_rival(skill_id) != "":
-				_keepium_message = _exclusive_text(skill_id)
-				_update_popup()
-			elif tree_node != null and tree_node.visible and not _is_unlocked(skill_id):
-				# Eerste klik selecteert (prijs in de popup), tweede klik op dezelfde skill koopt.
-				if _selected_id == skill_id:
-					_try_unlock(skill_id)
-				else:
-					_select(skill_id)
-			else:
-				_try_buy(skill_id)
+			_activate_skill(skill_id)
 			get_viewport().set_input_as_handled()
+
+
+## Wat een klik op een skill doet (ook de "buy"-klik in het infovak): selecteren, uitleggen waarom
+## hij op slot zit, vrijspelen (tweede klik) of een koopstap kopen.
+func _activate_skill(skill_id: String) -> void:
+	var tree_node: SkillTreeNode = _nodes.get(skill_id)
+	# Elke klik op een (zichtbare) skill zet het infovak erop vast. Een nog niet vrijgespeelde
+	# skill regelt dat hieronder zelf (eerste klik selecteert, tweede speelt vrij).
+	if tree_node != null and tree_node.visible and _selected_id != skill_id \
+			and (_is_unlocked(skill_id) or not _has_paid_ancestor(skill_id) or not _door_open(skill_id) \
+			or _exclusive_rival(skill_id) != ""):
+		_select(skill_id)
+	if tree_node != null and tree_node.visible and not _has_paid_ancestor(skill_id):
+		_keepium_message = _needs_parent_text(skill_id)
+		_update_popup()
+	elif tree_node != null and tree_node.visible and not _door_open(skill_id):
+		_keepium_message = _door_needed_text(skill_id)
+		_update_popup()
+	elif tree_node != null and tree_node.visible and _exclusive_rival(skill_id) != "":
+		_keepium_message = _exclusive_text(skill_id)
+		_update_popup()
+	elif tree_node != null and tree_node.visible and not _is_unlocked(skill_id):
+		# Eerste klik selecteert (prijs in de popup), tweede klik op dezelfde skill koopt.
+		if _selected_id == skill_id:
+			_try_unlock(skill_id)
+		else:
+			_select(skill_id)
+	else:
+		_try_buy(skill_id)
 
 
 func _input(event: InputEvent) -> void:
@@ -752,6 +758,7 @@ func _replace_popup() -> void:
 		skill_popup.queue_free()
 	panel.expanded = current_meta.skill_info_expanded if current_meta != null else false
 	panel.expanded_toggled.connect(_on_info_expanded_toggled)
+	panel.action_requested.connect(_on_info_action)
 	holder.add_child(panel)
 	skill_popup = panel
 
@@ -762,6 +769,27 @@ func _on_info_expanded_toggled(is_expanded: bool) -> void:
 		return
 	current_meta.skill_info_expanded = is_expanded
 	_save_meta()
+
+
+## Klik op een handigheidje in het (vastgezette) infovak. Doet hetzelfde als de toetsen:
+##   keepium = K / Shift+klik / driehoek, keepium_auto = L / Ctrl+klik / vierkantje,
+##   buy = nog een keer op de geselecteerde skill klikken (vrijspelen of één koopstap),
+##   step_next = volgende koopstap, na ×50 weer ×1 (Q/E en L1/R1 stoppen aan de randen).
+func _on_info_action(action: String) -> void:
+	if _selected_id == "" or not _nodes.has(_selected_id):
+		return
+	match action:
+		"keepium":
+			_toggle_keepium(_selected_id)
+		"keepium_auto":
+			_toggle_keepium_auto(_selected_id)
+		"buy":
+			_activate_skill(_selected_id)
+		"step_next":
+			var index: int = maxi(0, BUY_STEPS.find(buy_amount))
+			_change_buy_step(1 if index < BUY_STEPS.size() - 1 else -(BUY_STEPS.size() - 1))
+		_:
+			push_warning("SkillTree: onbekende actie uit het infovak: " + action)
 
 
 func _toggle_info_expanded() -> void:
