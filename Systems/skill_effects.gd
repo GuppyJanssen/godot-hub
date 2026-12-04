@@ -42,6 +42,10 @@ const MAX_LEVEL_COLUMN := "fill_levels_amount"
 ## weapon_type-waarde in een skill-rij → stat die op het maximale level aangaat.
 const MAX_LEVEL_EFFECTS := {"auto": "full_auto", "homing": "homing"}
 const MILESTONE_COLUMN := "skill_milestones"
+## Wapen-skill (Daan, 4 dec): staat er een wapen in deze kolom, dan gelden de stats van de skill
+## alleen voor dat wapen. Ze komen in Mods als "<wapen-id>:<stat>" (StatCalc telt ze mee).
+const WEAPON_SKILL_COLUMN := "weapon_id"
+const WEAPON_SCOPE_SEPARATOR := ":"
 
 
 ## De gekochte levels uit de save, bewaard zodat Hard-verval niet elke seconde de schijf leest.
@@ -144,8 +148,10 @@ static func apply_one(skill_id: String, level: float) -> void:
 		flat_per_stat[effect_stat] = 1.0
 		stats[effect_stat] = true
 
+	var weapon_scope: String = str(row.get(WEAPON_SKILL_COLUMN, "")).strip_edges()
 	for stat in stats:
-		Mods.set_modifier(source, stat,
+		var target_stat: String = stat if weapon_scope == "" else weapon_scope + WEAPON_SCOPE_SEPARATOR + stat
+		Mods.set_modifier(source, target_stat,
 				float(flat_per_stat.get(stat, 0.0)),
 				float(percent_per_stat.get(stat, 0.0)),
 				kind)

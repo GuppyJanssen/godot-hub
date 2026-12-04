@@ -51,6 +51,11 @@ static func _calculate(row_id: String, stat: String, fallback: float, with_mods:
 	if with_mods:
 		flat = Mods.flat_total(stat)
 		percent = Mods.percent_total(stat)
+		# Wapen-skills (kolom weapon_id) gelden alleen voor hun eigen wapen: SkillEffects zet ze als
+		# "<wapen-id>:<stat>" (zie SkillEffects.WEAPON_SCOPE_SEPARATOR). Alleen voor wapenrijen.
+		if row_id.begins_with("weapon_"):
+			flat += Mods.flat_total(row_id + ":" + stat)
+			percent += Mods.percent_total(row_id + ":" + stat)
 
 	if MODIFIER_IS_PERCENTAGE:
 		var row_modifier: float = Ssot.get_number(row_id, stat + "_modifier", 0.0)

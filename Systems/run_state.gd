@@ -183,10 +183,19 @@ func is_cleared(room_ring: int, room_index: int) -> bool:
 
 ## --- WAPENS ---
 
-## Terug naar alleen het startwapen (begin van een run).
+## Begin van een run: de vakken uit de loadout (WeaponUnlocks; met 4 of minder vrijgespeelde wapens
+## gaan ze allemaal mee). Geen save of iets mis: alleen het startwapen.
 func reset_weapons() -> void:
 	weapon_slots = [STARTER_WEAPON, "", "", ""]
+	var meta: MetaProgress = SaveSystem.new().get_loaded_meta_progress()
+	var slots: Array = WeaponUnlocks.start_slots(meta)
+	if slots.size() == WEAPON_SLOT_COUNT and slots.any(func(w: Variant) -> bool: return str(w) != ""):
+		weapon_slots = slots
 	weapon_selected = 0
+	for slot in WEAPON_SLOT_COUNT:
+		if str(weapon_slots[slot]) != "":
+			weapon_selected = slot
+			break
 	weapons_changed.emit()
 
 

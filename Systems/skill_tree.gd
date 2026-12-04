@@ -102,6 +102,7 @@ func _ready() -> void:
 	MenuBackground.create(self)
 	_add_background_dim()
 	_replace_popup()
+	_build_loadout_panel()
 	_build_tree()
 	update_skill_tree_visuals()
 
@@ -192,6 +193,7 @@ func _kind_color(skill_id: String) -> Color:
 func update_skill_tree_visuals() -> void:
 	if not current_meta:
 		return
+	_refresh_loadout()
 	var vision_range: int = _vision_range()
 
 	for skill_id in _nodes:
@@ -955,3 +957,80 @@ func _pad_camera(delta: float) -> void:
 	var stick: Vector2 = InputDevice.aim_vector()
 	if stick != Vector2.ZERO:
 		tree_camera.global_position += stick * PAD_PAN_SPEED * delta / tree_camera.zoom.x
+
+
+# =========================================================================
+# --- LOADOUT: welke 4 wapens gaan mee (Daan, 4 dec) ---
+# =========================================================================
+# Alleen zichtbaar bij meer dan 4 vrijgespeelde wapens (anders gaan ze allemaal mee).
+# Vakken: boven, rechts, onder, links (zoals het wapenwiel). Klik = volgend wapen, rechtsklik = vorig;
+# met de controller: muisje met de linker stick, kruisje = volgend. Leeg mag, minstens één wapen.
+# Regels en controle: WeaponUnlocks. Opslaan: MetaProgress.loadout.
+
+const LOADOUT_ARROWS: Array[String] = ["▲", "▶", "▼", "◀"]
+var _loadout_panel: PanelContainer = null
+var _loadout_buttons: Array[Button] = []
+
+
+func _build_loadout_panel() -> void:
+	var holder: Node = skill_popup.get_parent() if is_instance_valid(skill_popup) else find_child("Hud", true, false)
+	if holder == null:
+		holder = self
+	_loadout_panel = PanelContainer.new()
+	_loadout_panel.name = "LoadoutPanel"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.07, 0.10, 0.9)
+	style.border_color = Color(0.55, 0.75, 1.0, 0.8)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.set_content_margin_all(10)
+	_loadout_panel.add_theme_stylebox_override("panel", style)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	_loadout_panel.add_child(box)
+	var title := Label.new()
+	title.text = "Loadout volgende run"
+	title.add_theme_font_size_override("font_size", 16)
+	box.add_child(title)
+	var help := Label.new()
+	help.text = "Klik = volgend wapen, rechtsklik = vorig. Leeg mag."
+	help.add_theme_font_size_override("font_size", 12)
+	help.modulate = Color(1, 1, 1, 0.6)
+	box.add_child(help)
+	for slot in WeaponUnlocks.SLOT_COUNT:
+		var button := Button.new()
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.custom_minimum_size = Vector2(240, 0)
+		button.focus_mode = Control.FOCUS_NONE
+		button.gui_input.connect(_on_loadout_input.bind(slot, button))
+		box.add_child(button)
+		_loadout_buttons.append(button)
+	holder.add_child(_loadout_panel)
+	# Linksonder, met wat ruimte tot de rand.
+	_loadout_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
+	_loadout_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+
+func _on_loadout_input(event: InputEvent, slot: int, button: Button) -> void:
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click == null or not click.pressed:
+		return
+	if click.button_index != MOUSE_BUTTON_LEFT and click.button_index != MOUSE_BUTTON_RIGHT:
+		return
+	button.accept_event()
+	WeaponUnlocks.cycle_slot(current_meta, slot, 1 if click.button_index == MOUSE_BUTTON_LEFT else -1)
+	_save_meta()
+	_refresh_loadout()
+
+
+func _refresh_loadout() -> void:
+	if _loadout_panel == null:
+		return
+	_loadout_panel.visible = WeaponUnlocks.needs_choice(current_meta)
+	if not _loadout_panel.visible:
+		return
+	var slots: Array = WeaponUnlocks.start_slots(current_meta)
+	for slot in _loadout_buttons.size():
+		var weapon_id: String = str(slots[slot])
+		var weapon_name: String = Ssot.get_text(weapon_id, "ingame_name", weapon_id) if weapon_id != "" else "leeg"
+		_loadout_buttons[slot].text = "%s  %s" % [LOADOUT_ARROWS[slot], weapon_name]

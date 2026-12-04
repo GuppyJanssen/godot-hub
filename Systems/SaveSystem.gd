@@ -139,6 +139,13 @@ func get_loaded_meta_progress() -> MetaProgress:
 	meta_res.buy_step = step if step in [1, 10, 25, 50] else 1
 	meta_res.skill_info_expanded = save_dict.get("skill_info_expanded", false) == true
 	meta_res.start_text_seen = save_dict.get("start_text_seen", false) == true
+	# Loadout: alleen tekst, maximaal 4; of het wapen vrij is controleert WeaponUnlocks bij de start.
+	var saved_loadout: Array = array_or_empty(save_dict.get("loadout"))
+	if not saved_loadout.is_empty():
+		meta_res.loadout = ["", "", "", ""]
+		for i in mini(saved_loadout.size(), 4):
+			var weapon_id: String = str(saved_loadout[i])
+			meta_res.loadout[i] = weapon_id if weapon_id == "" or Ssot.has_row(weapon_id) else ""
 	for skill_id in array_or_empty(save_dict.get("discovered_skills")):
 		if skill_id is String and Ssot.has_row(skill_id) and not meta_res.discovered_skills.has(skill_id):
 			meta_res.discovered_skills.append(skill_id)
@@ -157,6 +164,7 @@ func save_meta_progress(meta_resource: MetaProgress) -> void:
 		"buy_step": meta_resource.buy_step,
 		"skill_info_expanded": meta_resource.skill_info_expanded,
 		"start_text_seen": meta_resource.start_text_seen,
+		"loadout": meta_resource.loadout,
 	})
 
 
