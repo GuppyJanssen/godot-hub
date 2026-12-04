@@ -20,8 +20,9 @@ class_name AltFire
 ##     duration          hoe lang je hooguit achter elkaar kunt stralen (leeg/0 = zolang je energie hebt)
 ##     cooldown          wachttijd na het loslaten (of als duration op is)
 ##
-## Beam (4 dec): de straal raakt het eerste doel op zijn pad (vijand, gebouw, neutral) en stopt daar.
-## Doorboren (base_pierce_count van het wapen) laat hem door zoveel doelen extra gaan. Schade per
+## Beam (4 dec, Daan: even lang als je max range): de straal is altijd zo lang als het bereik van het
+## wapen (met skills, range-vermenigvuldiger en F1 Range) en raakt ALLES op zijn pad (vijanden,
+## gebouwen, neutrals). Alleen iets dat niet kapot kan (muur) houdt hem tegen. Schade per
 ## treffer = schade per seconde van het wapen (damage / vuursnelheid) × damage × tick, met
 ## resistances (DamageCalc), net als een kogel. Energie: zoals gewoon schieten, maar per seconde
 ## (energy per schot / vuursnelheid × damage). Op = de straal stopt.
@@ -38,7 +39,7 @@ class_name AltFire
 ##   Kogels zonder explosie blijven liggen.
 ## - Opladen wordt niet bewaard bij pauze/opslaan: na laden begin je opnieuw met opladen.
 ## - Touch: nog geen knop (komt met de touch-bediening, zie open punten).
-## - Beam: één raycast per physics-frame zolang je vasthoudt (plus één per doorboord doel), schade
+## - Beam: één raycast per physics-frame zolang je vasthoudt (plus één per geraakt doel), schade
 ##   alleen op de tick. Botsingslagen = die van de kogel-scene (één keer gelezen per wapenwissel).
 ## - Beam-kleur en minimale dikte zijn beeld, geen balans (BEAM_COLOR, BEAM_WIDTH).
 
@@ -221,6 +222,8 @@ func _beam_trace(stats: Dictionary) -> Array:
 	if base_range <= 0.0:
 		base_range = FALLBACK_RANGE
 	var length: float = base_range * _multiplier("range")
+	if Game.debug_range_multiplier > 0.0:
+		length *= Game.debug_range_multiplier  # F1 Range, net als bij kogels
 	var from: Vector2 = player.global_position
 	var dir: Vector2 = player.global_transform.x.normalized()
 	var to: Vector2 = from + dir * length
@@ -232,8 +235,8 @@ func _beam_trace(stats: Dictionary) -> Array:
 	var query := PhysicsRayQueryParameters2D.create(from, to, _ray_mask())
 	query.collide_with_areas = false
 	var exclude: Array[RID] = [player.get_rid()]
-	var pierce_left: int = clampi(int(stats.get("pierce_count", 0)), 0, MAX_PIERCE)
-	while true:
+	# Veiligheidsgrens: hooguit MAX_PIERCE doelen per frame (geen eindeloze lus).
+	while hits.size() < MAX_PIERCE:
 		query.exclude = exclude
 		var result: Dictionary = space.intersect_ray(query)
 		if result.is_empty():
@@ -243,10 +246,6 @@ func _beam_trace(stats: Dictionary) -> Array:
 			_beam_end = result["position"]  # muur of iets dat niet kapot kan: hier stopt de straal
 			break
 		hits.append(body)
-		if pierce_left <= 0:
-			_beam_end = result["position"]
-			break
-		pierce_left -= 1
 		exclude.append(result["rid"])
 	return hits
 
