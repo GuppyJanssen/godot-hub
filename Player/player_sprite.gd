@@ -6,8 +6,8 @@ extends AnimatedSprite2D
 ##     animation_move  = vliegen (burst). Frame 1 = zonder vlammen (stilstaan), de rest herhaalt.
 ##     animation_idle  = stilstaan (optioneel). Leeg = frame 1 van animation_move.
 ##     animation_death = ontploffen, speelt één keer.
+##     animation_low_health = lampjes bij weinig HP (onder low_health_fraction, kolom in Health).
 ##   Lege cel = de standaard hieronder (Maiks sprites in Player/Sprites).
-##   Weinig HP heeft nog geen kolom: DEFAULT_LOW_HEALTH (voorstel: kolom animation_low_health).
 ## - Een sheet heeft alle frames naast elkaar op één rij. Aantal frames en snelheid staan in de
 ##   bestandsnaam: player_burst_6f_10fps.png = 6 frames, 10 per seconde. Zonder "_6f" = 1 frame.
 ##   Past de breedte niet precies op het aantal frames, dan wordt het hele plaatje 1 frame (met waarschuwing).
@@ -148,7 +148,7 @@ func _build_shadow() -> void:
 
 ## De lampjes van weinig HP als losse laag: alleen de pixels die verschillen van frame 1.
 func _build_lights() -> void:
-	var path: String = DEFAULT_LOW_HEALTH
+	var path: String = _ssot_path("animation_low_health", DEFAULT_LOW_HEALTH)
 	var tex: Texture2D = _load_texture(path)
 	if tex == null:
 		return
