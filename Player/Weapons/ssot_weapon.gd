@@ -11,7 +11,7 @@ extends RefCounted
 ## Kolommen die hij leest (leeg = de standaard die hieronder staat):
 ##   base_damage, base_fire_rate (tijd tussen schoten in seconden), base_fire_range,
 ##   base_bullet_speed, base_burst_count (kogels per schot), base_muzzle_count,
-##   base_bullet_spread (graden), weapon_type ("auto" = full-auto), base_size,
+##   base_bullet_spread (graden), weapon_type ("auto" = full-auto, "push" = duwgolf), base_size,
 ##   base_pierce_count, base_bounce_count, base_knockback_force, base_recoil_force,
 ##   energy_cost_per_dps, base_damage_type, damage_type_2, base_explosion_damage, base_explosion_radius
 ## Bij elke base_-kolom mag ook een _modifier-kolom staan.
@@ -29,6 +29,15 @@ var bullets_per_shot: int = 1
 var muzzle_count: int = 1
 var spread_degrees: float = 0.0
 var full_auto: bool = false
+## weapon_type "push" (golfkanon, Daan 4 dec): geen kogels maar één waaier van duwkracht (PushWave).
+## base_bullet_spread = halve breedte van de waaier (graden), base_knockback_force = duwkracht,
+## base_fire_range = hoe ver, base_bullet_speed = hoe snel de golf gaat. Burst en lopen tellen niet.
+var is_push: bool = false
+## Duwgolf tegen kogels (alleen via skills/milestones, geen eigen kolom op de wapenrij):
+## bullet_push 0..1 = hoe sterk vijandkogels worden afgeremd/weggeduwd (1 = helemaal terug),
+## bullet_push_cooldown = seconden voordat een golf weer kogels kan wegduwen.
+var bullet_push: float = 0.0
+var bullet_push_cooldown: float = 0.0
 var pierce_count: int = 0
 var bounce_count: int = 0
 var knockback_force: float = 0.0
@@ -68,7 +77,14 @@ static func from_ssot(weapon_id: String, for_player: bool = true) -> SsotWeapon:
 	w.muzzle_count = maxi(1, roundi(_stat(weapon_id, "muzzle_count", 1.0, for_player)))
 	# Spreiding telt skills mee: zo kan een accuracy-skill hem later kleiner maken.
 	w.spread_degrees = maxf(0.0, _stat(weapon_id, "bullet_spread", 0.0, for_player))
-	w.full_auto = Ssot.get_text(weapon_id, "weapon_type", "").strip_edges().to_lower() == "auto"
+	var weapon_type: String = Ssot.get_text(weapon_id, "weapon_type", "").strip_edges().to_lower()
+	w.full_auto = weapon_type == "auto"
+	w.is_push = weapon_type == "push"
+	if w.is_push:
+		w.bullets_per_shot = 1
+		w.muzzle_count = 1
+		w.bullet_push = clampf(_stat(weapon_id, "bullet_push", 0.0, for_player), 0.0, 1.0)
+		w.bullet_push_cooldown = maxf(0.0, _stat(weapon_id, "bullet_push_cooldown", 0.0, for_player))
 	w.damage_type = normalize_damage_type(Ssot.get_text(weapon_id, "base_damage_type", "physical"))
 	w.damage_type_2 = Ssot.get_text(weapon_id, "damage_type_2", "")
 

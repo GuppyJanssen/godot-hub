@@ -325,8 +325,9 @@ static func push_neutrals(body: CharacterBody2D, pre_slide: Vector2, push_accel:
 		if other is NeutralBody:
 			var approach: float = maxf(0.0, -pre_slide.dot(hit.get_normal()))
 			if approach > 0.0:
-				other.push_from(body, -hit.get_normal(), approach, push_accel, delta)
+				# Eerst de schade (met de vaart van de steen van vóór het duwen), dan pas duwen.
 				other.rammed_by(body, approach, -hit.get_normal())
+				other.push_from(body, -hit.get_normal(), approach, push_accel, delta)
 
 
 static func _area() -> Rect2:

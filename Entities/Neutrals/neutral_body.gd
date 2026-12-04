@@ -9,6 +9,9 @@ extends CharacterBody2D
 ##   base_speed                de "normale" botssnelheid voor base_damage (sneller = meer schade)
 ##   base_damage_type          damage type (physical)
 ##   neutral_damage_min_speed  langzamer dan dit (in de richting van wat hij raakt): geen schade
+##   neutral_ram_factor        zelf tegen een steen aan vliegen telt maar voor dit deel mee als
+##                             botssnelheid (0.1 = 10%). Kolom staat nog niet in de sheet: tot dan
+##                             DEFAULT_RAM_FACTOR. Zie _impact_speed.
 ##   neutral_knockback_resist  hoe moeilijk hij weg te duwen/schieten is, keer formaat³ (massa)
 ##   neutral_cohesion          asteroïden: hoe sterk ze naar hun buren trekken (pixels/s²)
 ##   neutral_split_min_size    asteroïden: vanaf dit formaat valt hij bij kapotgaan uiteen
@@ -22,6 +25,10 @@ extends CharacterBody2D
 ## Gedrag (Daan, 27 nov):
 ## - Schade alleen met vaart: de voorkant (de kant waar hij heen gaat) doet schade, afhankelijk van
 ##   formaat en snelheid. Stilhangen of heel langzaam = geen schade.
+## - Botssnelheid is RELATIEF (Daan, 4 dec): hoe hard komt de steen op het schip af, plus maar een
+##   klein deel (neutral_ram_factor) van hoe hard het schip op de steen af komt. Vliegt het schip weg,
+##   dan telt dat helemaal mee (minder schade). Tegen de achterkant van een wegvliegende steen
+##   of tegen een stilhangende steen aan vliegen doet dus pas iets als je héél hard gaat.
 ## - Duwen kan (speler en vijanden). Groter = zwaarder en meer knockback-resistentie.
 ## - Asteroïden trekken lichtjes naar elkaar toe (minder vaak gecheckt dan loot) en vormen obstakels.
 ## - Asteroïden blijven in de kamer: tegen de rand stuiteren ze terug.
@@ -50,6 +57,9 @@ const TRAIL_POINTS := 40
 const RESTITUTION := 0.5         # hoe veerkrachtig asteroïden tegen elkaar botsen
 const SPRITE_PATH := "res://Sprites Models/Neutral/ruimte_steen_1.png"
 const COMET_TINT := Color(0.75, 0.92, 1.25)
+## Alleen zolang neutral_ram_factor nog niet in de sheet staat. 0.1: met normale topsnelheid (450)
+## tegen een stilhangende steen = 45, onder neutral_damage_min_speed (60) = geen schade.
+const DEFAULT_RAM_FACTOR := 0.1
 
 static var _sprite: Texture2D = null
 static var _sprite_used: Rect2 = Rect2()   # het zichtbare deel van het plaatje (zonder lege rand)
@@ -218,11 +228,16 @@ func _on_bump(other: Object, normal: Vector2, before: Vector2) -> void:
 		return
 	if kind != "comet":
 		velocity = before + normal * approach * (1.0 + RESTITUTION) / (1.0 + mass())
-	_hit_target(other, approach, normal, true)
+	# Schade rekent relatief: 'normal' wijst van het doel naar de steen, dus het doel komt op de steen
+	# af als zijn snelheid in die richting positief is.
+	var other_toward: float = 0.0
+	if "velocity" in other and other.velocity is Vector2:
+		other_toward = (other.velocity as Vector2).dot(normal)
+	_hit_target(other, _impact_speed(approach, other_toward), normal, true)
 
 
-## Schade bij een botsing met snelheid 'approach' (van hem op het doel af, of van het doel op hem af:
-## tegen een stilstaande asteroïde aan knallen doet ook pijn). 'normal' wijst van het doel naar hem.
+## Schade bij een botsing met botssnelheid 'approach' (zie _impact_speed). Onder
+## neutral_damage_min_speed (of negatief: de achterkant) gebeurt er niets.
 func _hit_target(other: Object, approach: float, normal: Vector2, push_other: bool) -> void:
 	if approach < _num("neutral_damage_min_speed", 60.0) or not other is Node:
 		return
@@ -247,12 +262,27 @@ func _hit_target(other: Object, approach: float, normal: Vector2, push_other: bo
 		other.velocity += push
 
 
-## De speler of een vijand vliegt er hard tegenaan (ook als hij stilhangt): schade aan de ramme.
-## 'normal' wijst van de asteroïde naar de ramme.
+## De speler of een vijand vliegt ertegenaan: misschien schade aan de ramme (zie _impact_speed).
+## 'normal' wijst van de ramme naar de asteroïde (net als bij _hit_target: van het doel naar hem).
+## Roep dit aan VÓÓR push_from (die geeft de steen al vaart van het schip af).
 func rammed_by(other: Node, approach: float, normal: Vector2) -> void:
 	if _dead or not is_instance_valid(other):
 		return
-	_hit_target(other, approach, normal, false)
+	# Hoe hard komt de steen zelf op het schip af? 'normal' wijst van het schip naar de steen, dus
+	# richting het schip = -normal. Negatief = hij vliegt ervan weg (achterkant).
+	var own_toward: float = -velocity.dot(normal)
+	_hit_target(other, _impact_speed(own_toward, approach), normal, false)
+
+
+## De botssnelheid die telt voor schade (Daan, 4 dec 2026).
+## own_toward  = hoe hard de steen op het schip af komt (negatief: hij vliegt ervan weg).
+## ship_toward = hoe hard het schip op de steen af komt (negatief: het vliegt ervan weg).
+## Zelf erop af vliegen telt maar voor neutral_ram_factor mee; wegvliegen telt helemaal (relatief).
+## Onder neutral_damage_min_speed doet _hit_target niets.
+func _impact_speed(own_toward: float, ship_toward: float) -> float:
+	var ram: float = clampf(_num("neutral_ram_factor", DEFAULT_RAM_FACTOR), 0.0, 1.0)
+	var ship_part: float = ship_toward * ram if ship_toward > 0.0 else ship_toward
+	return own_toward + ship_part
 
 
 ## Duw van de speler of een vijand die ertegenaan vliegt (pixels per seconde).

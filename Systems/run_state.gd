@@ -52,6 +52,17 @@ signal weapons_changed
 var weapon_slots: Array = [STARTER_WEAPON, "", "", ""]
 var weapon_selected: int = 0
 
+## --- SCHEEPSMODULES VAN DEZE RUN (zie ShipModules) ---
+## Vier vakken, net als de wapens ("" = leeg). Alle modules die aan staan werken tegelijk; dezelfde
+## module mag vaker. Het gekozen vak is alleen voor aan/uit zetten en droppen.
+## Je begint zonder modules; ze gelden alleen voor deze run.
+const MODULE_SLOT_COUNT := 4
+signal modules_changed
+var module_slots: Array = ["", "", "", ""]
+var module_selected: int = 0
+## Per vak: staat de module aan? (Uit = hij zit er wel, maar doet niets.)
+var module_enabled: Array = [true, true, true, true]
+
 
 ## Op Hard lopen de skills tijdens de run terug: zo vaak (seconden) worden ze opnieuw uitgerekend.
 const HARD_DECAY_REFRESH := 1.0
@@ -91,6 +102,7 @@ func start_new_run(new_difficulty: int = 1, seed_value: int = -1) -> void:
 	run_points.clear()
 	extra.clear()
 	reset_weapons()
+	reset_modules()
 	
 	# De wereld groeit met het aantal bossoverwinningen van deze save (in F1 in te stellen vóór de run).
 	LevelManager.set_world_triangles(_triangles_for_save())
@@ -116,6 +128,7 @@ func end_run() -> Dictionary:
 	run_points.clear()
 	extra.clear()
 	reset_weapons()
+	reset_modules()
 	run_seconds = 0.0
 	var war: Node = _faction_war()
 	if war != null:
@@ -275,6 +288,117 @@ func _load_weapons(data: Dictionary) -> void:
 	weapons_changed.emit()
 
 
+## --- SCHEEPSMODULES ---
+
+## Begin (en eind) van een run: alle modulevakken leeg en aan.
+func reset_modules() -> void:
+	module_slots = ["", "", "", ""]
+	module_enabled = [true, true, true, true]
+	module_selected = 0
+	modules_changed.emit()
+
+
+## De module in het gekozen vak ("" = geen).
+func selected_module() -> String:
+	return str(module_slots[module_selected])
+
+
+## Werkt de module in dit vak mee? (Er zit er een in en hij staat aan.)
+func module_active(slot: int) -> bool:
+	if slot < 0 or slot >= MODULE_SLOT_COUNT:
+		return false
+	return str(module_slots[slot]) != "" and bool(module_enabled[slot])
+
+
+## Zet een module in het eerste lege vak (aan) en kies dat vak. Dezelfde module mag vaker.
+## Geeft het vak terug, of -1 als alles vol is (of als het geen module is).
+func add_module(module_id: String) -> int:
+	if not ShipModules.is_module(module_id):
+		return -1
+	for slot in MODULE_SLOT_COUNT:
+		if str(module_slots[slot]) == "":
+			module_slots[slot] = module_id
+			module_enabled[slot] = true
+			module_selected = slot
+			modules_changed.emit()
+			return slot
+	return -1
+
+
+## Ruilt de gekozen module voor 'module_id' (de nieuwe staat aan). Geeft de module terug die je laat
+## vallen ("" als ruilen niet kan, of als het gekozen vak leeg was: dan zit hij er gewoon in).
+func replace_selected_module(module_id: String) -> String:
+	if not ShipModules.is_module(module_id):
+		return ""
+	var dropped: String = selected_module()
+	module_slots[module_selected] = module_id
+	module_enabled[module_selected] = true
+	modules_changed.emit()
+	return dropped
+
+
+## Haalt de gekozen module uit zijn vak (om te droppen). Geeft hem terug, of "" als het vak leeg was.
+func remove_selected_module() -> String:
+	var dropped: String = selected_module()
+	if dropped == "":
+		return ""
+	module_slots[module_selected] = ""
+	module_enabled[module_selected] = true
+	modules_changed.emit()
+	return dropped
+
+
+## Kies een modulevak (0 t/m 3). Lukt alleen als er een module in zit.
+func select_module_slot(slot: int) -> bool:
+	if slot < 0 or slot >= MODULE_SLOT_COUNT or str(module_slots[slot]) == "":
+		return false
+	if slot == module_selected:
+		return false
+	module_selected = slot
+	modules_changed.emit()
+	return true
+
+
+## Een vak kiezen met een knop (Alt + 1-4 / pijltje, L1 + D-pad): een ander vak = kiezen,
+## nog een keer hetzelfde vak = die module aan/uit. Geeft true als er iets veranderde.
+func press_module_slot(slot: int) -> bool:
+	if slot < 0 or slot >= MODULE_SLOT_COUNT or str(module_slots[slot]) == "":
+		return false
+	if slot != module_selected:
+		return select_module_slot(slot)
+	module_enabled[slot] = not bool(module_enabled[slot])
+	modules_changed.emit()
+	return true
+
+
+## Naar het volgende (+1) of vorige (-1) vak met een module.
+func cycle_module(direction: int) -> bool:
+	for step in range(1, MODULE_SLOT_COUNT):
+		var slot: int = posmod(module_selected + step * direction, MODULE_SLOT_COUNT)
+		if str(module_slots[slot]) != "":
+			return select_module_slot(slot)
+	return false
+
+
+func _load_modules(data: Dictionary) -> void:
+	module_slots = ["", "", "", ""]
+	module_enabled = [true, true, true, true]
+	var saved: Variant = data.get("module_slots", [])
+	var saved_on: Variant = data.get("module_enabled", [])
+	if saved is Array:
+		for slot in mini(saved.size(), MODULE_SLOT_COUNT):
+			# Alleen echte modules uit de SSOT (een aangepaste save kan van alles bevatten).
+			var module_id: String = str(saved[slot])
+			if ShipModules.is_module(module_id):
+				module_slots[slot] = module_id
+	if saved_on is Array:
+		for slot in mini(saved_on.size(), MODULE_SLOT_COUNT):
+			# Alleen echte true/false; al het andere telt als "aan".
+			module_enabled[slot] = not (saved_on[slot] is bool and saved_on[slot] == false)
+	module_selected = clampi(SaveSystem._safe_int(data.get("module_selected", 0)), 0, MODULE_SLOT_COUNT - 1)
+	modules_changed.emit()
+
+
 ## Een vaste seed voor één kamer, afgeleid van de seed van de run. 'generation' telt op als
 ## een kamer na het leegmaken opnieuw bezet wordt, zodat die bezetting er anders uitziet.
 func room_seed(room_ring: int, room_index: int, generation: int = 0) -> int:
@@ -384,6 +508,9 @@ func save() -> bool:
 		"extra": extra,
 		"weapon_slots": weapon_slots,
 		"weapon_selected": weapon_selected,
+		"module_slots": module_slots,
+		"module_selected": module_selected,
+		"module_enabled": module_enabled,
 	}
 
 	# Het seed-systeem (Game_toevoeging.gd) lift hier mee, als het is ingebouwd.
@@ -451,6 +578,7 @@ func load_run() -> bool:
 			run_points[str(skill_id)] = clampf(SaveSystem._safe_float(saved_points[skill_id]), 0.0, RUN_POINTS_MAX)
 	extra = SaveSystem.dict_or_empty(data.get("extra"))
 	_load_weapons(data)
+	_load_modules(data)
 
 	var game: Node = get_node_or_null("/root/Game")
 	if game != null and game.has_method("load_seed_state"):

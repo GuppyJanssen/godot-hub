@@ -265,3 +265,30 @@ Basisopzet van Thomas, nog niet in gebruik: `Quirk/BaseQuirk.gd`, `Entities/Obje
 - **Kopen in stappen** in de skill tree: ×1/×10/×25/×50 (Q/E, L1/R1), onthouden als `buy_step` in meta_data.json.
 - **Speler-sprite**: `Player/player_sprite.gd` (node "Ship"), sheets in `Player/Sprites`, aantal frames en fps in de bestandsnaam.
 - **Damage types**: Luminance = laser/light, `damage_light` (was damage_fission); "fission" wordt gelezen als radiation.
+
+## Toegevoegd op 4 december 2026
+
+- **Scheepsmodules** (`Systems/ship_modules.gd`, ShipModules): één soort module per element-rij `damage_<type>` in de
+  SSOT (niet physical). Module-id = rij-id (`damage_heat`). 4 modulevakken in `RunState.module_slots`, met
+  `module_enabled` (aan/uit) en `module_selected`; bewaard in de run-save, begint leeg. Alle modules die aan staan
+  werken tegelijk; dezelfde mag vaker. Per kogel heeft elke module kans `module_proc_chance` (kolom staat nog niet in
+  de sheet: tot dan 0.25 uit `DEFAULT_CHANCE`); raak = het element VERVANGT het damage type (4× heat = 100% heat,
+  zuursproeier + 2× heat = 50% heat / 50% acid).
+  Besturing: Alt / L1 vasthouden = modulemodus; dan 1-4 / pijltjes / D-pad = vak kiezen, hetzelfde vak nog eens =
+  aan/uit; Alt + G / L1 + vierkantje = gekozen module droppen; Alt + scrollen = bladeren. Acties `module_modifier`
+  en `module_drop` (InputDevice). Op de grond via `WeaponPickup.spawn_module` (zelfde scene, `is_module = true`).
+  Nog niet: laserbeam-straal (alt fire) en vijandkogels gebruiken geen modules; ruilen met F heeft geen controllerknop.
+- **Testkamer:** links alle wapens (`weapon_base`) verticaal onder elkaar, rechts alle modules; oneindige voorraad
+  (`WeaponPickup.endless`), wat je bij een ruil laat vallen komt ernaast (`drop_offset`).
+- **Golfkanon = force push** (`Entities/Weapon Output/push_wave.gd`, PushWave): `weapon_type` "push" in de SSOT
+  (`SsotWeapon.is_push`). Eén uitdijende taartpunt (slice van een cirkel), geen kogels; raakt alles één keer
+  (schade + duw van de schutter af). `base_bullet_spread` = halve breedte (graden), `base_knockback_force` = duw (400),
+  `base_fire_range` / `base_bullet_speed` = bereik / snelheid van de golf. Eén element per golf (modules rollen één
+  keer). Werkt ook voor commando's (EnemyGun). Milestone-stats `bullet_push` (0..1: vijandkogels afremmen/wegduwen,
+  `WeaponOutput.push_by_wave`) en `bullet_push_cooldown` (seconden, Player `_bullet_push_cooldown_left`).
+- **Milestones met meerdere stats:** `skill_milestones` mag meerdere stats hebben, gescheiden door `;`
+  (`SkillEffects._milestones`). Golfkanon (skill_weapon_wave_cannon):
+  `bullet_spread:25=10/50=20/75=35/100=50/150=60;knockback_force:25=50/50=100/75=200/100=300/150=400;bullet_push:50=0.15/75=0.3/100=0.5/150=1;bullet_push_cooldown:150=1.5`
+- **Asteroïden/kometen botsen relatief** (`neutral_body.gd`, `_impact_speed`): schade = hoe hard de steen op je af komt
+  + maar `neutral_ram_factor` (nog geen kolom: 0.1) van hoe hard jij erop af vliegt; wegvliegen telt helemaal mee.
+  Stilhangende steen of de achterkant: pas schade als je héél hard gaat. `rammed_by` komt nu vóór `push_from`.

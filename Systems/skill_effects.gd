@@ -12,6 +12,8 @@ class_name SkillEffects
 ## - Kolom MILESTONE_COLUMN (mijlpalen, Daan 26 nov): "stat:level=waarde/level=waarde", bijvoorbeeld
 ##   "bounce_count:25=1/50=3/75=6/100=999". Die stat krijgt dan niet "per level" maar de waarde van de
 ##   hoogste behaalde mijlpaal (onder level 25: niets). 999 = zo goed als onbeperkt.
+##   Meerdere stats in één cel: scheiden met ; (Daan, 4 dec), bijvoorbeeld voor de golfkanon
+##   "bullet_spread:25=10/50=20;knockback_force:25=40/50=80" (breder én sterker).
 ##
 ## Voorbeeld, na het laden van de save en na elke aankoop of elk verval:
 ##   var levels: Dictionary = SkillEffects.effective_levels(gekochte_levels, RunState.run_points)
@@ -128,9 +130,8 @@ static func apply_one(skill_id: String, level: float) -> void:
 			if not stat in IGNORED_STATS:
 				percent_per_stat[stat] = Ssot.get_number(skill_id, column_name) * level
 
-	# Mijlpalen gaan voor de waarde per level.
-	var milestone: Array = _milestone(Ssot.get_text(skill_id, MILESTONE_COLUMN, ""), level)
-	if not milestone.is_empty():
+	# Mijlpalen gaan voor de waarde per level (meerdere stats gescheiden door ;).
+	for milestone in _milestones(Ssot.get_text(skill_id, MILESTONE_COLUMN, ""), level):
 		flat_per_stat[milestone[0]] = milestone[1]
 
 	var stats: Dictionary = {}
@@ -157,9 +158,25 @@ static func apply_one(skill_id: String, level: float) -> void:
 				kind)
 
 
+## Alle mijlpalen uit een cel: "stat:25=1/50=3;andere_stat:25=10" → [[stat, waarde], [andere_stat, waarde]].
+## Hooguit MAX_MILESTONE_STATS stats, zodat een rare cel geen lange lus wordt.
+const MAX_MILESTONE_STATS := 8
+
+static func _milestones(text: String, level: float) -> Array:
+	var out: Array = []
+	for part in text.split(";", false):
+		if out.size() >= MAX_MILESTONE_STATS:
+			break
+		var one: Array = _milestone(part, level)
+		if not one.is_empty():
+			out.append(one)
+	return out
+
+
 ## Leest "stat:25=1/50=3/..." en geeft [stat, waarde bij dit level] terug, of [] als er niets is.
+## (Eén stat; staan er meer in de cel, dan telt hier alleen de eerste. Zie _milestones.)
 static func _milestone(text: String, level: float) -> Array:
-	var clean: String = text.strip_edges()
+	var clean: String = text.get_slice(";", 0).strip_edges()
 	if clean == "" or not ":" in clean:
 		return []
 	var stat: String = clean.get_slice(":", 0).strip_edges()

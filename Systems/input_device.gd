@@ -9,6 +9,9 @@ class_name InputDevice
 ##   R2                schieten (fire_primary; muis links of spatie). Losse schoten: de trigger werkt als knop
 ##   L2                alt fire (fire_secondary; muis rechts). Zie Player/alt_fire.gd
 ##   Pijltjes / D-pad  wapen kiezen: boven, rechts, onder, links = vak 1 t/m 4 van het wapenwiel
+##   L1 vasthouden     modulemodus (toetsenbord: Alt). Dan kiezen de pijltjes een modulevak;
+##                     nog een keer hetzelfde vak = die module aan/uit. L1 + vierkantje = gekozen
+##                     module droppen (toetsenbord: Alt + G). Alt + scrollen bladert door de modules.
 ##   Start             pauze (ui_cancel, net als Esc)
 ##   In menu's: kruisje = kiezen (ui_accept), rondje = terug (ui_cancel), D-pad = door de knoppen,
 ##   linker stick = muisje bewegen (zie PadMenu)
@@ -57,6 +60,10 @@ const WEAPON_BINDINGS := {
 	"weapon_left": [3, KEY_LEFT, JOY_BUTTON_DPAD_LEFT],
 }
 const ALT_FIRE := "fire_secondary"
+## Modulemodus vasthouden: Alt of L1 (niet Shift: die wordt later dash/boost). Samen met de wapenknoppen kies je dan een modulevak.
+const MODULE_MODIFIER := "module_modifier"
+## Gekozen module droppen (alleen samen met MODULE_MODIFIER): G of vierkantje.
+const MODULE_DROP := "module_drop"
 ## Na een eigen muisbeweging of -klik (PadMenu) zo lang muisinvoer niet als "muis" tellen.
 const SYNTHETIC_MOUSE_MS := 120
 
@@ -96,6 +103,14 @@ static func ensure_bindings() -> void:
 	# Alt fire: L2 of muis rechts.
 	_add_axis(ALT_FIRE, JOY_AXIS_TRIGGER_LEFT, 1.0, TRIGGER_THRESHOLD)
 	_add_mouse_button(ALT_FIRE, MOUSE_BUTTON_RIGHT)
+	# Scheepsmodules (zie ShipModules): Alt / L1 vasthouden, G / vierkantje = droppen.
+	for action in [MODULE_MODIFIER, MODULE_DROP]:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+	_add_key(MODULE_MODIFIER, KEY_ALT)
+	_add_button(MODULE_MODIFIER, JOY_BUTTON_LEFT_SHOULDER)
+	_add_key(MODULE_DROP, KEY_G)
+	_add_button(MODULE_DROP, JOY_BUTTON_X)
 	for action in WEAPON_BINDINGS:
 		var binding: Array = WEAPON_BINDINGS[action]
 		if not InputMap.has_action(action):
@@ -151,6 +166,26 @@ static func weapon_slot_for(event: InputEvent) -> int:
 		if InputMap.has_action(action) and event.is_action_pressed(action):
 			return int(WEAPON_BINDINGS[action][0])
 	return -1
+
+
+## Houdt de speler de modulemodus vast (Alt of L1)?
+static func module_modifier_held() -> bool:
+	ensure_bindings()
+	return Input.is_action_pressed(MODULE_MODIFIER)
+
+
+## Is deze invoer het net indrukken van Alt / L1 (om het modulewiel te laten zien)?
+static func is_module_modifier_press(event: InputEvent) -> bool:
+	ensure_bindings()
+	return event != null and not event.is_echo() and event.is_action_pressed(MODULE_MODIFIER)
+
+
+## Is deze invoer "gekozen module droppen"? (G / vierkantje, alleen met Alt / L1 erbij.)
+static func is_module_drop(event: InputEvent) -> bool:
+	ensure_bindings()
+	if event == null or event.is_echo() or not event.is_action_pressed(MODULE_DROP):
+		return false
+	return module_modifier_held()
 
 
 ## Richting van de rechter stick (lengte 0..1), of nul binnen de dode zone.

@@ -10,6 +10,11 @@ class_name TestRoom
 ##   Gebouwen (base_speed 0: factory, tower, hq) staan op een eigen rij met meer ruimte en
 ##   gebruiken de gebouw-scene; hun base_size telt vanaf een fabriek.
 ## - Een wisselvlak: vlieg eroverheen om naar de volgende factie te gaan.
+## - Links: alle wapens uit de SSOT (data_type weapon_base) verticaal onder elkaar, om op te pakken.
+##   Rechts: alle scheepsmodules (ShipModules: één per element) in een net zo'n rij.
+##   Oppakken en ruilen werkt zoals overal (leeg vak = meteen, vol = F ruilt het gekozen vak).
+##   Oneindige voorraad: na oppakken ligt er weer een (dus 4× dezelfde module kan).
+##   Een nieuw wapen of element in de sheet ligt hier vanzelf ook.
 ## Niets in deze kamer wordt bewaard.
 
 ## Welke facties je kunt kiezen, in deze volgorde. Facties zonder SSOT-rijen worden overgeslagen.
@@ -28,6 +33,18 @@ const BUILDING_HALF_SIZE := 64.0
 const BUILDING_CLEARANCE := 150.0
 const PAD_POSITION := Vector2(1640, 330)
 const PAD_SIZE := Vector2(200, 90)
+## Rijen wapens (links) en modules (rechts): zo ver links/rechts van het midden van de testkamer,
+## binnen de kamer gehouden met SIDE_MARGIN tot de rand.
+const SIDE_OFFSET_X := 1500.0
+const SIDE_MARGIN := 150.0
+## Ruimte tussen twee wapens/modules onder elkaar. Past het niet in de kamer, dan wordt het krapper.
+const SIDE_SPACING := 200.0
+## Ruimte boven de bovenste rij voor de kop ("Wapens" / "Modules").
+const SIDE_HEADER_GAP := 90.0
+## Wat je bij een ruil laat vallen, komt zoveel richting het midden te liggen (naast de voorraad).
+const SIDE_DROP_OFFSET := 140.0
+## De data_type van de wapenrijen in de SSOT.
+const WEAPON_ROW_TYPE := "weapon_base"
 
 var _factions: Array = []
 var _index: int = 0
@@ -71,6 +88,43 @@ func _ready() -> void:
 
 	_build_pad()
 	_update_pad_label()
+
+	_place_column(Ssot.get_ids(WEAPON_ROW_TYPE), -1, "Wapens", false)
+	_place_column(ShipModules.all_ids(), 1, "Modules (Alt + scrollen)", true)
+
+
+# Een rij wapens of modules verticaal onder elkaar. side = -1 links, 1 rechts van het midden.
+# De plekken worden in de kamer uitgerekend (die kan groter zijn dan 1920 × 1080) en dan
+# omgezet naar de eigen plek van de testkamer (die in het midden van de kamer staat).
+func _place_column(ids: Array, side: int, header: String, modules: bool) -> void:
+	if ids.is_empty():
+		return
+	var room_size: Vector2 = RoomBounds.size()
+	var center: Vector2 = position + RoomBounds.BASE_SIZE / 2.0
+	var x: float = clampf(center.x + side * SIDE_OFFSET_X, SIDE_MARGIN, room_size.x - SIDE_MARGIN)
+	# Ruimte onder elkaar: SIDE_SPACING, of krapper als de rij anders niet in de kamer past.
+	var usable: float = maxf(0.0, room_size.y - 2.0 * SIDE_MARGIN - SIDE_HEADER_GAP)
+	var spacing: float = SIDE_SPACING
+	if ids.size() > 1:
+		spacing = minf(SIDE_SPACING, usable / float(ids.size() - 1))
+	var height: float = spacing * (ids.size() - 1)
+	var top: float = clampf(center.y - height / 2.0, SIDE_MARGIN + SIDE_HEADER_GAP, maxf(SIDE_MARGIN + SIDE_HEADER_GAP, room_size.y - SIDE_MARGIN - height))
+
+	var title: Label = Label.new()
+	title.text = header
+	title.size = Vector2(400, 40)
+	title.position = Vector2(x, top - SIDE_HEADER_GAP) - position - Vector2(200, 20)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(title)
+	GameCamera.fit_world_label(title)
+
+	for k in ids.size():
+		var at: Vector2 = Vector2(x, top + k * spacing) - position
+		var pickup: Node = WeaponPickup.spawn_module(self, str(ids[k]), at) if modules else WeaponPickup.spawn(self, str(ids[k]), at)
+		if pickup != null:
+			# Oneindige voorraad; wat je bij een ruil laat vallen komt richting het midden te liggen.
+			pickup.endless = true
+			pickup.drop_offset = Vector2(-side * SIDE_DROP_OFFSET, 0.0)
 
 
 # Zet testobjecten in rijen van PER_ROW naast elkaar, gecentreerd in de kamer.

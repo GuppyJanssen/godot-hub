@@ -52,6 +52,25 @@ static func fire(shooter: Node2D, weapon: SsotWeapon, target_pos: Vector2, muzzl
 	if scene == null or parent == null:
 		return
 	var aim: float = (target_pos - shooter.global_position).angle()
+	# Golfkanon (weapon_type "push"): één duwgolf in plaats van kogels (PushWave).
+	if weapon.is_push:
+		var wave: PushWave = PushWave.new()
+		wave.from_enemy = true
+		wave.shooter = shooter
+		if "faction" in shooter:
+			wave.shooter_faction = str(shooter.faction)
+		wave.damage = weapon.damage
+		wave.damage_type = weapon.damage_type
+		wave.push_force = maxf(0.0, weapon.knockback_force)
+		wave.half_angle = deg_to_rad(maxf(0.0, weapon.spread_degrees))
+		wave.max_range = maxf(1.0, weapon.weapon_range)
+		wave.speed = maxf(1.0, weapon.projectile_speed)
+		wave.size_scale = weapon.size
+		wave.modulate = Color(1.0, 0.55, 0.45)  # vijandgolf iets roder, net als vijandkogels
+		wave.global_position = shooter.global_position
+		wave.global_rotation = aim
+		parent.add_child(wave)
+		return
 	for i in maxi(1, weapon.bullets_per_shot):
 		var bullet = scene.instantiate()
 		bullet.from_enemy = true

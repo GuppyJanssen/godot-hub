@@ -318,6 +318,29 @@ func hit_damage() -> int:
 # --- ONTHOUDEN: de drie functies voor de groep "saveable" ---
 
 # Een kogel heeft geen vaste naam, dus elke kogel krijgt een eigen nummer.
+## Duwgolf van de speler (PushWave, golfkanon): remt deze vijandkogel af of duwt hem weg.
+## 'direction' = van het schip af, 'strength' 0..1: de vliegrichting schuift zoveel naar "weg van het
+## schip". Een kogel die recht op je af komt staat bij 0,5 ongeveer stil en vliegt bij 1 even hard terug.
+## Een kogel gaat nooit langzamer dan MIN_PUSHED_SPEED_FACTOR van zijn snelheid (anders bleef hij
+## eeuwig hangen, want zijn bereik telt alleen afgelegde afstand).
+const MIN_PUSHED_SPEED_FACTOR := 0.15
+
+func push_by_wave(direction: Vector2, strength: float) -> void:
+	if not from_enemy or speed <= 0.0 or not direction.is_finite() or direction == Vector2.ZERO:
+		return
+	var s: float = clampf(strength, 0.0, 1.0)
+	if s <= 0.0:
+		return
+	var away: Vector2 = direction.normalized()
+	var flight: Vector2 = Vector2.from_angle(global_rotation) * speed
+	var pushed: Vector2 = flight.lerp(away * speed, s)
+	var min_speed: float = speed * MIN_PUSHED_SPEED_FACTOR
+	if pushed.length() < min_speed:
+		pushed = away * min_speed
+	speed = pushed.length()
+	global_rotation = pushed.angle()
+
+
 ## Alt fire "detonate": nu ontploffen. Alleen kogels met een explosie; geeft true als het lukte.
 func detonate() -> bool:
 	if _exploded or explosion_radius <= 0.0 or explosion_damage <= 0.0 or not is_inside_tree():

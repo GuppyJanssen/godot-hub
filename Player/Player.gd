@@ -50,6 +50,8 @@ const BODY_LAYER := 4
 const NEUTRAL_LAYER := 2
 const MAX_DRIFT := 1500.0
 
+## Golfkanon: tijd tot een golf weer kogels kan wegduwen (telt alleen als het spel loopt).
+var _bullet_push_cooldown_left: float = 0.0
 ## Tijd tot het schild weer mag laden (na een treffer).
 var _shield_delay_left: float = 0.0
 var _shield_accumulator: float = 0.0
@@ -239,8 +241,9 @@ func _physics_process(delta: float) -> void:
 	# Tegen een asteroïde aan vliegen duwt hem weg (zwaardere bewegen minder).
 	NeutralPopulator.push_neutrals(self, pre_slide, current_accel)
 
-	# 3. Herstel: schild, levens en energie.
+	# 3. Herstel: schild, levens en energie. En de cooldown van kogels wegduwen (golfkanon).
 	_regenerate(delta)
+	_bullet_push_cooldown_left = maxf(0.0, _bullet_push_cooldown_left - delta)
 
 	# 4. Kamergrenzen (Systems/room_bounds.gd).
 	if is_instance_valid(LevelManager):
@@ -324,8 +327,23 @@ func _publish_status() -> void:
 
 # Scrollen bladert door de vakken met een wapen, 1 t/m 4 of de pijltjes/D-pad (boven, rechts, onder,
 # links) kiezen een vak. Het wiel is dan even zichtbaar.
+# Scheepsmodules (zie ShipModules): Alt of L1 vasthouden = modulemodus. Dan kiezen 1-4 / de pijltjes /
+# de D-pad een modulevak (nog een keer hetzelfde vak = aan/uit), en G / vierkantje dropt de gekozen module.
+# Alt + scrollen bladert door de modules. Het wiel toont dan de modules.
 func _unhandled_input(event: InputEvent) -> void:
+	if InputDevice.is_module_drop(event):
+		drop_selected_module()
+		get_viewport().set_input_as_handled()
+		return
+	if InputDevice.is_module_modifier_press(event):
+		on_modules_changed()  # Alt / L1 net ingedrukt: laat de modules even zien (niet afgehandeld)
+	var modules_mode: bool = InputDevice.module_modifier_held()
 	var arrow_slot: int = InputDevice.weapon_slot_for(event)
+	if arrow_slot >= 0 and modules_mode:
+		RunState.press_module_slot(arrow_slot)
+		on_modules_changed()
+		get_viewport().set_input_as_handled()
+		return
 	if arrow_slot >= 0:
 		RunState.select_weapon_slot(arrow_slot)
 		on_weapons_changed()
@@ -333,6 +351,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var mouse_event: InputEventMouseButton = event as InputEventMouseButton
 	if mouse_event != null and mouse_event.pressed:
+		var scroll: int = 0
+		if mouse_event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			scroll = 1
+		elif mouse_event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			scroll = -1
+		# Zijwaarts scrollen (kantelwiel) met Alt telt ook.
+		if mouse_event.button_index == MOUSE_BUTTON_WHEEL_RIGHT:
+			scroll = 1 if mouse_event.alt_pressed else 0
+		elif mouse_event.button_index == MOUSE_BUTTON_WHEEL_LEFT:
+			scroll = -1 if mouse_event.alt_pressed else 0
+		if scroll != 0 and mouse_event.alt_pressed:
+			RunState.cycle_module(scroll)
+			on_modules_changed()
+			get_viewport().set_input_as_handled()
+			return
 		if mouse_event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			RunState.cycle_weapon(1)
 			on_weapons_changed()
@@ -345,10 +378,34 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key_event: InputEventKey = event as InputEventKey
 	if key_event != null and key_event.pressed and not key_event.echo:
 		var slot: int = WEAPON_SLOT_KEYS.find(key_event.keycode)
-		if slot >= 0:
+		if slot >= 0 and modules_mode:
+			RunState.press_module_slot(slot)
+			on_modules_changed()
+			get_viewport().set_input_as_handled()
+		elif slot >= 0:
 			RunState.select_weapon_slot(slot)
 			on_weapons_changed()
 			get_viewport().set_input_as_handled()
+
+
+## Na een moduleswissel, een nieuwe module of een ruil: toon het wiel met de modules.
+## (Er hoeft niets herladen te worden: elke kogel kijkt zelf welke modules aan staan.)
+func on_modules_changed() -> void:
+	if is_instance_valid(_weapon_wheel):
+		_weapon_wheel.show_wheel(true)
+
+
+## Laat de gekozen module op de grond vallen, waar het schip nu is. Je kunt hem weer oppakken
+## (eerst even wegvliegen en terugkomen: zie WeaponPickup.PICKUP_DELAY).
+func drop_selected_module() -> void:
+	var module_id: String = RunState.remove_selected_module()
+	if module_id == "":
+		return
+	var pickup: Node2D = WeaponPickup.spawn_module(get_tree().current_scene, module_id, global_position) as Node2D
+	if pickup != null:
+		pickup.global_position = global_position
+	print("MODULE: ", module_id, " gedropt.")
+	on_modules_changed()
 
 
 ## Laadt de stats van het huidige wapen opnieuw (bijvoorbeeld na een F1-instelling of skill).
@@ -390,6 +447,9 @@ func _load_weapon_stats(weapon_key: String) -> void:
 		"knockback_force": w.knockback_force,
 		"explosion_damage": w.explosion_damage,
 		"explosion_radius": w.explosion_radius,
+		"is_push": 1.0 if w.is_push else 0.0,
+		"bullet_push": w.bullet_push,
+		"bullet_push_cooldown": w.bullet_push_cooldown,
 	}
 	# F1 Weapon Mode: 1 = altijd auto, 2 = altijd semi, 0 = wat het wapen in de SSOT heeft.
 	if Game.debug_weapon_mode == 1:
@@ -423,6 +483,12 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 	var muzzles: int = 1 if single else (Game.debug_muzzle_count if Game.debug_muzzle_count > 0 else maxi(1, int(current_weapon_stats.get("muzzle_count", 1))))
 	var side: Vector2 = global_transform.y.normalized()
 
+	# Golfkanon (weapon_type "push"): één waaier van duwkracht in plaats van kogels.
+	var is_push: bool = float(current_weapon_stats.get("is_push", 0.0)) == 1.0
+	if is_push:
+		_fire_push_wave(dmg, speed_mult, range_mult, size_mult)
+		bullets_to_spawn = 0  # geen kogels; de rest (energie, wachttijd) gaat gewoon door
+
 	for shot in range(bullets_to_spawn * muzzles):
 		var i: int = shot % bullets_to_spawn
 		var m: int = floori(float(shot) / bullets_to_spawn)
@@ -439,7 +505,8 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 		# Vóór add_child, want de kogel rekent in _ready verder.
 		bullet.speed = float(current_weapon_stats.get("bullet_speed", bullet.speed)) * speed_mult
 		bullet.weapon_id = Game.active_weapon_key
-		bullet.damage_type = str(current_weapon_stats.get("damage_type", ""))
+		# De gekozen scheepsmodule kan per kogel een element toevoegen (ShipModules.roll).
+		bullet.damage_type = ShipModules.roll(str(current_weapon_stats.get("damage_type", "")))
 		bullet.size_scale = float(current_weapon_stats.get("size_multiplier", 1.0)) * size_mult
 		bullet.damage = dmg
 		var base_range: float = float(current_weapon_stats.get("weapon_range", -1.0))
@@ -473,6 +540,33 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 
 	await get_tree().create_timer(fire_rate).timeout
 	can_fire = true
+
+
+## Golfkanon: één PushWave vanaf het schip, in de kijkrichting. De scheepsmodules rollen één keer:
+## de hele golf heeft één element. Waarden uit current_weapon_stats (SSOT + skills + milestones);
+## de F1-vermenigvuldigers voor schade, bereik, snelheid en grootte gelden ook (net als bij kogels).
+func _fire_push_wave(dmg: float, speed_mult: float, range_mult: float, size_mult: float) -> void:
+	var wave: PushWave = PushWave.new()
+	# Kogels wegduwen (milestones van de golfkanon) gaat pas weer na de cooldown; de golf zelf
+	# (vijanden duwen) werkt altijd.
+	var bullet_push: float = clampf(float(current_weapon_stats.get("bullet_push", 0.0)), 0.0, 1.0)
+	if bullet_push > 0.0 and _bullet_push_cooldown_left <= 0.0:
+		wave.bullet_push = bullet_push
+		_bullet_push_cooldown_left = maxf(0.0, float(current_weapon_stats.get("bullet_push_cooldown", 0.0)))
+	var debug_damage: float = Game.debug_damage_multiplier if Game.debug_damage_multiplier > 0.0 else 1.0
+	var debug_range: float = Game.debug_range_multiplier if Game.debug_range_multiplier > 0.0 else 1.0
+	var debug_speed: float = Game.debug_bullet_speed_multiplier if Game.debug_bullet_speed_multiplier > 0.0 else 1.0
+	var debug_size: float = Game.debug_bullet_size_multiplier if Game.debug_bullet_size_multiplier > 0.0 else 1.0
+	wave.damage = dmg * debug_damage
+	wave.damage_type = ShipModules.roll(str(current_weapon_stats.get("damage_type", "")))
+	wave.push_force = maxf(0.0, float(current_weapon_stats.get("knockback_force", 0.0)))
+	wave.half_angle = deg_to_rad(maxf(0.0, float(current_weapon_stats.get("bullet_spread", 0.0))))
+	wave.max_range = maxf(1.0, float(current_weapon_stats.get("weapon_range", 250.0))) * range_mult * debug_range
+	wave.speed = maxf(1.0, float(current_weapon_stats.get("bullet_speed", 600.0))) * speed_mult * debug_speed
+	wave.size_scale = float(current_weapon_stats.get("size_multiplier", 1.0)) * size_mult * debug_size
+	wave.global_position = global_position
+	wave.global_rotation = global_rotation
+	get_tree().current_scene.add_child(wave)
 
 
 ## Wapen-energie afschrijven buiten een schot om (alt fire beam). amount mag een kommagetal zijn:

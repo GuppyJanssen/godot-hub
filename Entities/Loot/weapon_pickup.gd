@@ -8,6 +8,16 @@ class_name WeaponPickup
 ## - Een opgepakt wapen wordt meteen gekozen.
 ## - Een wapen dat je al hebt, pak je niet nog een keer op.
 ## De kamer onthoudt waar een wapen ligt (groep "saveable"), net als loot.
+##
+## SCHEEPSMODULES (ShipModules) gebruiken hetzelfde script en dezelfde scene: is_module = true.
+## Dan gaat alles via de modulevakken (RunState.module_slots) in plaats van de wapenvakken,
+## heeft het blokje de kleur van de module, en staat er "Module:" voor de naam.
+## weapon_id is dan het module-id (bijvoorbeeld "damage_heat"). Dezelfde module mag je vaker hebben,
+## dus "Heb je al" geldt alleen voor wapens.
+##
+## endless (testkamer): na oppakken ligt er meteen weer een nieuwe op dezelfde plek, zodat je bijvoorbeeld
+## 4× dezelfde module kunt pakken. Wat je bij een ruil laat vallen, komt dan op drop_offset ernaast
+## te liggen (anders ligt het precies op de voorraad).
 
 const SCENE_PATH := "res://Entities/Loot/weapon_pickup.tscn"
 ## De gebruik-knop (voorlopig F).
@@ -16,6 +26,13 @@ const SWAP_KEY := KEY_F
 const PICKUP_DELAY := 0.6
 
 var weapon_id: String = ""
+## true = dit is een scheepsmodule, geen wapen. Zet dit vóór add_child (spawn_module doet dat).
+var is_module: bool = false
+## Testkamer: oneindige voorraad (zie boven). Zet dit vóór add_child.
+var endless: bool = false
+var drop_offset: Vector2 = Vector2.ZERO
+## Kleur van een module-blokje (alleen uiterlijk, geen balanswaarde).
+const MODULE_COLOR := Color(0.3, 0.85, 1.0, 1.0)
 var _player_inside: Node2D = null
 var _delay: float = PICKUP_DELAY
 var _swap_key_was_down: bool = true
@@ -31,6 +48,21 @@ static func spawn(parent: Node, id: String, at: Vector2) -> Node:
 		return null
 	var pickup: Node = scene.instantiate()
 	pickup.weapon_id = id
+	pickup.position = at
+	parent.add_child(pickup)
+	return pickup
+
+
+## Maakt een scheepsmodule op de grond (zelfde scene als een wapen). Geeft hem terug.
+static func spawn_module(parent: Node, id: String, at: Vector2) -> Node:
+	if not ShipModules.is_module(id):
+		return null
+	var scene: PackedScene = load(SCENE_PATH)
+	if scene == null or not is_instance_valid(parent):
+		return null
+	var pickup: Node = scene.instantiate()
+	pickup.weapon_id = id
+	pickup.is_module = true
 	pickup.position = at
 	parent.add_child(pickup)
 	return pickup
@@ -100,49 +132,87 @@ func _is_player(body: Node) -> bool:
 
 
 func _try_pickup(swap: bool) -> void:
-	if weapon_id == "" or RunState.has_weapon(weapon_id):
+	if weapon_id == "" or _already_have():
 		_refresh_labels()
 		return
 	# Een leeg vak? Dan meteen oppakken.
-	if RunState.add_weapon(weapon_id) >= 0:
-		print("WAPEN: ", weapon_id, " opgepakt.")
+	var slot: int = RunState.add_module(weapon_id) if is_module else RunState.add_weapon(weapon_id)
+	if slot >= 0:
+		print("MODULE: " if is_module else "WAPEN: ", weapon_id, " opgepakt.")
 		_tell_player()
+		_restock()
 		queue_free()
 		return
 	if not swap:
 		_refresh_labels()
 		return
-	# Alles vol: ruil met het wapen dat de speler nu vasthoudt.
-	var dropped: String = RunState.replace_selected_weapon(weapon_id)
+	# Alles vol: ruil met het wapen (of de module) dat de speler nu gekozen heeft.
+	var dropped: String = RunState.replace_selected_module(weapon_id) if is_module else RunState.replace_selected_weapon(weapon_id)
 	if dropped == "":
 		_refresh_labels()
 		return
-	print("WAPEN: ", dropped, " geruild voor ", weapon_id, ".")
-	var new_pickup: Node = spawn(get_parent(), dropped, position)
+	print("MODULE: " if is_module else "WAPEN: ", dropped, " geruild voor ", weapon_id, ".")
+	var drop_at: Vector2 = position + (drop_offset if endless else Vector2.ZERO)
+	var new_pickup: Node = spawn_module(get_parent(), dropped, drop_at) if is_module else spawn(get_parent(), dropped, drop_at)
 	if new_pickup != null:
 		new_pickup._delay = PICKUP_DELAY
 	_tell_player()
+	_restock()
 	queue_free()
+
+
+## Testkamer: een nieuwe op dezelfde plek. Pas oppakbaar als je er opnieuw overheen vliegt.
+## Uitgesteld toevoegen (call_deferred): dit kan midden in een botsingssignaal gebeuren, en dan mag
+## Godot geen nieuwe Area2D in de wereld zetten.
+func _restock() -> void:
+	var parent: Node = get_parent()
+	if not endless or not is_instance_valid(parent):
+		return
+	var scene: PackedScene = load(SCENE_PATH)
+	if scene == null:
+		return
+	var copy: Node = scene.instantiate()
+	copy.weapon_id = weapon_id
+	copy.is_module = is_module
+	copy.endless = true
+	copy.drop_offset = drop_offset
+	copy.position = position
+	parent.add_child.call_deferred(copy)
+
+
+func _already_have() -> bool:
+	# Modules mag je vaker hebben (4× dezelfde = 100%).
+	return false if is_module else RunState.has_weapon(weapon_id)
+
+
+func _display_name(id: String) -> String:
+	if is_module:
+		return ShipModules.display_name(id)
+	return Ssot.get_text(id, "ingame_name", id)
 
 
 func _tell_player() -> void:
 	var player: Node = Game.active_player
-	if is_instance_valid(player) and player.has_method("on_weapons_changed"):
-		player.on_weapons_changed()
+	var method: String = "on_modules_changed" if is_module else "on_weapons_changed"
+	if is_instance_valid(player) and player.has_method(method):
+		player.call(method)
 
 
 func _refresh_labels(message: String = "") -> void:
+	var block: ColorRect = get_node_or_null("ColorRect") as ColorRect
+	if block != null and is_module:
+		block.color = MODULE_COLOR
 	if is_instance_valid(name_label):
-		name_label.text = Ssot.get_text(weapon_id, "ingame_name", weapon_id)
+		name_label.text = ("Module: " if is_module else "") + _display_name(weapon_id)
 	if not is_instance_valid(hint_label):
 		return
 	var text: String = message
 	if text == "" and _player_inside != null:
-		if RunState.has_weapon(weapon_id):
+		if _already_have():
 			text = "Heb je al"
 		else:
-			var current: String = RunState.selected_weapon()
-			text = "F: ruil met " + Ssot.get_text(current, "ingame_name", current)
+			var current: String = RunState.selected_module() if is_module else RunState.selected_weapon()
+			text = "F: ruil met " + _display_name(current)
 	hint_label.text = text
 	hint_label.visible = text != ""
 
@@ -150,15 +220,25 @@ func _refresh_labels(message: String = "") -> void:
 # --- ONTHOUDEN: de drie functies voor de groep "saveable" ---
 
 func get_run_id() -> String:
-	return "weapon_" + str(get_instance_id())
+	return ("module_" if is_module else "weapon_") + str(get_instance_id())
 
 
 func get_run_state() -> Dictionary:
-	return {"weapon_id": weapon_id, "x": global_position.x, "y": global_position.y}
+	return {"weapon_id": weapon_id, "module": is_module, "x": global_position.x, "y": global_position.y}
 
 
 func apply_run_state(data: Dictionary) -> void:
-	weapon_id = str(data.get("weapon_id", weapon_id))
+	# Alleen wapens en modules die echt in de SSOT staan (een aangepaste save kan van alles bevatten).
+	var saved_id: String = str(data.get("weapon_id", weapon_id))
+	var saved_module: bool = bool(data.get("module", false))
+	if saved_module and not ShipModules.is_module(saved_id):
+		queue_free()
+		return
+	if not saved_module and not Ssot.has_row(saved_id):
+		queue_free()
+		return
+	is_module = saved_module
+	weapon_id = saved_id
 	global_position = Vector2(float(data.get("x", 0.0)), float(data.get("y", 0.0)))
 	_delay = 0.0
 	_refresh_labels()
