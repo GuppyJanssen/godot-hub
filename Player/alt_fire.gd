@@ -7,7 +7,7 @@ class_name AltFire
 ##     charge            vasthouden = opladen, loslaten = één zware kogel (railgun)
 ##     charge_range      idem, maar vooral verder en zonder spreiding (zuursproeier)
 ##     charge_big        kort opladen, één hele grote kogel, lange cooldown (stuiterbal)
-##     detonate          al je eigen kogels van dit wapen ontploffen nu (sticky orb bomb)
+##     detonate          al je eigen kogels van dit wapen ontploffen nu (orb bomb, sticky orb bomb)
 ##     beam              nog niet gebouwd: doet niets
 ##   alt_fire_settings   getallen als "naam:waarde/naam:waarde", bijvoorbeeld "charge_time:1.5/damage:3"
 ##     charge_time       seconden tot helemaal opgeladen
