@@ -29,6 +29,13 @@ class_name RoomPopulator
 ## staat op de ene helft, de aanvaller op de andere (links/rechts of boven/onder, uit de seed). Ze
 ## vechten onderling (TargetPicker), maar de speler gaat voor. Op de oorlogskaart (F2) hebben
 ## fronten een eigen kleur. AANNAME: welke helft is nog willekeurig; later de kant van het eigen gebied.
+##
+## FRONTEN (Daan, 4 dec 2026): een front is geen aparte kamer. Elke bestaande kamer wordt een front
+## zodra een uitbreidende factie hem aanvalt, ook als de speler hem al eerder zag zonder front (de
+## bezetting blijft dan staan, de aanvaller komt erbij). Aan het front produceren de fabrieken van
+## BEIDE facties volgens front_factory_unit_total (world, standaard -1 = eindeloos). Die tonen een
+## rood pulserende ring met ∞ en moeten kapot voor de speler weg kan (FactoryIndicator).
+## Een front blijft een front tot de speler de kamer leegmaakt.
 
 const FACTORY_SCENE := "res://Entities/Spawners/factory.tscn"
 const UNIT_SCENE := "res://Entities/Objects/test_body.tscn"
@@ -43,6 +50,7 @@ const DEFAULTS := {
 	"room_center_free_radius": 220.0,
 	"room_commando_chance": 0.0,
 	"room_commando_double_chance": 0.0,
+	"front_factory_unit_total": -1.0,
 }
 
 ## Waar fabrieken mogen staan: de kamer (RoomBounds.size) met deze rand, met afstand tot elkaar en tot het midden.
@@ -99,9 +107,23 @@ static func populate(parent: Node, ring: int, room_index: int) -> void:
 		second = str(saved_second)
 		if not _is_known_faction(second) or second == owner:
 			second = ""
-	else:
+	# Nog geen front, maar valt een factie de kamer nu aan? Dan wordt hij nu een front.
+	# late_front: de bezitter stond hier al zonder front; zijn fabrieken blijven op hun plek
+	# (zelfde plekken = zelfde run-id's, anders zou hij dubbel in de kamer komen).
+	# Ook na een herstart: een kamer die ooit "laat" front werd, blijft zo geteld (pop_late_front).
+	var late_front: bool = saved_second != null and bool(RunState.get_room_change(ring, room_index, "pop_late_front", false))
+	if second == "":
 		second = _pick_second(war, ring, room_index, owner)
-	var second_count: int = maxi(0, roundi(rng.randi_range(low, high) * fill)) if second != "" else 0
+		if second != "" and saved_second != null:
+			late_front = true
+			print("KAMER: ring ", ring, " kamer ", room_index, " is nu een front (factie ", second, " valt aan).")
+	# Bij een laat front gebruikt de aanvaller een eigen random-generator: zo blijven de trekkingen
+	# van de bezitter precies gelijk aan vroeger (zelfde plekken en run-id's).
+	var second_rng: RandomNumberGenerator = rng
+	if late_front:
+		second_rng = RandomNumberGenerator.new()
+		second_rng.seed = RunState.room_seed(ring, room_index, gen) ^ 0x5F3759DF
+	var second_count: int = maxi(0, roundi(second_rng.randi_range(low, high) * fill)) if second != "" else 0
 	# Welke helft voor wie: true = links/rechts, false = boven/onder; owner_first = bezitter links/boven.
 	var split_x: bool = rng.randf() < 0.5
 	var owner_first: bool = rng.randf() < 0.5
@@ -110,6 +132,7 @@ static func populate(parent: Node, ring: int, room_index: int) -> void:
 	RunState.set_room_change(ring, room_index, "pop_gen", gen)
 	RunState.set_room_change(ring, room_index, "pop_count", count)
 	RunState.set_room_change(ring, room_index, "pop_second", second)
+	RunState.set_room_change(ring, room_index, "pop_late_front", late_front and second != "")
 
 	var scene: PackedScene = load(FACTORY_SCENE)
 	if scene == null:
@@ -120,13 +143,15 @@ static func populate(parent: Node, ring: int, room_index: int) -> void:
 	var grunts: int = maxi(1, roundi(_setting("room_grunts_per_factory")))
 	var heavies: int = maxi(1, roundi(_setting("room_heavies_per_factory")))
 	var placed: Array[Vector2] = []
-	var owner_area: Rect2 = _area() if second == "" else _half(split_x, owner_first)
-	_place(parent, scene, rng, owner, count, owner_area, placed, heavy_chance, grunts, heavies)
+	var owner_area: Rect2 = _area() if second == "" or late_front else _half(split_x, owner_first)
+	# Front: alle fabrieken in deze kamer krijgen de front-voorraad (standaard eindeloos).
+	var front_total: int = _front_total() if second != "" else 0
+	_place(parent, scene, rng, owner, count, owner_area, placed, heavy_chance, grunts, heavies, front_total)
 	_place_commandos(parent, rng, owner, owner_area, placed, "%d_%d_%d" % [ring, room_index, gen], fill)
 	if second != "":
 		var second_area: Rect2 = _half(split_x, not owner_first)
-		_place(parent, scene, rng, second, second_count, second_area, placed, heavy_chance, grunts, heavies)
-		_place_commandos(parent, rng, second, second_area, placed, "%d_%d_%d" % [ring, room_index, gen], fill)
+		_place(parent, scene, second_rng, second, second_count, second_area, placed, heavy_chance, grunts, heavies, front_total)
+		_place_commandos(parent, second_rng, second, second_area, placed, "%d_%d_%d" % [ring, room_index, gen], fill)
 
 	print("KAMER: ring ", ring, " kamer ", room_index, " = factie ", owner, ", ", count, " fabriek(en)",
 			(", plus factie %s met %d fabriek(en)" % [second, second_count]) if second != "" else "",
@@ -147,8 +172,10 @@ static func _forget_old_factories(ring: int, room_index: int) -> void:
 
 
 ## Zet 'amount' fabrieken van 'faction' neer binnen 'area'.
+## front_total: 0 = geen front (gewone voorraad), anders de voorraad aan het front (-1 = eindeloos).
 static func _place(parent: Node, scene: PackedScene, rng: RandomNumberGenerator, faction: String, amount: int,
-		area: Rect2, placed: Array[Vector2], heavy_chance: float, grunts: int, heavies: int) -> void:
+		area: Rect2, placed: Array[Vector2], heavy_chance: float, grunts: int, heavies: int,
+		front_total: int = 0) -> void:
 	for k in amount:
 		var pos: Vector2 = _free_spot(rng, placed, area)
 		placed.append(pos)
@@ -161,7 +188,8 @@ static func _place(parent: Node, scene: PackedScene, rng: RandomNumberGenerator,
 		var factory: Node = scene.instantiate()
 		factory.faction = faction
 		factory.spawn_unit_type = "heavy" if heavy else "light"
-		factory.total_enemies_to_spawn = _units_per_factory(faction, "heavy" if heavy else "light", heavies if heavy else grunts)
+		factory.total_enemies_to_spawn = front_total if front_total != 0 \
+				else _units_per_factory(faction, "heavy" if heavy else "light", heavies if heavy else grunts)
 		factory.position = pos
 		parent.add_child(factory)
 
@@ -213,6 +241,15 @@ static func _units_per_factory(faction: String, unit_type: String, fallback: int
 		return fallback
 	var total: int = roundi(Ssot.get_number(row, "factory_unit_total", float(fallback)))
 	if total == -1:
+		return -1
+	return clampi(total, 1, 200)
+
+
+## Voorraad van een fabriek aan het front (world front_factory_unit_total): -1 = eindeloos,
+## anders 1 t/m 200. 0 of ongeldig = eindeloos.
+static func _front_total() -> int:
+	var total: int = roundi(_setting("front_factory_unit_total"))
+	if total == -1 or total == 0:
 		return -1
 	return clampi(total, 1, 200)
 

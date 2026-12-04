@@ -54,6 +54,10 @@ static var _empty_cached: bool = false
 var _empty_check_left: float = 0.0
 var _room_was_empty: bool = false
 var _indicator: Node2D = null
+## Klaar met produceren: de fabriek is grijs gemaakt (één keer).
+var _shown_done: bool = false
+## Grijstint van een fabriek die klaar is: puur beeld, daarom niet in de SSOT.
+const DONE_TINT := Color(0.45, 0.45, 0.45, 1.0)
 
 # Interne variabelen
 var spawner_current_health: float = 150.0
@@ -235,6 +239,8 @@ func apply_run_state(data: Dictionary) -> void:
 func _physics_process(delta: float) -> void:
 	if shield != null and not is_destroyed:
 		shield.update(delta)
+	if not _shown_done and produces_units() and not is_destroyed and not blocks_exit():
+		_show_done()
 	if is_destroyed or passive or not is_instance_valid(spawn_timer) or spawn_timer.is_stopped():
 		return
 	# Niet elk frame: een paar keer per seconde kijken of de kamer leeg is geworden (of weer niet).
@@ -306,6 +312,14 @@ static func exit_blockers(tree: SceneTree) -> int:
 		if is_instance_valid(node) and node.has_method("blocks_exit") and node.blocks_exit():
 			count += 1
 	return count
+
+
+## Klaar met produceren: de factiekleur gaat over in grijs (de ring toont ZZzzz).
+func _show_done() -> void:
+	_shown_done = true
+	var c: Color = EnemyStats.color(faction)
+	var grey: float = (c.r + c.g + c.b) / 3.0
+	modulate = Color(grey, grey, grey, c.a) * DONE_TINT
 
 
 func _create_indicator() -> void:
