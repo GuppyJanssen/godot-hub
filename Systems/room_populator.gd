@@ -76,6 +76,9 @@ static func populate(parent: Node, ring: int, room_index: int) -> void:
 			# Leeggemaakt en daarna opnieuw ingenomen: nieuwe bezetting.
 			gen += 1
 			RunState.unmark_cleared(ring, room_index)
+			# Fabrieken die bij het leegmaken bleven staan (ze waren klaar, Daan 4 dec) horen bij de
+			# oude bezetting: niet meer terugzetten, de nieuwe bezetting zet haar eigen fabrieken neer.
+			_forget_old_factories(ring, room_index)
 	if owner == "":
 		return
 
@@ -128,6 +131,19 @@ static func populate(parent: Node, ring: int, room_index: int) -> void:
 	print("KAMER: ring ", ring, " kamer ", room_index, " = factie ", owner, ", ", count, " fabriek(en)",
 			(", plus factie %s met %d fabriek(en)" % [second, second_count]) if second != "" else "",
 			" (generatie ", gen, ").")
+
+
+## Haalt de bewaarde fabrieken (run-id begint met "Spawner_") uit de momentopname van deze kamer.
+static func _forget_old_factories(ring: int, room_index: int) -> void:
+	var units: Dictionary = RunState.get_saved_units(ring, room_index)
+	if units.is_empty():
+		return
+	var kept: Dictionary = {}
+	for unit_id in units:
+		if not str(unit_id).begins_with("Spawner_"):
+			kept[unit_id] = units[unit_id]
+	if kept.size() != units.size():
+		RunState.save_room_snapshot(ring, room_index, kept)
 
 
 ## Zet 'amount' fabrieken van 'faction' neer binnen 'area'.

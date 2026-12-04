@@ -40,6 +40,21 @@ class_name EnemySpawner
 ## Per factie, voor alle fabrieken in de kamer (static, wordt bij een kamerwissel vanzelf oud).
 static var _alert_until: Dictionary = {}
 
+## UITGANG EN LEGE KAMER (Daan, 4 dec 2026):
+## - Gebouwen hoeven niet kapot om de kamer uit te kunnen. Alleen een fabriek die nog units gaat
+##   maken houdt de deuren dicht (blocks_exit). Een fabriek met een voorraad kun je uitzitten;
+##   een eindeloze fabriek (factory_unit_total = -1) stopt nooit en moet dus kapot.
+## - Zijn er geen units meer in de kamer, dan produceert een fabriek factory_empty_room_boost
+##   keer zo snel (SSOT world, standaard 3), zodat uitzitten niet eeuwig duurt.
+## - Boven elke producerende fabriek staat een FactoryIndicator (ring + getal, of rood ∞).
+const EMPTY_CHECK_SECONDS := 0.25
+## Of de kamer nu zonder units is: één keer per physics-frame bepaald, gedeeld door alle fabrieken.
+static var _empty_frame: int = -1
+static var _empty_cached: bool = false
+var _empty_check_left: float = 0.0
+var _room_was_empty: bool = false
+var _indicator: Node2D = null
+
 # Interne variabelen
 var spawner_current_health: float = 150.0
 var enemies_spawned_count: int = 0
@@ -65,6 +80,7 @@ func _ready() -> void:
 	add_to_group("targets")
 	if not passive:
 		add_to_group("saveable")  # deze fabriek wil onthouden worden (zie game_room.gd)
+		add_to_group("factories")  # game_room.gd telt hiermee welke fabrieken de uitgang dicht houden
 	# Hitbox passend bij de sprite (vóór de grootte uit de SSOT).
 	SpriteFit.fit(self)
 	# Levens van de fabriek uit de SSOT (rij unit_factory, plus de factie-modifier).
@@ -125,6 +141,7 @@ func _ready() -> void:
 		queue_free()
 		return
 	visible = true
+	_create_indicator()
 		
 	# Stond deze fabriek er al toen je de kamer verliet? Zet dan zijn HP en zijn teller terug.
 	# De grunts die nog leefden, zet de kamer zelf terug (zie game_room.gd).
@@ -172,7 +189,38 @@ func get_run_state() -> Dictionary:
 		"count": enemies_spawned_count,
 		"timer_left": timer_left,
 		"shield": shield.current if shield != null else 0.0,
+		# Wie en waar: nodig om een fabriek terug te zetten die niet opnieuw door de RoomPopulator
+		# wordt neergezet (een leeggemaakte kamer met een fabriek die klaar was, Daan 4 dec).
+		"faction": faction,
+		"unit_type": spawn_unit_type,
+		"building": building_type,
+		"total": total_enemies_to_spawn,
+		"x": int(global_position.x),
+		"y": int(global_position.y),
 	}
+
+
+## Wordt door game_room.gd aangeroepen VOORDAT een bewaarde fabriek de kamer in gaat, zodat _ready
+## meteen de juiste factie, het type en de plek heeft (en daarmee dezelfde run-id).
+## Veiligheid: alles uit de save wordt gecontroleerd; een onbekende factie of een raar type
+## valt terug op de standaard van de scene.
+func prepare_from_run_state(data: Dictionary) -> void:
+	var f: String = str(data.get("faction", faction))
+	if RoomPopulator._is_known_faction(f):
+		faction = f
+	var u: String = str(data.get("unit_type", spawn_unit_type))
+	if u in ["light", "heavy", "medium"]:
+		spawn_unit_type = u
+	var b: String = str(data.get("building", building_type))
+	if b.length() <= 24 and b.is_valid_identifier():
+		building_type = b
+	total_enemies_to_spawn = clampi(int(SaveSystem._safe_float(data.get("total", total_enemies_to_spawn))), -1, 200)
+	if total_enemies_to_spawn == 0:
+		total_enemies_to_spawn = 1
+	var area: Rect2 = Rect2(Vector2.ZERO, RoomBounds.size())
+	position = Vector2(
+		clampf(roundf(SaveSystem._safe_float(data.get("x", position.x))), area.position.x, area.end.x),
+		clampf(roundf(SaveSystem._safe_float(data.get("y", position.y))), area.position.y, area.end.y))
 
 
 # Zet de bewaarde gegevens terug.
@@ -187,6 +235,90 @@ func apply_run_state(data: Dictionary) -> void:
 func _physics_process(delta: float) -> void:
 	if shield != null and not is_destroyed:
 		shield.update(delta)
+	if is_destroyed or passive or not is_instance_valid(spawn_timer) or spawn_timer.is_stopped():
+		return
+	# Niet elk frame: een paar keer per seconde kijken of de kamer leeg is geworden (of weer niet).
+	_empty_check_left -= delta
+	if _empty_check_left > 0.0:
+		return
+	_empty_check_left = EMPTY_CHECK_SECONDS
+	var empty: bool = _room_has_no_units()
+	if empty == _room_was_empty:
+		return
+	# De lege-kamer-boost gaat aan of uit: de klok die nog loopt schaalt mee.
+	var old_interval: float = _interval_for(_room_was_empty)
+	_room_was_empty = empty
+	var new_interval: float = _interval_for(empty)
+	if old_interval > 0.0 and spawn_timer.time_left > 0.0:
+		spawn_timer.start(maxf(0.05, spawn_timer.time_left * new_interval / old_interval))
+
+
+## Zijn er geen units (van welke factie dan ook) meer in de kamer? Eén telling per physics-frame,
+## gedeeld door alle fabrieken (scheelt werk bij veel fabrieken).
+func _room_has_no_units() -> bool:
+	var frame: int = Engine.get_physics_frames()
+	if frame != _empty_frame:
+		_empty_frame = frame
+		_empty_cached = get_tree().get_nodes_in_group("enemies").is_empty()
+	return _empty_cached
+
+
+# --- UITGANG: wat game_room.gd en FactoryIndicator vragen ---
+
+## Maakt dit gebouw units? Alleen een fabriek (building_type "factory") en geen testfabriek.
+func produces_units() -> bool:
+	return not passive and building_type == "factory"
+
+
+## Stopt deze fabriek nooit (factory_unit_total = -1)?
+func is_endless() -> bool:
+	return total_enemies_to_spawn == -1
+
+
+## Hoeveel units maakt deze fabriek nog? -1 = eindeloos.
+func units_left() -> int:
+	if is_endless():
+		return -1
+	return maxi(0, total_enemies_to_spawn - enemies_spawned_count)
+
+
+## Houdt deze fabriek de deuren dicht? Ja zolang hij nog units gaat maken (eindeloos: altijd).
+func blocks_exit() -> bool:
+	if is_destroyed or not produces_units() or is_queued_for_deletion():
+		return false
+	return is_endless() or units_left() > 0
+
+
+## Hoe ver de klok tot de volgende unit is (0 = net begonnen, 1 = nu). 0 als er geen klok loopt.
+func next_unit_progress() -> float:
+	if not is_instance_valid(spawn_timer) or spawn_timer.is_stopped() or spawn_timer.wait_time <= 0.0:
+		return 0.0
+	return clampf(1.0 - spawn_timer.time_left / spawn_timer.wait_time, 0.0, 1.0)
+
+
+## Hoeveel fabrieken en units houden de uitgang van de kamer nu dicht? Units (groep "enemies")
+## tellen altijd; gebouwen alleen als het een fabriek is die nog produceert (Daan, 4 dec 2026).
+static func exit_blockers(tree: SceneTree) -> int:
+	if tree == null:
+		return 0
+	var count: int = tree.get_nodes_in_group("enemies").size()
+	for node in tree.get_nodes_in_group("factories"):
+		if is_instance_valid(node) and node.has_method("blocks_exit") and node.blocks_exit():
+			count += 1
+	return count
+
+
+func _create_indicator() -> void:
+	if not produces_units() or is_instance_valid(_indicator):
+		return
+	var parent: Node = get_parent()
+	if parent == null:
+		return
+	var ring: FactoryIndicator = FactoryIndicator.new()
+	parent.add_child(ring)
+	var size: float = maxf(0.1, EnemyStats.value(faction, building_type, "size", 1.0))
+	ring.setup(self, BUILDING_RADIUS * size)
+	_indicator = ring
 
 
 ## Een unit van 'for_faction' meldt activiteit (alarm, gevecht): de boost gaat (opnieuw) in.
@@ -199,8 +331,19 @@ static func signal_activity(for_faction: String) -> void:
 
 ## De tijd tussen twee keer produceren, met de boost als die loopt.
 func _current_interval() -> float:
-	var boost: float = clampf(Ssot.get_number("world", "factory_alert_boost", 1.0), 1.0, 10.0)
-	if boost > 1.0 and Time.get_ticks_msec() < int(_alert_until.get(faction, 0)):
+	return _interval_for(_room_was_empty)
+
+
+## Tijd tussen twee keer produceren. Twee boosts kunnen gelden: alarm (factory_alert_boost) en
+## lege kamer (factory_empty_room_boost); de grootste telt, ze stapelen niet.
+func _interval_for(room_empty: bool) -> float:
+	var boost: float = 1.0
+	var alert: float = clampf(Ssot.get_number("world", "factory_alert_boost", 1.0), 1.0, 10.0)
+	if alert > 1.0 and Time.get_ticks_msec() < int(_alert_until.get(faction, 0)):
+		boost = alert
+	if room_empty:
+		boost = maxf(boost, clampf(Ssot.get_number("world", "factory_empty_room_boost", 3.0), 1.0, 10.0))
+	if boost > 1.0:
 		return maxf(0.2, spawn_interval_seconds / boost)
 	return spawn_interval_seconds
 
@@ -315,6 +458,7 @@ func _deferred_destruction() -> void:
 				
 	if is_instance_valid(spawn_timer):
 		spawn_timer.stop()
+	if is_in_group("factories"): remove_from_group("factories")
 	
 	# Loot uit de SSOT (rij unit_factory): soort, aantal en splatter. Standaard Metal.
 	var count: int = LootDrops.roll_count(faction, building_type)

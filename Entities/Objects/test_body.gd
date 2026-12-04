@@ -465,7 +465,7 @@ func _update_unit_target(player: Node2D) -> void:
 	if is_instance_valid(player) and _chases_player():
 		_unit_target = null
 		return
-	var seen: Node2D = TargetPicker.pick(self, faction, _attack_damage_type(), _fight_radius())
+	var seen: Node2D = TargetPicker.pick(self, faction, _attack_damage_type(), _rival_radius())
 	if seen != null:
 		# Zelf gezien: doorgeven aan de factie (bijv. de scout aan de spores), niet vaker dan nodig.
 		_share_unit_left -= SIGHT_CHECK_SECONDS
@@ -491,6 +491,16 @@ func _fight_radius() -> float:
 	if behavior_agro == "kamikaze":
 		return maxf(scan_radius, kamikaze_trigger_distance + body_radius)
 	return scan_radius
+
+
+# Hoe ver ziet deze vijand units en gebouwen van ANDERE facties? Zijn kijkafstand keer
+# faction_sight_multiplier (SSOT world, standaard 3; Daan 4 dec 2026: zo begint het gevecht tussen
+# facties meteen als de speler binnenkomt en voelt de oorlog levendiger). Op de speler blijft de
+# gewone kijkafstand gelden. Een blinde kamikaze merkt nog steeds alleen wat hij bijna aanraakt.
+func _rival_radius() -> float:
+	if behavior_agro == "kamikaze":
+		return _fight_radius()
+	return scan_radius * clampf(Ssot.get_number("world", "faction_sight_multiplier", 3.0), 1.0, 10.0)
 
 
 # Contactschade aan een unit van een andere factie als hij hem aanraakt (alleen zonder wapen en

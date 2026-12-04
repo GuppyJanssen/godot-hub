@@ -32,6 +32,10 @@ var initialization_complete: bool = false
 var my_layer: int = 0
 var my_room: int = 0
 var room_ready: bool = false
+## Hoeveel units en nog producerende fabrieken de uitgang dicht houden (Daan, 4 dec 2026):
+## gebouwen hoeven niet kapot; een fabriek telt alleen zolang hij nog units gaat maken.
+## -1 = nog niet geteld (eerste aanroep van _check_barriers vanuit _ready).
+var _exit_blockers: int = -1
 
 
 ## Zwart beeld bij het binnenkomen van een kamer (zie _ready en _fade_in).
@@ -235,6 +239,8 @@ func _place_barrier(path: String, at: Vector2, area: Vector2) -> void:
 
 func _process(_delta: float) -> void:
 	if not initialization_complete or not is_inside_tree(): return
+	# Eén telling per frame, gedeeld door de deuren en de overgangen (scheelt dubbel werk).
+	_exit_blockers = EnemySpawner.exit_blockers(get_tree())
 	_check_barriers()
 	_check_software_transitions()
 
@@ -243,8 +249,8 @@ func _check_barriers() -> void:
 	var current_layer = LevelManager.current_layer
 	var max_layer_index = LevelManager.LAYER_WIDTHS.size() - 1
 	
-	# Weer terug naar de basis: telt puur de targets en enemies!
-	var enemies = get_tree().get_nodes_in_group("targets").size() + get_tree().get_nodes_in_group("enemies").size()
+	# Units tellen altijd; gebouwen alleen als het een fabriek is die nog produceert.
+	var enemies: int = _exit_blockers if _exit_blockers >= 0 else EnemySpawner.exit_blockers(get_tree())
 	var enemies_alive: bool = enemies > 0
 	
 	if LevelManager.in_test_room:
@@ -310,7 +316,7 @@ func _check_software_transitions() -> void:
 			get_tree().change_scene_to_file("res://World/Levels/game_room.tscn")
 		return
 	
-	var enemies = get_tree().get_nodes_in_group("targets").size() + get_tree().get_nodes_in_group("enemies").size()
+	var enemies: int = _exit_blockers if _exit_blockers >= 0 else EnemySpawner.exit_blockers(get_tree())
 	if enemies == 0:
 		# Geen vijanden meer: deze kamer is gehaald. RunState onthoudt dat.
 		RunState.mark_cleared(LevelManager.current_layer, LevelManager.current_room_index)
@@ -504,6 +510,9 @@ func _restore_room() -> void:
 		if packed == null:
 			continue
 		var inst = packed.instantiate()
+		# Objecten die vóór _ready hun identiteit nodig hebben (een fabriek: factie, type, plek).
+		if inst.has_method("prepare_from_run_state"):
+			inst.prepare_from_run_state(data)
 		# Sommige objecten (vijanden) worden aan hun naam herkend en moeten die terugkrijgen.
 		if data.get("keep_name", false):
 			inst.name = str(data.get("name", inst.name))

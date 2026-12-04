@@ -244,7 +244,8 @@ func _physics_process(delta: float) -> void:
 
 	# 4. Kamergrenzen (Systems/room_bounds.gd).
 	if is_instance_valid(LevelManager):
-		var enemies_alive: bool = get_tree().get_nodes_in_group("targets").size() + get_tree().get_nodes_in_group("enemies").size() > 0
+		# Zelfde regel als de deuren (Daan, 4 dec 2026): units, en fabrieken die nog produceren.
+		var enemies_alive: bool = EnemySpawner.exit_blockers(get_tree()) > 0
 		RoomBounds.apply(self, body_radius, enemies_alive)
 
 	# 5. Schieten (full-auto: knop vasthouden, semi: per klik). Niet tijdens het opladen van alt fire.
