@@ -35,7 +35,7 @@ var drop_offset: Vector2 = Vector2.ZERO
 ## WINKEL (Daan, 5 dec, zie ShopRoom): met een prijs pak je hem niet zomaar op; je koopt hem met F /
 ## driehoekje, betaald uit de buit van deze run (RunState.loot). Leeg = gratis (gewoon oppakken).
 var price: Dictionary = {}
-## Een item in plaats van een wapen of module (nu alleen het chaos-item, ChaosItem.ROW).
+## Een eenmalig item in plaats van een wapen of module (ItemSlots.SINGLE_USE); gaat naar het itemvak.
 var is_item: bool = false
 ## Kleur van een module-blokje (alleen uiterlijk, geen balanswaarde).
 const MODULE_COLOR := Color(0.3, 0.85, 1.0, 1.0)
@@ -183,17 +183,14 @@ func _try_pickup(swap: bool) -> void:
 			return
 		if is_item:
 			_pay()
-			_use_item()
-			queue_free()
+			_take_item(true)
 			return
 		var free_slot: bool = RunState.module_slots.has("") if is_module else RunState.weapon_slots.has("")
 		_pay()
 		if free_slot:
 			swap = false  # er is plek: gewoon oppakken hieronder
 	if is_item:
-		if swap or price.is_empty():
-			_use_item()
-			queue_free()
+		_take_item(swap)
 		return
 	# Een leeg vak? Dan meteen oppakken.
 	var slot: int = RunState.add_module(weapon_id) if is_module else RunState.add_weapon(weapon_id)
@@ -240,10 +237,26 @@ func _restock() -> void:
 	parent.add_child.call_deferred(copy)
 
 
-## Een item gebruiken (nu alleen het chaos-item).
-func _use_item() -> void:
-	if weapon_id == ChaosItem.ROW:
-		ChaosItem.use()
+## Eenmalig item in het itemvak (ItemSlots, Daan 5 dec). Een leeg vak = meteen oppakken door
+## eroverheen te vliegen. Alles vol = alleen met de ruilknop (of na kopen): het oudste item valt dan
+## op de grond.
+func _take_item(swap: bool) -> void:
+	if ItemSlots.add(weapon_id):
+		print("ITEM: ", weapon_id, " in het itemvak.")
+		_restock()
+		queue_free()
+		return
+	if not swap:
+		_refresh_labels()
+		return
+	var dropped: String = ItemSlots.swap_in(weapon_id)
+	if dropped != "":
+		print("ITEM: ", dropped, " geruild voor ", weapon_id, ".")
+		var new_pickup: Node = spawn(get_parent(), dropped, position + (drop_offset if endless else Vector2.ZERO), true)
+		if new_pickup != null:
+			new_pickup._delay = PICKUP_DELAY
+	_restock()
+	queue_free()
 
 
 func _already_have() -> bool:
@@ -315,12 +328,13 @@ func _refresh_labels(message: String = "") -> void:
 		if _already_have():
 			text = tr("Heb je al")
 		elif not price.is_empty():
-			text = tr("F / △: kopen") if _can_pay() else tr("Te duur")
+			text = (KeyBindings.hint(InputDevice.SWAP_ITEM) + ": " + tr("kopen")) if _can_pay() else tr("Te duur")
 		elif is_item:
-			text = tr("F / △: gebruiken")
+			var oldest: String = str(ItemSlots.slots()[0])
+			text = KeyBindings.hint(InputDevice.SWAP_ITEM) + ": " + tr("ruil met ") + ItemSlots.display_name(oldest)
 		else:
 			var current: String = RunState.selected_module() if is_module else RunState.selected_weapon()
-			text = tr("F / △: ruil met ") + _display_name(current)
+			text = KeyBindings.hint(InputDevice.SWAP_ITEM) + ": " + tr("ruil met ") + _display_name(current)
 	hint_label.text = text
 	hint_label.visible = text != ""
 
@@ -346,7 +360,7 @@ func apply_run_state(data: Dictionary) -> void:
 	if not saved_module and not Ssot.has_row(saved_id):
 		queue_free()
 		return
-	is_item = bool(data.get("item", false)) and saved_id == ChaosItem.ROW
+	is_item = bool(data.get("item", false)) and ItemSlots.is_single_use(saved_id)
 	# Prijs: alleen bekende grondstoffen en nette aantallen (een aangepaste save kan van alles bevatten).
 	price = {}
 	var saved_price: Dictionary = SaveSystem.dict_or_empty(data.get("price"))

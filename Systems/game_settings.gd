@@ -6,8 +6,10 @@ class_name GameSettings
 ##   fullscreen     true/false
 ##   vsync          true/false
 ##   master_volume, music_volume, sfx_volume   0..1
-##   screen_shake   0..1 (voor later; nu nog niet gebruikt in het spel)
+##   screen_shake   0..1: sterkte van het schermschudden (0 = uit; zie GameCamera)
 ##   show_fps       true/false (FPS linksboven)
+##   resolution     vensterformaat als "1600x900" (alleen in een venster; "" = zoals het project)
+##   bindings       eigen toetsen, zie KeyBindings
 ##
 ## Ontwikkelaarsnotities:
 ## - Alleen JSON via SaveSystem.read_json/write_json (veilig, atomisch). Onbekende of kapotte waarden
@@ -17,6 +19,8 @@ class_name GameSettings
 
 const PATH := "user://settings.json"
 const LANGUAGES := ["nl", "en"]
+## Vensterformaten om uit te kiezen. Het spel rekent altijd in 1920 × 1080 en schaalt (stretch canvas_items).
+const RESOLUTIONS := ["1280x720", "1600x900", "1920x1080", "2560x1440", "3840x2160"]
 const DEFAULTS := {
 	"language": "",
 	"fullscreen": false,
@@ -26,6 +30,7 @@ const DEFAULTS := {
 	"sfx_volume": 0.8,
 	"screen_shake": 1.0,
 	"show_fps": false,
+	"resolution": "",
 }
 const BUSES := {"master_volume": "Master", "music_volume": "Music", "sfx_volume": "SFX"}
 
@@ -47,6 +52,9 @@ static func load_settings() -> void:
 			_data[key] = clampf(float(value), 0.0, 1.0)
 		elif key == "language" and value is String and (value == "" or LANGUAGES.has(value)):
 			_data[key] = value
+		elif key == "resolution" and value is String and (value == "" or RESOLUTIONS.has(value)):
+			_data[key] = value
+	_data["bindings"] = SaveSystem.dict_or_empty(saved.get("bindings"))
 	_loaded = true
 
 
@@ -64,6 +72,20 @@ static func set_value(key: String, value: Variant) -> void:
 	_data[key] = value
 	save_settings()
 	apply()
+
+
+## Eigen toetsen (KeyBindings leest en controleert ze).
+static func get_bindings() -> Dictionary:
+	if not _loaded:
+		load_settings()
+	return SaveSystem.dict_or_empty(_data.get("bindings"))
+
+
+static func set_bindings(bindings: Dictionary) -> void:
+	if not _loaded:
+		load_settings()
+	_data["bindings"] = bindings.duplicate(true)
+	save_settings()
 
 
 static func save_settings() -> void:
@@ -85,11 +107,31 @@ static func apply() -> void:
 		if DisplayServer.window_get_mode() != mode:
 			DisplayServer.window_set_mode(mode)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if bool(get_value("vsync")) else DisplayServer.VSYNC_DISABLED)
+		if not fullscreen:
+			_apply_resolution(str(get_value("resolution")))
+	KeyBindings.apply()
 	for key in BUSES:
 		var bus: int = _ensure_bus(BUSES[key])
 		var volume: float = clampf(float(get_value(key)), 0.0, 1.0)
 		AudioServer.set_bus_mute(bus, volume <= 0.001)
 		AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(volume, 0.001)))
+
+
+## Vensterformaat zetten (nooit groter dan het scherm) en het venster netjes centreren.
+static func _apply_resolution(text: String) -> void:
+	if not RESOLUTIONS.has(text):
+		return
+	var parts: PackedStringArray = text.split("x")
+	var wanted := Vector2i(int(parts[0]), int(parts[1]))
+	var screen: int = DisplayServer.window_get_current_screen()
+	var usable: Rect2i = DisplayServer.screen_get_usable_rect(screen)
+	if usable.size.x > 0 and usable.size.y > 0:
+		wanted = Vector2i(mini(wanted.x, usable.size.x), mini(wanted.y, usable.size.y))
+	if DisplayServer.window_get_size() == wanted:
+		return
+	DisplayServer.window_set_size(wanted)
+	if usable.size.x > 0:
+		DisplayServer.window_set_position(usable.position + (usable.size - wanted) / 2)
 
 
 static func _ensure_bus(bus_name: String) -> int:

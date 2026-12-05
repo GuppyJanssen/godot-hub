@@ -141,6 +141,7 @@ func _update_dashboard() -> void:
 	_add_dashboard_row("Zuiden", "Terug naar het zuiden", "Toggle: " + ("OPEN" if RunState.extra.get("south_unlocked", false) else "DICHT"), _toggle_south)
 	_add_dashboard_row("Omkeer-item", "Stats omdraaien", "Gebruiken", _use_reverse_item)
 	_add_dashboard_row("Chaos-item", "Skill tree herschikken", "Herschikken", _use_chaos_item)
+	_add_dashboard_row("Itemvak", "Omkeer-item in het itemvak", "Erin", _give_slot_item)
 	_add_dashboard_row("Winkel", "%d winkelkamer(s)" % ShopRoom.list().size(), "Ga naar winkel", _go_to_shop)
 	_add_dashboard_row("Omlaag-sprong", "Klaar: %d" % RunState.backtrack_points(), "+1 sprong", _add_backtrack)
 	_add_dashboard_row("Mirror Spawn", "Transitielogica", "Modus: [" + ("MIRROR" if Game.debug_use_mirror_spawn else "CENTER") + "]", _toggle_mirror_spawn)
@@ -292,6 +293,12 @@ func _cycle_view() -> void:
 
 
 ## Test voor het zuiden (RoomBounds.south_open): later zet een item of skill dit aan.
+## Itemvak testen (Daan, 5 dec): omkeer-item in het vak (vol = het oudste eruit, niet gedropt).
+func _give_slot_item() -> void:
+	if not ItemSlots.add(ReverseItem.ROW):
+		ItemSlots.swap_in(ReverseItem.ROW)
+
+
 ## Chaos-item (Daan, 5 dec): plek van de skills opnieuw indelen, punten blijven.
 func _use_chaos_item() -> void:
 	ChaosItem.use()

@@ -374,5 +374,109 @@
  "Lemmers en Janssen productions": {
   "nl": "Lemmers en Janssen productions",
   "en": "Lemmers en Janssen productions"
+ },
+ "kopen": {
+  "nl": "kopen",
+  "en": "buy"
+ },
+ "ruil met ": {
+  "nl": "ruil met ",
+  "en": "swap with "
+ },
+ "Resolutie (venster)": {
+  "nl": "Resolutie (venster)",
+  "en": "Resolution (window)"
+ },
+ "Toetsen": {
+  "nl": "Toetsen",
+  "en": "Controls"
+ },
+ "Druk op een toets…": {
+  "nl": "Druk op een toets…",
+  "en": "Press a key…"
+ },
+ "Controllerknoppen liggen vast.": {
+  "nl": "Controllerknoppen liggen vast.",
+  "en": "Controller buttons are fixed."
+ },
+ "Standaard": {
+  "nl": "Standaard",
+  "en": "Default"
+ },
+ "Muis links": {
+  "nl": "Muis links",
+  "en": "Mouse left"
+ },
+ "Muis rechts": {
+  "nl": "Muis rechts",
+  "en": "Mouse right"
+ },
+ "Muis midden": {
+  "nl": "Muis midden",
+  "en": "Mouse middle"
+ },
+ "Muisknop": {
+  "nl": "Muisknop",
+  "en": "Mouse button"
+ },
+ "Omhoog": {
+  "nl": "Omhoog",
+  "en": "Up"
+ },
+ "Links": {
+  "nl": "Links",
+  "en": "Left"
+ },
+ "Omlaag": {
+  "nl": "Omlaag",
+  "en": "Down"
+ },
+ "Rechts": {
+  "nl": "Rechts",
+  "en": "Right"
+ },
+ "Schieten": {
+  "nl": "Schieten",
+  "en": "Fire"
+ },
+ "Alt fire": {
+  "nl": "Alt fire",
+  "en": "Alt fire"
+ },
+ "Wapen 1": {
+  "nl": "Wapen 1",
+  "en": "Weapon 1"
+ },
+ "Wapen 2": {
+  "nl": "Wapen 2",
+  "en": "Weapon 2"
+ },
+ "Wapen 3": {
+  "nl": "Wapen 3",
+  "en": "Weapon 3"
+ },
+ "Wapen 4": {
+  "nl": "Wapen 4",
+  "en": "Weapon 4"
+ },
+ "Oppakken / kopen / ruilen": {
+  "nl": "Oppakken / kopen / ruilen",
+  "en": "Pick up / buy / swap"
+ },
+ "Item gebruiken": {
+  "nl": "Item gebruiken",
+  "en": "Use item"
+ },
+ "Grijper": {
+  "nl": "Grijper",
+  "en": "Grabber"
+ },
+ "Modulemodus (vasthouden)": {
+  "nl": "Modulemodus (vasthouden)",
+  "en": "Module mode (hold)"
+ },
+ "Module droppen": {
+  "nl": "Module droppen",
+  "en": "Drop module"
  }
 }

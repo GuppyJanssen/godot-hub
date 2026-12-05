@@ -10,6 +10,15 @@ class_name GameCamera
 ## SSOT, rij world (leeg = de standaard hieronder):
 ##   camera_zoom       1 = ware grootte, 2 = twee keer ingezoomd (je ziet een kwart).
 ##
+## SCHERMSCHUDDEN (Daan, 5 dec): alleen bij zware schade aan de speler of een explosie in de kamer.
+## Rij world (leeg = standaard hieronder):
+##   screen_shake_max_offset     hoeveel pixels het beeld maximaal opzij schiet (18)
+##   screen_shake_decay          hoe snel het schudden wegebt, per seconde (1,8)
+##   screen_shake_heavy_damage   vanaf dit deel van max_health per treffer telt schade als zwaar (0,15)
+##   screen_shake_damage         sterkte bij zware schade, 0..1 (0,6); meer schade = iets meer
+##   screen_shake_explosion      sterkte bij een explosie met straal 120, 0..1 (0,3); groter = meer
+## De speler kan het in Instellingen zachter of uit zetten (GameSettings "screen_shake", 0..1).
+##
 ## Ontwikkelaarsnotities:
 ## - top_level: de camera draait niet mee met het schip; hij zet zijn eigen positie.
 ## - Werkt samen met RoomBounds.size() (world_room_width/height), zodat de kamer groter kan.
@@ -17,7 +26,19 @@ class_name GameCamera
 const SETTINGS_ROW := "world"
 const DEFAULTS := {
 	"camera_zoom": 1.0,
+	"screen_shake_max_offset": 18.0,
+	"screen_shake_decay": 1.8,
+	"screen_shake_heavy_damage": 0.15,
+	"screen_shake_damage": 0.6,
+	"screen_shake_explosion": 0.3,
 }
+## Straal waarbij een explosie precies screen_shake_explosion sterk is.
+const REFERENCE_EXPLOSION_RADIUS := 120.0
+const MAX_SHAKE_OFFSET := 80.0
+
+## "Trauma" 0..1: elke schok telt erbij op, het ebt vanzelf weg. Het beeld schudt met trauma²,
+## zodat kleine schokken zacht blijven en grote echt voelbaar zijn.
+static var _trauma: float = 0.0
 
 
 func _ready() -> void:
@@ -39,8 +60,53 @@ func apply_settings() -> void:
 	limit_bottom = int(room.y)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	snap()
+	_apply_shake(delta)
+
+
+## Een schok toevoegen (0..1). Werkt ook als er (nog) geen camera is: dan gebeurt er niets zichtbaars.
+static func shake(amount: float) -> void:
+	if is_nan(amount) or amount <= 0.0:
+		return
+	_trauma = clampf(_trauma + amount, 0.0, 1.0)
+
+
+## Speler geraakt: alleen zware treffers (deel van max_health ≥ screen_shake_heavy_damage) schudden.
+static func shake_for_player_damage(damage: float, max_health: float) -> void:
+	if max_health <= 0.0 or damage <= 0.0:
+		return
+	var heavy: float = clampf(_setting("screen_shake_heavy_damage"), 0.0, 1.0)
+	var part: float = damage / max_health
+	if part < heavy:
+		return
+	# Twee keer de drempel = anderhalf keer zo sterk (afgetopt).
+	var extra: float = clampf(part / maxf(heavy, 0.01), 1.0, 2.0)
+	shake(clampf(_setting("screen_shake_damage"), 0.0, 1.0) * (0.5 + 0.5 * extra))
+
+
+## Een explosie in de kamer: sterkte schaalt met de straal.
+static func shake_for_explosion(radius: float) -> void:
+	if radius <= 0.0:
+		return
+	var size: float = clampf(radius / REFERENCE_EXPLOSION_RADIUS, 0.25, 3.0)
+	shake(clampf(_setting("screen_shake_explosion"), 0.0, 1.0) * size)
+
+
+func _apply_shake(delta: float) -> void:
+	if _trauma <= 0.0:
+		if offset != Vector2.ZERO:
+			offset = Vector2.ZERO
+		return
+	_trauma = maxf(0.0, _trauma - maxf(0.1, _setting("screen_shake_decay")) * delta)
+	var user: float = clampf(float(GameSettings.get_value("screen_shake")), 0.0, 1.0)
+	var power: float = _trauma * _trauma * user
+	var max_offset: float = clampf(_setting("screen_shake_max_offset"), 0.0, MAX_SHAKE_OFFSET)
+	offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * max_offset * power
+
+
+func _exit_tree() -> void:
+	_trauma = 0.0
 
 
 func _snap_to_target() -> void:

@@ -1,0 +1,129 @@
+class_name ItemSlots
+## ItemSlots – het itemvak voor eenmalige items (Daan, 5 dec).
+##
+## Eenmalige items (single use) pak je op en bewaar je in een vak in beeld (rechtsonder, ItemSlotHud).
+## Met "Item gebruiken" (Q of R3, zelf in te stellen in Instellingen > Toetsen) zet je het in.
+## Zijn alle vakken vol en pak je er nog een? Dan ruil je: het oudste item valt op de grond.
+##
+## Welke items eenmalig zijn: SINGLE_USE (rij-id → wat het doet). Nu: item_chaos (skill tree
+## herschikken) en item_reverse (procenten omdraaien). Nieuwe eenmalige items: hier toevoegen + een
+## rij met data_type player_item in de SSoT + een plaatje in Placeholders/Items/<id>.png.
+##
+## SSoT, rij world (leeg = standaard):
+##   item_slot_count   aantal itemvakken (1; 1 t/m 4)
+##
+## Opslaan: RunState.extra["item_slots"] (lijst met rij-ids, "" = leeg vak). Zo blijft het na Continue
+## en verdwijnt het bij een nieuwe run.
+##
+## Ontwikkelaarsnotities:
+## - Alles static, geen autoload. Een aangepaste save kan van alles bevatten: slots() laat alleen
+##   bekende ids door en knipt de lijst op het juiste aantal vakken.
+## - use() geeft false als het vak leeg is; er gaat dan niets verloren.
+## - Signaal voor de HUD: changed (via een static Signal kan niet; de HUD vraagt revision() elk frame).
+
+const EXTRA_KEY := "item_slots"
+const DEFAULT_SLOT_COUNT := 1
+const MAX_SLOT_COUNT := 4
+const SINGLE_USE := ["item_chaos", "item_reverse"]
+
+## Telt op bij elke wijziging, zodat de HUD weet wanneer hij moet hertekenen.
+static var _revision: int = 0
+
+
+static func revision() -> int:
+	return _revision
+
+
+static func is_single_use(id: String) -> bool:
+	return SINGLE_USE.has(id)
+
+
+static func slot_count() -> int:
+	return clampi(roundi(Ssot.get_number("world", "item_slot_count", DEFAULT_SLOT_COUNT)), 1, MAX_SLOT_COUNT)
+
+
+## De vakken, altijd precies slot_count() lang ("" = leeg).
+static func slots() -> Array:
+	var raw: Variant = RunState.extra.get(EXTRA_KEY, [])
+	var out: Array = []
+	if raw is Array:
+		for value in raw:
+			var id: String = str(value)
+			out.append(id if is_single_use(id) else "")
+	out.resize(slot_count())
+	for i in out.size():
+		if out[i] == null:
+			out[i] = ""
+	return out
+
+
+static func has_free_slot() -> bool:
+	return slots().has("")
+
+
+## Item in een leeg vak leggen. false = geen plek of onbekend item.
+static func add(id: String) -> bool:
+	if not is_single_use(id):
+		return false
+	var list: Array = slots()
+	var free: int = list.find("")
+	if free < 0:
+		return false
+	list[free] = id
+	_store(list)
+	return true
+
+
+## Alles vol: het eerste (oudste) item eruit, het nieuwe achteraan. Geeft het weggehaalde id.
+static func swap_in(id: String) -> String:
+	if not is_single_use(id):
+		return ""
+	var list: Array = slots()
+	if list.has(""):
+		add(id)
+		return ""
+	var dropped: String = str(list.pop_front())
+	list.append(id)
+	_store(list)
+	return dropped
+
+
+## Het item in vak `index` gebruiken (standaard het eerste gevulde vak). true = gebruikt.
+static func use(index: int = -1) -> bool:
+	var list: Array = slots()
+	if index < 0:
+		for i in list.size():
+			if str(list[i]) != "":
+				index = i
+				break
+	if index < 0 or index >= list.size() or str(list[index]) == "":
+		return false
+	var id: String = str(list[index])
+	list[index] = ""
+	_store(list)
+	apply_effect(id)
+	return true
+
+
+## Het effect zelf (ook gebruikt door de winkel als je iets koopt zonder itemvak, en door F1).
+static func apply_effect(id: String) -> void:
+	match id:
+		ChaosItem.ROW:
+			ChaosItem.use()
+		ReverseItem.ROW:
+			ReverseItem.use()
+		_:
+			push_warning("ItemSlots: onbekend item '%s', niets gedaan." % id)
+			return
+	print("ITEM: ", id, " gebruikt.")
+
+
+static func display_name(id: String) -> String:
+	if id == "":
+		return ""
+	return Ssot.get_text(id, "ingame_name", id)
+
+
+static func _store(list: Array) -> void:
+	RunState.extra[EXTRA_KEY] = list.duplicate()
+	_revision += 1

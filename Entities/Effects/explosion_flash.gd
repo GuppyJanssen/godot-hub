@@ -12,6 +12,8 @@ var _time: float = 0.0
 
 func _ready() -> void:
 	z_index = 50
+	# Elke explosie in de kamer laat het beeld even schudden (GameCamera, Daan 5 dec).
+	GameCamera.shake_for_explosion(radius)
 
 
 func _process(delta: float) -> void:

@@ -653,6 +653,8 @@ func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2
 	var incoming_damage: int = maxi(0, roundi(amount))
 	if incoming_damage == 0:
 		return false
+	# Zware treffer (schild meegeteld): beeld schudt (GameCamera.shake_for_player_damage).
+	GameCamera.shake_for_player_damage(float(incoming_damage), float(stats.max_health))
 
 	# Het schild laadt pas weer na de wachttijd.
 	_shield_delay_left = maxf(0.0, _stat("shield_regen_delay", 3.0))

@@ -41,7 +41,12 @@ func _ready() -> void:
 		currency_container.offset_top = CURRENCY_MARGIN.y
 	
 	_find_active_player()
-	
+
+	# Itemvak rechtsonder (eenmalige items, Daan 5 dec). Verbergt zichzelf buiten een run.
+	var item_slots := ItemSlotHud.new()
+	item_slots.name = "ItemSlotHud"
+	add_child(item_slots)
+
 	_build_resource_rows()
 	_vault_timer = 0.0
 
