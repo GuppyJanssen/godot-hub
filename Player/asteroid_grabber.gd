@@ -119,7 +119,7 @@ func _grab(current: int) -> void:
 	var options: Array = []
 	for node in get_tree().get_nodes_in_group("neutrals"):
 		var rock: NeutralBody = node as NeutralBody
-		if rock == null or rock.kind != "asteroid" or rock.is_queued_for_deletion() or rock._dead:
+		if rock == null or not (rock.kind in ["asteroid", "wreck"]) or rock.is_queued_for_deletion() or rock._dead:
 			continue
 		if rock.size > limit:
 			continue

@@ -1,5 +1,6 @@
 class_name NeutralPopulator
-## NeutralPopulator – zet de neutrals van een kamer neer: asteroïden, kometen en zwarte gaten.
+## NeutralPopulator – zet de neutrals van een kamer neer: asteroïden, kometen, zwarte gaten, het witte
+## gat, mijnenvelden (SpaceMine, rij neutral_mine) en ionenwolken (IonCloud, rij neutral_ion_cloud).
 ##
 ## Geen autoload nodig. game_room.gd roept NeutralPopulator.populate(...) aan bij het laden, na de
 ## fabrieken en vóór het terugzetten van bewaarde objecten.
@@ -35,6 +36,11 @@ const HOLE_ROW := "neutral_black_hole"
 const HOLE_SCENE := "res://Entities/Neutrals/black_hole.tscn"
 const WHITE_ROW := "neutral_white_hole"
 const SEED_WHITE := 7004
+const MINE_ROW := "neutral_mine"
+const ION_ROW := "neutral_ion_cloud"
+const SEED_MINES := 7005
+const SEED_ION := 7006
+const MAX_MINES := 30
 const DONE_KEY := "neutrals_done"
 const SEED_ASTEROIDS := 7001
 const SEED_COMET := 7002
@@ -49,6 +55,8 @@ static func populate(parent: Node, ring: int, room: int) -> void:
 		return
 	_place_black_holes(parent, ring, room)
 	_place_white_hole(parent, ring, room, not RunState.get_room_change(ring, room, DONE_KEY, false))
+	_place_mines(parent, ring, room)
+	_place_ion_clouds(parent, ring, room)
 	if RunState.get_room_change(ring, room, DONE_KEY, false):
 		return
 	RunState.set_room_change(ring, room, DONE_KEY, true)
@@ -336,6 +344,47 @@ static func _place_white_hole(parent: Node, ring: int, room: int, first_visit: b
 		var low: int = maxi(0, roundi(Ssot.get_number(WHITE_ROW, "neutral_count_min", 0.0)))
 		var high: int = maxi(low, roundi(Ssot.get_number(WHITE_ROW, "neutral_count_max", float(low))))
 		hole.scatter(rng.randi_range(low, high))
+
+
+# --- MIJNENVELD EN IONENWOLK ---
+
+## Mijnenveld: elke keer uit de seed; wat ontplofte onthoudt RunState (SpaceMine.mark_dead).
+## Een veld = een losse groep mijnen rond één plek, iets uit elkaar.
+static func _place_mines(parent: Node, ring: int, room: int) -> void:
+	if not Ssot.has_row(MINE_ROW) or not allowed(MINE_ROW, ring):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RunState.room_seed(ring, room, SEED_MINES)
+	if rng.randf() >= Ssot.get_number(MINE_ROW, "neutral_room_chance", 0.0):
+		return
+	var low: int = clampi(roundi(Ssot.get_number(MINE_ROW, "neutral_count_min", 5.0)), 1, MAX_MINES)
+	var high: int = clampi(roundi(Ssot.get_number(MINE_ROW, "neutral_count_max", 12.0)), low, MAX_MINES)
+	var count: int = rng.randi_range(low, high)
+	var area: Rect2 = _area().grow(-150.0)
+	var center := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+	var spread: float = 160.0 + 30.0 * count
+	for i in count:
+		var mine := SpaceMine.new()
+		mine.name = "neutral_mine_%d" % i
+		mine.ring = ring
+		mine.room = room
+		var p: Vector2 = center + Vector2.from_angle(rng.randf() * TAU) * spread * sqrt(rng.randf())
+		mine.position = p.clamp(area.position, area.end)
+		parent.add_child(mine)
+
+
+static func _place_ion_clouds(parent: Node, ring: int, room: int) -> void:
+	if not Ssot.has_row(ION_ROW) or not allowed(ION_ROW, ring):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RunState.room_seed(ring, room, SEED_ION)
+	if rng.randf() >= Ssot.get_number(ION_ROW, "neutral_room_chance", 0.0):
+		return
+	var area: Rect2 = _area()
+	var cloud := IonCloud.new()
+	cloud.setup(_size(rng, ION_ROW), rng.randf() * TAU)
+	cloud.position = Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+	parent.add_child(cloud)
 
 
 # --- HULP ---

@@ -58,6 +58,11 @@ func absorb(amount: float, shield_factor: float = 1.0) -> float:
 	return amount - absorbed / factor
 
 
+## Ionenwolk (IonCloud): zolang dit elk frame wordt aangeroepen, laadt het schild niet op.
+func block_regen() -> void:
+	_delay_left = maxf(_delay_left, 0.1)
+
+
 func update(delta: float) -> void:
 	if max_value <= 0.0 or current >= max_value:
 		return

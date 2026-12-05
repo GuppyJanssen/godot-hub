@@ -649,6 +649,21 @@ func _on_player_hitbox_body_entered(body: Node2D) -> void:
 
 
 ## Schade aan de speler, met schild-absorptie. Geeft true terug als de speler hierdoor sterft.
+## Energie bijvullen met een deel van max_energy (dubbel wapen oprapen, Daan 5 dec). Geeft hoeveel erbij kwam.
+func add_energy_fraction(fraction: float) -> int:
+	if stats == null or fraction <= 0.0 or not is_finite(fraction):
+		return 0
+	var before: int = stats.current_energy
+	stats.current_energy = mini(stats.max_energy, stats.current_energy + roundi(stats.max_energy * minf(fraction, 1.0)))
+	_publish_status()
+	return stats.current_energy - before
+
+
+## Ionenwolk (IonCloud): zolang dit elk frame wordt aangeroepen, laadt het schild niet op.
+func block_shield_regen() -> void:
+	_shield_delay_left = maxf(_shield_delay_left, 0.1)
+
+
 func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2.ZERO) -> bool:
 	if stats == null or Game.debug_is_invincible or _dead:
 		return false

@@ -170,6 +170,10 @@ func _pay() -> void:
 
 
 func _try_pickup(swap: bool) -> void:
+	# Een wapen dat je al hebt (gratis, niet in de winkel): omzetten in energie en metal (Daan, 5 dec).
+	if weapon_id != "" and not endless and not is_module and not is_item and price.is_empty() and RunState.has_weapon(weapon_id):
+		_convert_duplicate()
+		return
 	if weapon_id == "" or _already_have():
 		_refresh_labels()
 		return
@@ -235,6 +239,29 @@ func _restock() -> void:
 	copy.drop_offset = drop_offset
 	copy.position = position
 	parent.add_child.call_deferred(copy)
+
+
+## Dubbel wapen oprapen: +duplicate_weapon_energy van je max energy (0,5) en
+## duplicate_weapon_metal × de vrijspeelprijs als metal (0,5; alle grondstoffen van cost_unlock
+## opgeteld). Beide uit de SSoT, rij world.
+func _convert_duplicate() -> void:
+	var player: Node = Game.active_player
+	var energy_part: float = clampf(Ssot.get_number("world", "duplicate_weapon_energy", 0.5), 0.0, 1.0)
+	var metal_part: float = clampf(Ssot.get_number("world", "duplicate_weapon_metal", 0.5), 0.0, 10.0)
+	var gained_energy: int = 0
+	if is_instance_valid(player) and player.has_method("add_energy_fraction"):
+		gained_energy = player.add_energy_fraction(energy_part)
+	var total: int = 0
+	var cost: Dictionary = CostText.unlock(weapon_id)
+	if not CostText.is_invalid(cost):
+		for key in cost:
+			total += maxi(0, int(cost[key]))
+	var metal: int = roundi(total * metal_part)
+	if metal > 0 and LootResources.exists("metal"):
+		RunState.add_loot("metal", metal)
+	print("WAPEN: dubbel ", weapon_id, " omgezet: +", gained_energy, " energy, +", metal, " metal.")
+	_restock()
+	queue_free()
 
 
 ## Eenmalig item in het itemvak (ItemSlots, Daan 5 dec). Een leeg vak = meteen oppakken door
@@ -326,7 +353,7 @@ func _refresh_labels(message: String = "") -> void:
 	var text: String = message
 	if text == "" and _player_inside != null:
 		if _already_have():
-			text = tr("Heb je al")
+			text = tr("Heb je al")  # (gratis wapens worden meteen omgezet, zie _convert_duplicate)
 		elif not price.is_empty():
 			text = (KeyBindings.hint(InputDevice.SWAP_ITEM) + ": " + tr("kopen")) if _can_pay() else tr("Te duur")
 		elif is_item:

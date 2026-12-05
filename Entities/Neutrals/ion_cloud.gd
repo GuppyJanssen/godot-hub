@@ -1,0 +1,89 @@
+extends Node2D
+class_name IonCloud
+## IonCloud – een ionenwolk (plan neutrals): zolang de speler erin zit, laadt zijn schild niet op.
+## Ook vijandelijke schilden (EnemyShield) laden er niet op. Drijft heel langzaam door de kamer.
+##
+## SSoT, rij neutral_ion_cloud (leeg = standaard):
+##   neutral_size_min / neutral_size_max   formaat; straal = BASE_RADIUS × formaat (1,5 – 3)
+##   base_speed                            drijfsnelheid in pixels/s (12)
+##   neutral_room_chance / neutral_min_ring  spawnen (NeutralPopulator)
+##
+## Ontwikkelaarsnotities:
+## - Geen botsing: alleen afstand tot het midden (goedkoop, een paar wolken per kamer).
+## - Speler: zet Player.block_shield_regen() elke frame zolang hij erin zit (de wachttijd blijft vol).
+##   Units met een schild: EnemyShield.block_regen() als die bestaat (anders niets).
+## - Niet saveable: komt elke keer uit de seed (zoals het zwarte gat). Positie drijft vanaf de
+##   seed-plek; na terugkomen begint hij weer daar.
+## - Uiterlijk: Placeholders/Neutral/ion_cloud.png als die er is, anders zachte cirkels met vonkjes.
+
+const ROW := "neutral_ion_cloud"
+const BASE_RADIUS := 120.0
+
+var size: float = 2.0
+var _drift: Vector2 = Vector2.ZERO
+var _time: float = 0.0
+var _texture: Texture2D = null
+var _sparks: PackedVector2Array = PackedVector2Array()
+
+
+func setup(new_size: float, drift_angle: float) -> void:
+	size = clampf(new_size, 0.3, 8.0)
+	_drift = Vector2.from_angle(drift_angle) * clampf(Ssot.get_number(ROW, "base_speed", 12.0), 0.0, 200.0)
+
+
+func radius() -> float:
+	return BASE_RADIUS * size
+
+
+func _ready() -> void:
+	add_to_group("ion_clouds")
+	z_index = 20  # over schepen heen: je ziet dat je erin zit
+	var path: String = PlaceholderArt.placeholder_path("Neutral", "ion_cloud")
+	if path != "":
+		_texture = load(path) as Texture2D
+	for i in 7:
+		_sparks.append(Vector2.from_angle(randf() * TAU) * radius() * sqrt(randf()) * 0.8)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	position += _drift * delta
+	# Binnen de kamer blijven: terugstuiteren tegen de rand.
+	var room: Vector2 = RoomBounds.size()
+	if position.x < 0.0 or position.x > room.x:
+		_drift.x = -_drift.x
+	if position.y < 0.0 or position.y > room.y:
+		_drift.y = -_drift.y
+	position = position.clamp(Vector2.ZERO, room)
+	var r: float = radius()
+	var player: Node2D = Game.active_player
+	if is_instance_valid(player) and player.global_position.distance_to(global_position) <= r and player.has_method("block_shield_regen"):
+		player.block_shield_regen()
+	for unit in get_tree().get_nodes_in_group("enemies"):
+		if unit is Node2D and unit.global_position.distance_to(global_position) <= r:
+			var shield: Variant = unit.get("shield")
+			if shield is Object and is_instance_valid(shield) and shield.has_method("block_regen"):
+				shield.block_regen()
+	queue_redraw()
+
+
+func _draw() -> void:
+	var r: float = radius()
+	if _texture != null:
+		var side: float = maxf(1.0, maxf(_texture.get_width(), _texture.get_height()))
+		var k: float = r * 2.0 / side
+		draw_set_transform(Vector2.ZERO, _time * 0.05, Vector2(k, k))
+		draw_texture(_texture, -Vector2(_texture.get_size()) * 0.5, Color(1, 1, 1, 0.8))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		for i in 4:
+			var f: float = 1.0 - i * 0.22
+			draw_circle(Vector2.ZERO, r * f, Color(0.35, 0.6, 1.0, 0.07))
+	# Kleine vonkjes die af en toe oplichten.
+	for i in _sparks.size():
+		var on: float = sin(_time * 5.0 + i * 1.7)
+		if on > 0.85:
+			var p: Vector2 = _sparks[i]
+			var q: Vector2 = p + Vector2.from_angle(i * 2.3 + _time) * 14.0
+			draw_line(p, q, Color(0.75, 0.9, 1.0, 0.9), 2.0)
+	draw_arc(Vector2.ZERO, r, 0.0, TAU, 64, Color(0.5, 0.75, 1.0, 0.25), 2.0)
