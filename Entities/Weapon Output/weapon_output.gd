@@ -129,14 +129,19 @@ func _apply_shooter_velocity() -> void:
 	var inherit: float = clampf(Ssot.get_number("world", "shot_inherit_velocity", 0.75), 0.0, 2.0)
 	if inherit <= 0.0 or speed <= 0.0 or shooter_velocity == Vector2.ZERO:
 		return
-	# Alleen de vaart IN de schietrichting telt mee (Daan, 5 dec): de richting van de kogel verandert
-	# nooit, dus de buitenste hagel van een shotgun gaat niet de verkeerde kant op als je achteruit vliegt.
+	# Alle vliegrichtingen tellen mee (als vector), maar met een kleine factor (Daan, 5 dec).
+	# Nooit de verkeerde kant op: de snelheid IN de mikrichting blijft minstens MIN_INHERIT_FACTOR van de
+	# gewone snelheid, ook voor de buitenste hagel van een shotgun als je achteruit vliegt.
 	var aim: Vector2 = Vector2.from_angle(global_rotation)
-	var new_speed: float = speed + shooter_velocity.dot(aim) * inherit
-	# Achteruit vliegend: nooit langzamer dan MIN_INHERIT_FACTOR van de gewone snelheid.
-	new_speed = maxf(new_speed, speed * MIN_INHERIT_FACTOR)
+	var flight: Vector2 = aim * speed + shooter_velocity * inherit
+	var forward: float = flight.dot(aim)
+	var min_forward: float = speed * MIN_INHERIT_FACTOR
+	if forward < min_forward:
+		flight += aim * (min_forward - forward)
+	var new_speed: float = flight.length()
 	weapon_range *= new_speed / speed
 	speed = new_speed
+	global_rotation = flight.angle()
 
 
 # Haalt het bereik van het actieve wapen op uit de wapenwaarden van de speler
