@@ -315,3 +315,13 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   pantser (`DamageCalc.armor_factor`), omlaag-sprong (RunState backtrack), dubbel wapen oprapen = energy + metal.
 - **Sheet:** SSoT A4:LR131 is een Google-tabel; nieuwe kolommen een naam geven in rij 4. CSV = sheet controleren met
   SHA-256 (export heeft \r\n).
+- **5 dec laat:** wrakstukken op asteroïde-maat (`NeutralBody.wreck_size_class`), rustig rondom wegvliegen, eerste
+  0,8 s geen botsing met andere neutrals. Front: units vallen vijandige fabrieken aan (`_nearest_hostile_factory`),
+  max `world/front_max_units_per_factory` units per fabriek, productie stopt als er geen vijandige fabriek meer is.
+  Vijanden draaien hun neus naar hun doel (`facing.length_squared()`), wisselen naar een rivaal die dichterbij is
+  dan de speler. Kogels: vaart van de schutter als vector × `world/shot_inherit_velocity`, maar minstens
+  `MIN_INHERIT_FACTOR` vooruit in de mikrichting. Fabriek-placeholder per factie (`Buildings/<factie>_factory.png`).
+  Schaduwen alleen boven het achtergrondplaatje (`DropShadow.set_surface`). R1 = item, R3 = grijper.
+- **Valkuilen (5 dec):** bij het vervangen van code geen regels laten wegvallen; geen lokale variabelen met namen van
+  Node-functies (show, hide, size, scale); geen `match` op constanten van andere klassen. Daan past ook zelf de sheet
+  aan: vóór een sheet-wijziging eerst de CSV tab met Systems/ssot.csv vergelijken.
