@@ -907,7 +907,11 @@ func _apply_unit_sprite() -> void:
 	if faction == "":
 		return
 	var path: String = EnemyStats.text(faction, unit_type, "animation_idle", "").strip_edges()
-	var texture: Texture2D = PlaceholderArt.load_texture(path)
+	# Nog geen sprite van Maik in de sheet: de placeholder voor deze factie en dit type (Claude, 5 dec).
+	if path == "":
+		path = PlaceholderArt.placeholder_path("Units", faction.to_lower() + "_" + unit_type.to_lower())
+		if path == "":
+			return  # geen placeholder: het plaatje uit de scene blijft staan
 	if texture == null:
 		return
 	for child in get_children():

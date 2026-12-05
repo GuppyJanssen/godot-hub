@@ -49,6 +49,13 @@ var weapon_id: String = ""
 var homing_turn: float = 0.0
 ## Zoveel vijandkogels vangt deze kogel op voordat hij ontploft (mijlpaal orb bomb).
 var bullet_shield: int = 0
+## Levens van dit projectiel (raket, orb bomb): kogels van de andere kant halen er hun schade af,
+## op 0 ontploft hij (of verdwijnt hij, zonder explosie). 0 = niet af te schieten. Zie ook bullet_shield.
+var projectile_health: float = 0.0
+var _projectile_max_health: float = 0.0
+## Healthbalkje boven een geraakt projectiel (uiterlijk, geen balans).
+const HEALTH_BAR_WIDTH := 22.0
+const HEALTH_BAR_HEIGHT := 3.0
 ## Vermenigvuldiger tegen schilden (sticky orb bomb = anti-schild). 1 = normaal.
 var shield_break: float = 1.0
 ## Plakbom (wapens met alt fire "detonate"): plakt aan wat hij raakt, blijft aan het eind van zijn
@@ -174,7 +181,7 @@ func _physics_process(delta: float) -> void:
 			if found != null:
 				homing_target = found
 				homing_turn_speed = homing_turn
-	if not from_enemy and (sticky or (explosion_radius > 0.0 and explosion_damage > 0.0)):
+	if (sticky and not from_enemy) or projectile_health > 0.0:
 		_check_bullet_contacts()
 		if _exploded:
 			return
@@ -446,30 +453,49 @@ func _find_homing_target() -> Node2D:
 
 
 ## Kogel tegen kogel (Daan, 5 dec):
-## - Orb bomb (explosieve spelerkogel): raakt hij een vijandkogel, dan ontploft hij, tenzij hij nog
-##   een schildje heeft (mijlpaal bullet_shield): dan verdwijnt de vijandkogel.
+## - Projectiel met levens (projectile_health > 0: orb bomb, raket; van speler én vijand): een kogel
+##   van de andere kant haalt zijn schade eraf (eerst een schildje, mijlpaal bullet_shield). Op 0
+##   ontploft het projectiel. De kogel die raakt is op.
 ## - Plakbom: raakt een eigen (niet-plakkende) kogel hem, dan ontploft hij.
-## Alleen voor deze paar kogels, met een simpele afstandscheck (er zijn er nooit veel tegelijk).
+## Alleen voor deze paar projectielen, met een simpele afstandscheck (er zijn er nooit veel tegelijk).
 func _check_bullet_contacts() -> void:
 	for node in get_tree().get_nodes_in_group("projectiles"):
 		if node == self or not is_instance_valid(node) or not node is Node2D or node.is_queued_for_deletion():
 			continue
 		if global_position.distance_to((node as Node2D).global_position) > BULLET_TOUCH_RADIUS * maxf(scale.x, 1.0):
 			continue
-		var enemy_bullet: bool = node.get("from_enemy") == true
-		if sticky:
-			if not enemy_bullet and node.get("sticky") != true:
+		var other_is_enemy: bool = node.get("from_enemy") == true
+		if sticky and not from_enemy:
+			if not other_is_enemy and node.get("sticky") != true:
 				detonate()
 				node.queue_free()
 				return
-		elif enemy_bullet:
-			if bullet_shield > 0:
-				bullet_shield -= 1
-				node.queue_free()
-			else:
-				_explode()
-				queue_free()
-				return
+			continue
+		if other_is_enemy == from_enemy or projectile_health <= 0.0:
+			continue  # eigen kant, of dit projectiel is niet af te schieten
+		node.queue_free()
+		if bullet_shield > 0:
+			bullet_shield -= 1
+			continue
+		if _projectile_max_health <= 0.0:
+			_projectile_max_health = projectile_health
+		var hit: float = float(node.get("damage")) if node.get("damage") != null else 1.0
+		projectile_health -= maxf(hit, 0.0)
+		queue_redraw()
+		if projectile_health <= 0.0:
+			_explode()
+			queue_free()
+			return
+
+
+func _draw() -> void:
+	# Healthbalkje alleen als het projectiel al geraakt is; draait niet mee met de kogel.
+	if _projectile_max_health <= 0.0 or projectile_health <= 0.0:
+		return
+	draw_set_transform(Vector2(0.0, -14.0).rotated(-global_rotation) / maxf(scale.x, 0.05), -global_rotation, Vector2.ONE / maxf(scale.x, 0.05))
+	var w: float = HEALTH_BAR_WIDTH
+	draw_rect(Rect2(-w / 2.0, 0.0, w, HEALTH_BAR_HEIGHT), Color(0.1, 0.1, 0.1, 0.8))
+	draw_rect(Rect2(-w / 2.0, 0.0, w * clampf(projectile_health / _projectile_max_health, 0.0, 1.0), HEALTH_BAR_HEIGHT), Color(1.0, 0.35, 0.3, 0.95))
 
 
 ## Alt fire "detonate": nu ontploffen. Alleen kogels met een explosie; geeft true als het lukte.
@@ -512,6 +538,7 @@ func get_run_state() -> Dictionary:
 		"homing_turn": homing_turn,
 		"bullet_shield": bullet_shield,
 		"shield_break": shield_break,
+		"projectile_health": projectile_health,
 		"sticky": sticky,
 		"resting": _resting or _stuck_to != null,
 	}
@@ -537,6 +564,7 @@ func apply_run_state(data: Dictionary) -> void:
 	homing_turn = clampf(SaveSystem._safe_float(data.get("homing_turn", 0.0)), 0.0, 20.0)
 	bullet_shield = clampi(SaveSystem._safe_int(data.get("bullet_shield", 0)), 0, 99)
 	shield_break = clampf(SaveSystem._safe_float(data.get("shield_break", 1.0)), 0.0, 10.0)
+	projectile_health = clampf(SaveSystem._safe_float(data.get("projectile_health", 0.0)), 0.0, 100000.0)
 	sticky = bool(data.get("sticky", false))
 	# Een plakbom die vastzat, blijft na laden op die plek hangen (het doel wordt niet onthouden).
 	_resting = sticky and bool(data.get("resting", false))

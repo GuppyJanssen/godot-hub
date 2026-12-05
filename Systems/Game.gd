@@ -33,12 +33,19 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	print("GAME HUB: Globals succesvol geïnitialiseerd. Cockpit staat live.")
 	
+	# Instellingen (taal, scherm, volume) eerst, zodat het eerste scherm al in de goede taal is.
+	GameSettings.load_settings()
+	GameSettings.apply()
+	add_child(FpsCounter.new())
 	var save_system = load("res://Systems/SaveSystem.gd").new()
 	var remembered_slot = save_system.load_last_used_slot()
 	
-	# Onthouden slot (alleen geldige namen, Slot_1 t/m Slot_3): meteen naar het hoofdmenu.
-	# Nog geen slot (een helemaal nieuw spel): eerst het slotscherm, met hetzelfde titelscherm (Daan, 29 nov).
-	if remembered_slot != "":
+	# Allereerste start (Daan, 5 dec): taal → slot → moeilijkheid (bij een leeg slot) → hoofdmenu.
+	# Onthouden slot (alleen geldige namen): meteen naar het hoofdmenu.
+	# Nog geen slot: eerst het slotscherm, met hetzelfde titelscherm (Daan, 29 nov).
+	if GameSettings.needs_language():
+		get_tree().call_deferred("change_scene_to_file", "res://Systems/language_select.tscn")
+	elif remembered_slot != "":
 		active_save_slot = remembered_slot
 		get_tree().call_deferred("change_scene_to_file", "res://Systems/main_menu.tscn")
 	else:

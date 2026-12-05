@@ -13,6 +13,8 @@ extends Node2D
 ##   white_hole_interval     seconden tussen twee keer spuwen
 ##   white_hole_max          hoe vaak hij per run (in deze kamer) hooguit spuwt; daarna is hij leeg
 ##   base_loot_drop / loot_drop_max   hoeveel blokjes per keer grondstof
+##   neutral_count_min / neutral_count_max  zoveel dingen liggen er al omheen bij het eerste bezoek
+##                          (zelfde kansen als het spuwen; telt niet mee voor white_hole_max)
 ## faction_loot wordt per driehoek minder vaak: gewicht ÷ driehoeknummer (driehoek 1 = vol, 2 = de helft).
 ##
 ## Ontwikkelaarsnotities:
@@ -93,12 +95,32 @@ func _pick() -> String:
 	return str(weights.keys().back())
 
 
-func _spit(kind: String) -> void:
+## Eerste bezoek: 'count' dingen liggen al rond het gat (stil, op 2 tot 8 keer de kernstraal).
+## Uitgesteld, zodat het gat zelf al in de kamer staat.
+const SCATTER_MIN := 2.0
+const SCATTER_MAX := 8.0
+
+func scatter(count: int) -> void:
+	if count <= 0:
+		return
+	if _table.is_empty():
+		_table = _parse_table(Ssot.get_text(ROW, "white_hole_spawn_table", DEFAULT_TABLE))
+	for i in mini(count, 64):
+		var direction: Vector2 = Vector2.from_angle(randf() * TAU)
+		var distance: float = randf_range(SCATTER_MIN, SCATTER_MAX) * CORE_RADIUS * size
+		_spit.call_deferred(_pick(), position + direction * distance, 0.15)
+
+
+## origin_override: waar het neerkomt (Vector2.INF = aan de rand van het gat); speed_factor: hoe hard
+## het wegvliegt (1 = gewoon spuwen).
+func _spit(kind: String, origin_override: Vector2 = Vector2.INF, speed_factor: float = 1.0) -> void:
 	var parent: Node = get_parent()
 	if not is_instance_valid(parent):
 		return
 	var direction: Vector2 = Vector2.from_angle(randf() * TAU)
 	var origin: Vector2 = global_position + direction * CORE_RADIUS * size
+	if origin_override.is_finite():
+		origin = origin_override
 	var settings: Dictionary = LootSplatter.default_settings()
 	match kind:
 		"asteroid", "comet":
@@ -113,7 +135,7 @@ func _spit(kind: String) -> void:
 			body.setup(kind, randf_range(low, maxf(low, Ssot.get_number(row, "neutral_size_max", low))), randi())
 			body.name = "white_hole_%s_%d" % [kind, randi()]
 			body.position = origin
-			body.velocity = direction * SPIT_SPEED
+			body.velocity = direction * SPIT_SPEED * speed_factor
 			parent.add_child(body)
 		"enemy":
 			var faction: String = _random_faction()

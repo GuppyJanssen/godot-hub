@@ -39,6 +39,9 @@ class_name MetaProgress
 ## Loadout: de vier wapenvakken voor de volgende run (boven, rechts, onder, links; "" = leeg).
 ## Alleen gebruikt bij meer dan 4 vrijgespeelde wapens; zie WeaponUnlocks.start_slots.
 @export var loadout: Array = ["weapon_pistol", "", "", ""]
+## Moeilijkheid van dit slot (Daan, 5 dec): 0 = Easy, 1 = Normal, 2 = Hard. Gekozen bij een nieuw spel;
+## alleen een nieuw spel (leeg slot) kan hem veranderen.
+@export var difficulty: int = 1
 
 
 func get_amount(id: String) -> int:

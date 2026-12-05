@@ -121,7 +121,7 @@ func _process(_delta: float) -> void:
 				elif LevelManager.current_layer == LevelManager.LAYER_WIDTHS.size() - 1:
 					location_label.text = "LOCATIE: Noordpool (Eindbaas-Arena)"
 				else:
-					location_label.text = "LOCATIE: Ring " + str(LevelManager.current_layer) + " - Kamer " + str(LevelManager.current_room_index)
+					location_label.text = tr("LOCATIE: Ring %d - Kamer %d") % [LevelManager.current_layer, LevelManager.current_room_index]
 			
 		# REGEL B: Als er GEEN speler is, betekent dit dat we in de SKILL TREE staan!
 		else:

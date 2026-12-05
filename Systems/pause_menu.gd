@@ -8,10 +8,29 @@ func _ready() -> void:
 	layer = 120  # boven de zichtcirkel, de HUD en het spel
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
+	# Instellingen (Daan, 5 dec): knop onder Continue.
+	var box: Node = get_node_or_null("VBoxContainer")
+	if box != null:
+		var settings_btn := Button.new()
+		settings_btn.name = "SettingsButton"
+		settings_btn.text = "Settings"
+		settings_btn.pressed.connect(_open_settings)
+		box.add_child(settings_btn)
+		box.move_child(settings_btn, mini(1, box.get_child_count() - 1))
+
+
+var _settings: SettingsMenu = null
+
+func _open_settings() -> void:
+	if is_instance_valid(_settings):
+		return
+	_settings = SettingsMenu.open(self)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"): # Esc-toets
+		if is_instance_valid(_settings):
+			return  # Esc sluit eerst het instellingenscherm
 		toggle_pause()
 
 

@@ -36,6 +36,35 @@ static func load_texture(path: String) -> Texture2D:
 	return texture
 
 
+## Placeholder-sprites van Claude (5 dec) in Sprites Models/Placeholders/<soort>/<naam>.png, in de
+## stijl van Maik. Soorten: Units (<factie>_<light|medium|heavy>), Buildings (factory, tower, hq,
+## outpost), Weapons (<wapen-id>), Modules (<damage_type-id>), Items (<item-id>), Loot
+## (<grondstof>_<small|chunk|stone>), Neutral. Een echte sprite van Maik (in de sheet of in de scene)
+## gaat altijd voor; deze vullen alleen de gaten. Maik kan een bestand gewoon overschrijven.
+const PLACEHOLDER_ROOT := "res://Sprites Models/Placeholders/"
+
+
+## Pad van een placeholder, of "" als die er niet is. Alleen nette namen (letters, cijfers, _).
+static func placeholder_path(kind: String, file_name: String) -> String:
+	if not kind.is_valid_identifier() or not file_name.is_valid_identifier():
+		return ""
+	var path: String = PLACEHOLDER_ROOT + kind + "/" + file_name + ".png"
+	return path if ResourceLoader.exists(path) else ""
+
+
+## Zet een ander plaatje op een sprite zonder dat hij groter of kleiner wordt (langste zijde gelijk).
+static func swap_keep_size(sprite: Sprite2D, texture: Texture2D) -> void:
+	if sprite == null or texture == null:
+		return
+	var old: Texture2D = sprite.texture
+	if old != null and old != texture:
+		var old_side: float = maxf(old.get_width(), old.get_height())
+		var new_side: float = maxf(texture.get_width(), texture.get_height())
+		if old_side > 0.0 and new_side > 0.0:
+			sprite.scale *= old_side / new_side
+	sprite.texture = texture
+
+
 static func icon() -> Texture2D:
 	return load(ICON_PATH) as Texture2D
 

@@ -179,7 +179,7 @@ func _try_pickup(swap: bool) -> void:
 			_refresh_labels()
 			return
 		if not _can_pay():
-			_refresh_labels("Te duur")
+			_refresh_labels(tr("Te duur"))
 			return
 		if is_item:
 			_pay()
@@ -266,12 +266,46 @@ func _tell_player() -> void:
 		player.call(method)
 
 
+## Icoon op de grond (Claude, 5 dec): placeholder per wapen, module of item; de naam eronder blijft.
+## Geen icoon: het gekleurde blokje uit de scene.
+const ICON_SIZE := 40.0
+var _icon_id: String = ""
+
+func _refresh_icon() -> void:
+	if _icon_id == weapon_id:
+		return
+	_icon_id = weapon_id
+	var kind: String = "Items" if is_item else ("Modules" if is_module else "Weapons")
+	var path: String = PlaceholderArt.placeholder_path(kind, weapon_id)
+	var icon: Sprite2D = get_node_or_null("Icon") as Sprite2D
+	var block: ColorRect = get_node_or_null("ColorRect") as ColorRect
+	if path == "":
+		if icon != null:
+			icon.visible = false
+		if block != null:
+			block.visible = true
+		return
+	if icon == null:
+		icon = Sprite2D.new()
+		icon.name = "Icon"
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(icon)
+	icon.texture = load(path) as Texture2D
+	icon.visible = icon.texture != null
+	if icon.texture != null:
+		var side: float = maxf(icon.texture.get_width(), icon.texture.get_height())
+		icon.scale = Vector2.ONE * (ICON_SIZE / side if side > 0.0 else 1.0)
+	if block != null:
+		block.visible = icon.texture == null
+
+
 func _refresh_labels(message: String = "") -> void:
+	_refresh_icon()
 	var block: ColorRect = get_node_or_null("ColorRect") as ColorRect
 	if block != null and is_module:
 		block.color = MODULE_COLOR
 	if is_instance_valid(name_label):
-		name_label.text = ("Module: " if is_module else "") + _display_name(weapon_id)
+		name_label.text = (tr("Module: ") if is_module else "") + _display_name(weapon_id)
 		if not price.is_empty():
 			name_label.text += "\n" + CostText.describe(price)
 	if not is_instance_valid(hint_label):
@@ -279,14 +313,14 @@ func _refresh_labels(message: String = "") -> void:
 	var text: String = message
 	if text == "" and _player_inside != null:
 		if _already_have():
-			text = "Heb je al"
+			text = tr("Heb je al")
 		elif not price.is_empty():
-			text = "F / △: kopen" if _can_pay() else "Te duur"
+			text = tr("F / △: kopen") if _can_pay() else tr("Te duur")
 		elif is_item:
-			text = "F / △: gebruiken"
+			text = tr("F / △: gebruiken")
 		else:
 			var current: String = RunState.selected_module() if is_module else RunState.selected_weapon()
-			text = "F / △: ruil met " + _display_name(current)
+			text = tr("F / △: ruil met ") + _display_name(current)
 	hint_label.text = text
 	hint_label.visible = text != ""
 

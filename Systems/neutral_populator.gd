@@ -48,7 +48,7 @@ static func populate(parent: Node, ring: int, room: int) -> void:
 	if parent == null or LevelManager.in_test_room:
 		return
 	_place_black_holes(parent, ring, room)
-	_place_white_hole(parent, ring, room)
+	_place_white_hole(parent, ring, room, not RunState.get_room_change(ring, room, DONE_KEY, false))
 	if RunState.get_room_change(ring, room, DONE_KEY, false):
 		return
 	RunState.set_room_change(ring, room, DONE_KEY, true)
@@ -318,7 +318,9 @@ static func _spawn_hole(parent: Node, at: Vector2, size: float, ghost: bool, fac
 # --- WITTE GATEN (Daan, 5 dec) ---
 
 ## Komt elke keer uit de seed (zoals een zwart gat); hoe vaak hij al spuwde onthoudt RunState.
-static func _place_white_hole(parent: Node, ring: int, room: int) -> void:
+## first_visit: de eerste keer in deze run ligt er al zooi omheen (neutral_count_min/max op de rij,
+## zelfde kansen als het spuwen; Daan 5 dec). Daarna onthoudt de kamer die zooi zelf.
+static func _place_white_hole(parent: Node, ring: int, room: int, first_visit: bool) -> void:
 	if not Ssot.has_row(WHITE_ROW) or not allowed(WHITE_ROW, ring):
 		return
 	var rng := RandomNumberGenerator.new()
@@ -330,6 +332,10 @@ static func _place_white_hole(parent: Node, ring: int, room: int) -> void:
 	hole.setup(_size(rng, WHITE_ROW), ring, room)
 	hole.position = Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
 	parent.add_child(hole)
+	if first_visit:
+		var low: int = maxi(0, roundi(Ssot.get_number(WHITE_ROW, "neutral_count_min", 0.0)))
+		var high: int = maxi(low, roundi(Ssot.get_number(WHITE_ROW, "neutral_count_max", float(low))))
+		hole.scatter(rng.randi_range(low, high))
 
 
 # --- HULP ---

@@ -99,6 +99,9 @@ func _ready() -> void:
 					
 		elif active_layer == max_layer_index:
 			target_tex_path = "res://Sprites Models/Backgrounds/hell.jpg"
+		elif ShopRoom.is_shop(active_layer, LevelManager.current_room_index):
+			# Winkelplaneet (Claude, 5 dec; placeholder in pixel-art).
+			target_tex_path = "res://Sprites Models/Backgrounds/shop.png"
 			
 		if target_tex_path != "":
 			if not ResourceLoader.exists(target_tex_path):

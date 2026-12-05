@@ -25,6 +25,8 @@ func _ready() -> void:
 	if not is_instance_valid(skill_tree_btn):
 		skill_tree_btn = find_child("*Skill*", true, false) as Button
 		
+	_add_settings_and_difficulty()
+
 	if is_instance_valid(skill_tree_btn):
 		# JOUW LOGICA: De Skill Tree is UITSLUITEND zichtbaar als er GEEN actieve run draait!
 		skill_tree_btn.visible = not has_active_run
@@ -66,7 +68,8 @@ func _on_new_run_button_pressed() -> void:
 	if RunState.loot.is_empty() and RunState.has_saved_run():
 		RunState.load_run()
 	LootResources.bank_run_loot()
-	RunState.start_new_run(1, _read_seed())
+	# Moeilijkheid van dit slot (gekozen bij het nieuwe spel, Daan 5 dec).
+	RunState.start_new_run(SaveSystem.new().get_loaded_meta_progress().difficulty, _read_seed())
 	
 	# =========================================================================
 	# 2. HARD-LOCK RESETS & SCHONE LEI CONFORM BLUEPRINT
@@ -102,6 +105,29 @@ func _on_new_game_button_pressed() -> void:
 	# nieuwe keuze op zodra je een slot kiest.
 	get_tree().change_scene_to_file("res://Systems/pre_menu.tscn")
 
+
+
+## Instellingen-knop (vóór Exit) en de moeilijkheid van dit slot eronder (Daan, 5 dec).
+const DIFFICULTY_NAMES := ["Easy", "Normal", "Hard"]
+
+func _add_settings_and_difficulty() -> void:
+	var exit_btn: Button = find_child("ExitButton", true, false) as Button
+	if exit_btn == null or exit_btn.get_parent() == null:
+		return
+	var box: Node = exit_btn.get_parent()
+	var settings_btn := Button.new()
+	settings_btn.name = "SettingsButton"
+	settings_btn.text = "Settings"
+	settings_btn.pressed.connect(func() -> void: SettingsMenu.open(self))
+	box.add_child(settings_btn)
+	box.move_child(settings_btn, exit_btn.get_index())
+	var info := Label.new()
+	info.name = "DifficultyLabel"
+	var difficulty: int = clampi(SaveSystem.new().get_loaded_meta_progress().difficulty, 0, 2)
+	info.text = tr("Moeilijkheid: %s") % DIFFICULTY_NAMES[difficulty]
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.add_theme_color_override("font_color", Color(0.7, 0.74, 0.85))
+	box.add_child(info)
 
 
 func _on_exit_button_pressed() -> void:

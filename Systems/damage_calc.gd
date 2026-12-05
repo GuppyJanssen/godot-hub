@@ -21,10 +21,11 @@ class_name DamageCalc
 ## TWEE TYPES (hybrides): base_damage_type mag twee types hebben, bijvoorbeeld "acid/magnetic". De schade
 ## gaat dan half om half: de factor is het gemiddelde van beide types (ook tegen schilden).
 ##
-## EIGEN ELEMENT (Daan, 5 dec): weerstand wint van zwakte. Een unit is altijd minstens zo resistent
-## tegen zijn eigen element(en) (base_damage_type, ook beide types van een hybride) als
-## world/own_element_resistance (0.5). Een Cyborg (acid/physical) die van Apex Frame een acid-zwakte
-## erft, is dus tóch resistent tegen acid. Staat er in de tabel een nog lagere factor, dan geldt die.
+## EIGEN ELEMENT (Daan, 5 dec): een basisfactie is altijd minstens zo resistent tegen haar eigen
+## element(en) als world/own_element_resistance (0.5). Staat er in de tabel een lagere factor, dan geldt die.
+## HYBRIDES (Daan, 5 dec, tweede ronde): neutraal (1) tegen ALLE elementen uit hun eigen driehoek, wat
+## de tabel ook zegt. Hun zwakte komt uit de volgende driehoek (welk element: nog te kiezen; dat zet je
+## gewoon in damage_type_modifier van de hybride, bijv. "cold:1.5").
 ##
 ## PANTSER (Daan, 5 dec, Apex Frame): kolommen op de factie- of unit-rij (tabblad Units):
 ##   armor_front_factor     schade op de voorkant (0.5 = de helft); leeg = geen pantser
@@ -105,16 +106,52 @@ static func factor(damage_type: String, target: Node) -> float:
 	var table: Dictionary = _parse(_text_for(target))
 	var parts: PackedStringArray = types_of(damage_type)
 	var own: PackedStringArray = PackedStringArray()
+	var hybrid_neutral: PackedStringArray = PackedStringArray()
 	if "faction" in target and str(target.faction) != "":
-		own = types_of(attack_type(target))
+		var letters: String = str(target.faction).to_lower()
+		if is_hybrid(letters):
+			hybrid_neutral = triangle_elements(letters)
+		else:
+			own = types_of(attack_type(target))
 	var own_resistance: float = clampf(Ssot.get_number("world", "own_element_resistance", DEFAULT_OWN_RESISTANCE), 0.0, MAX_FACTOR)
 	var total: float = 0.0
 	for part in parts:
 		var f: float = float(table.get(part, 1.0))
-		if own.has(part):
-			f = minf(f, own_resistance)  # weerstand wint van zwakte
+		if hybrid_neutral.has(part):
+			f = 1.0  # hybride: neutraal tegen alles uit de eigen driehoek
+		elif own.has(part):
+			f = minf(f, own_resistance)  # basisfactie: eigen element is altijd een weerstand
 		total += f
 	return total / float(parts.size())
+
+
+## Hybride factie = twee letters uit dezelfde driehoek ("ab", "de", "ig").
+static func is_hybrid(letters: String) -> bool:
+	return letters.length() == 2 and _triangle_of_letter(letters[0]) >= 0 \
+			and _triangle_of_letter(letters[0]) == _triangle_of_letter(letters[1])
+
+
+## Alle elementen van de drie basisfacties in de driehoek van deze factie (uit base_damage_type).
+static func triangle_elements(letters: String) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	var triangle: int = _triangle_of_letter(letters.substr(0, 1))
+	if triangle < 0:
+		return out
+	for i in 3:
+		var letter: String = TRIANGLE_LETTERS[triangle * 3 + i]
+		for part in types_of(Ssot.get_text("faction_" + letter, "base_damage_type", "")):
+			if not out.has(part):
+				out.append(part)
+	return out
+
+
+const TRIANGLE_LETTERS := ["a", "b", "c", "d", "e", "f", "g", "h", "i"]
+
+
+static func _triangle_of_letter(letter: String) -> int:
+	var index: int = TRIANGLE_LETTERS.find(letter)
+	@warning_ignore("integer_division")
+	return -1 if index < 0 else index / 3
 
 
 ## Pantser: schadefactor voor een kogel die in deze richting vliegt (1 = geen pantser of zijkant).

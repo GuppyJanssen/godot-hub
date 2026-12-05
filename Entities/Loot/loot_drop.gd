@@ -364,6 +364,29 @@ func init_loot(id: String, amt: int) -> void:
 		_:
 			points = PackedVector2Array([Vector2(-6, -6), Vector2(6, -6), Vector2(6, 6), Vector2(-6, 6)])
 
+	# Placeholder-sprite per grondstof en vorm (Claude, 5 dec; zelfde kleuren als de vormen). Is er
+	# een, dan geen Polygon2D en rand: het plaatje heeft zijn eigen rand.
+	var sprite_name: String = resource_id + "_" + {"square": "small", "circle": "chunk", "star": "stone"}[shape_kind]
+	var sprite_path: String = PlaceholderArt.placeholder_path("Loot", sprite_name)
+	if sprite_path != "":
+		var tex: Texture2D = load(sprite_path) as Texture2D
+		if tex != null:
+			var spr: Sprite2D = get_node_or_null("LootSprite") as Sprite2D
+			if spr == null:
+				spr = Sprite2D.new()
+				spr.name = "LootSprite"
+				spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				add_child(spr)
+			spr.texture = tex
+			# Zelfde maat als de vorm: blokje 12, klompje 12 en ster 14 pixels breed vóór de schaal.
+			var target: float = {"square": 12.0, "circle": 12.0, "star": 14.0}[shape_kind]
+			spr.scale = Vector2.ONE * (target / maxf(1.0, maxf(tex.get_width(), tex.get_height())))
+			for old_name in ["ShapePolygon", "Outline"]:
+				var old: Node = get_node_or_null(old_name)
+				if old != null:
+					old.queue_free()
+			return
+
 	var poly: Polygon2D = get_node_or_null("ShapePolygon") as Polygon2D
 	if poly == null:
 		poly = Polygon2D.new()

@@ -1,0 +1,378 @@
+{
+ "Continue": {
+  "nl": "Doorgaan",
+  "en": "Continue"
+ },
+ "New Run": {
+  "nl": "Nieuwe run",
+  "en": "New Run"
+ },
+ "Seed": {
+  "nl": "Seed",
+  "en": "Seed"
+ },
+ "leeg = willekeurig": {
+  "nl": "leeg = willekeurig",
+  "en": "empty = random"
+ },
+ "Skill Tree": {
+  "nl": "Skill tree",
+  "en": "Skill Tree"
+ },
+ "New Game": {
+  "nl": "Nieuw spel",
+  "en": "New Game"
+ },
+ "Exit To Desktop": {
+  "nl": "Afsluiten",
+  "en": "Exit To Desktop"
+ },
+ "Main Menu": {
+  "nl": "Hoofdmenu",
+  "en": "Main Menu"
+ },
+ "Surrender": {
+  "nl": "Opgeven",
+  "en": "Surrender"
+ },
+ "Back": {
+  "nl": "Terug",
+  "en": "Back"
+ },
+ "Settings": {
+  "nl": "Instellingen",
+  "en": "Settings"
+ },
+ "Moeilijkheid: %s": {
+  "nl": "Moeilijkheid: %s",
+  "en": "Difficulty: %s"
+ },
+ "Kies een save slot": {
+  "nl": "Kies een save slot",
+  "en": "Choose a save slot"
+ },
+ "Save Slot %s": {
+  "nl": "Save slot %s",
+  "en": "Save Slot %s"
+ },
+ "(leeg)": {
+  "nl": "(leeg)",
+  "en": "(empty)"
+ },
+ "Wissen": {
+  "nl": "Wissen",
+  "en": "Delete"
+ },
+ "Zeker? Druk nog eens": {
+  "nl": "Zeker? Druk nog eens",
+  "en": "Sure? Press again"
+ },
+ "Kies de moeilijkheid": {
+  "nl": "Kies de moeilijkheid",
+  "en": "Choose the difficulty"
+ },
+ "Dit kan daarna alleen nog veranderen met een nieuw spel.": {
+  "nl": "Dit kan daarna alleen nog veranderen met een nieuw spel.",
+  "en": "This can only be changed later by starting a new game."
+ },
+ "Skills lopen nooit terug.": {
+  "nl": "Skills lopen nooit terug.",
+  "en": "Skills never decay."
+ },
+ "Skills lopen na elke run een stukje terug.": {
+  "nl": "Skills lopen na elke run een stukje terug.",
+  "en": "Skills decay a little after every run."
+ },
+ "Skills lopen al tijdens de run terug.": {
+  "nl": "Skills lopen al tijdens de run terug.",
+  "en": "Skills already decay during the run."
+ },
+ "Instellingen": {
+  "nl": "Instellingen",
+  "en": "Settings"
+ },
+ "Taal": {
+  "nl": "Taal",
+  "en": "Language"
+ },
+ "Volledig scherm": {
+  "nl": "Volledig scherm",
+  "en": "Fullscreen"
+ },
+ "VSync": {
+  "nl": "VSync",
+  "en": "VSync"
+ },
+ "Volume (alles)": {
+  "nl": "Volume (alles)",
+  "en": "Volume (master)"
+ },
+ "Muziek": {
+  "nl": "Muziek",
+  "en": "Music"
+ },
+ "Effecten": {
+  "nl": "Effecten",
+  "en": "Sound effects"
+ },
+ "Schermschudden": {
+  "nl": "Schermschudden",
+  "en": "Screen shake"
+ },
+ "FPS tonen": {
+  "nl": "FPS tonen",
+  "en": "Show FPS"
+ },
+ "Terug": {
+  "nl": "Terug",
+  "en": "Back"
+ },
+ "SCHIP VERNIETIGD": {
+  "nl": "SCHIP VERNIETIGD",
+  "en": "SHIP DESTROYED"
+ },
+ "Nieuwe run": {
+  "nl": "Nieuwe run",
+  "en": "New run"
+ },
+ "Skill tree": {
+  "nl": "Skill tree",
+  "en": "Skill tree"
+ },
+ "Hoofdmenu": {
+  "nl": "Hoofdmenu",
+  "en": "Main menu"
+ },
+ "Toch nieuwe run starten": {
+  "nl": "Toch nieuwe run starten",
+  "en": "Start new run anyway"
+ },
+ "Tijd: %d:%02d   ·   Ring: %d   ·   %s": {
+  "nl": "Tijd: %d:%02d   ·   Ring: %d   ·   %s",
+  "en": "Time: %d:%02d   ·   Ring: %d   ·   %s"
+ },
+ "Naar de kluis: ": {
+  "nl": "Naar de kluis: ",
+  "en": "To the vault: "
+ },
+ "Geen buit meegenomen.": {
+  "nl": "Geen buit meegenomen.",
+  "en": "No loot brought back."
+ },
+ "LOCATIE: Imperial Arena (terug: omhoog vliegen)": {
+  "nl": "LOCATIE: Imperial Arena (terug: omhoog vliegen)",
+  "en": "LOCATION: Imperial Arena (back: fly up)"
+ },
+ "LOCATIE: Testkamer (terug: omhoog vliegen)": {
+  "nl": "LOCATIE: Testkamer (terug: omhoog vliegen)",
+  "en": "LOCATION: Test room (back: fly up)"
+ },
+ "LOCATIE: Zuidpool (Startbasis)": {
+  "nl": "LOCATIE: Zuidpool (Startbasis)",
+  "en": "LOCATION: South Pole (home base)"
+ },
+ "LOCATIE: Noordpool (Eindbaas-Arena)": {
+  "nl": "LOCATIE: Noordpool (Eindbaas-Arena)",
+  "en": "LOCATION: North Pole (boss arena)"
+ },
+ "LOCATIE: Ring %d - Kamer %d": {
+  "nl": "LOCATIE: Ring %d - Kamer %d",
+  "en": "LOCATION: Ring %d - Room %d"
+ },
+ "Module: ": {
+  "nl": "Module: ",
+  "en": "Module: "
+ },
+ "F / △: ruil met ": {
+  "nl": "F / △: ruil met ",
+  "en": "F / △: swap with "
+ },
+ "Heb je al": {
+  "nl": "Heb je al",
+  "en": "Already owned"
+ },
+ "F / △: kopen": {
+  "nl": "F / △: kopen",
+  "en": "F / △: buy"
+ },
+ "Te duur": {
+  "nl": "Te duur",
+  "en": "Too expensive"
+ },
+ "F / △: gebruiken": {
+  "nl": "F / △: gebruiken",
+  "en": "F / △: use"
+ },
+ "WINKEL": {
+  "nl": "WINKEL",
+  "en": "SHOP"
+ },
+ "(uit)": {
+  "nl": "(uit)",
+  "en": "(off)"
+ },
+ "(druk op een toets)": {
+  "nl": "(druk op een toets)",
+  "en": "(press any key)"
+ },
+ "OP SLOT": {
+  "nl": "OP SLOT",
+  "en": "LOCKED"
+ },
+ "TE KOOP": {
+  "nl": "TE KOOP",
+  "en": "FOR SALE"
+ },
+ "TE KOOP, MAAR TE WEINIG LOOT": {
+  "nl": "TE KOOP, MAAR TE WEINIG LOOT",
+  "en": "FOR SALE, BUT NOT ENOUGH LOOT"
+ },
+ "MAXIMUM BEREIKT": {
+  "nl": "MAXIMUM BEREIKT",
+  "en": "MAXIMUM REACHED"
+ },
+ "NOG VRIJ TE SPELEN": {
+  "nl": "NOG VRIJ TE SPELEN",
+  "en": "STILL TO UNLOCK"
+ },
+ "Loadout volgende run": {
+  "nl": "Loadout volgende run",
+  "en": "Loadout next run"
+ },
+ "Onbekende skill": {
+  "nl": "Onbekende skill",
+  "en": "Unknown skill"
+ },
+ "Klik nog een keer om vrij te spelen.": {
+  "nl": "Klik nog een keer om vrij te spelen.",
+  "en": "Click again to unlock."
+ },
+ "Klik om te selecteren (prijs hieronder).": {
+  "nl": "Klik om te selecteren (prijs hieronder).",
+  "en": "Click to select (price below)."
+ },
+ "Vrijgespeeld! Klik opnieuw om punten te zetten.": {
+  "nl": "Vrijgespeeld! Klik opnieuw om punten te zetten.",
+  "en": "Unlocked! Click again to add points."
+ },
+ "Speel hem vrij om te ontdekken wat dit is.": {
+  "nl": "Speel hem vrij om te ontdekken wat dit is.",
+  "en": "Unlock it to discover what it is."
+ },
+ "Zet er een punt in om te ontdekken wat dit is.": {
+  "nl": "Zet er een punt in om te ontdekken wat dit is.",
+  "en": "Put a point in it to discover what it is."
+ },
+ "Hoger kan alleen met Overcharge.": {
+  "nl": "Hoger kan alleen met Overcharge.",
+  "en": "Higher is only possible with Overcharge."
+ },
+ "Nu niet te kopen of vrij te spelen.": {
+  "nl": "Nu niet te kopen of vrij te spelen.",
+  "en": "Can't be bought or unlocked right now."
+ },
+ "Auto-vullen aan.": {
+  "nl": "Auto-vullen aan.",
+  "en": "Auto-fill on."
+ },
+ "Auto-vullen uit.": {
+  "nl": "Auto-vullen uit.",
+  "en": "Auto-fill off."
+ },
+ "Klik = volgend wapen, rechtsklik = vorig. Leeg mag.": {
+  "nl": "Klik = volgend wapen, rechtsklik = vorig. Leeg mag.",
+  "en": "Click = next weapon, right-click = previous. Empty is allowed."
+ },
+ "KOSTEN": {
+  "nl": "KOSTEN",
+  "en": "COST"
+ },
+ "STATUS": {
+  "nl": "STATUS",
+  "en": "STATUS"
+ },
+ "KEEPIUM-SLOT": {
+  "nl": "KEEPIUM-SLOT",
+  "en": "KEEPIUM SLOT"
+ },
+ "EXTRA": {
+  "nl": "EXTRA",
+  "en": "EXTRA"
+ },
+ "Meer info": {
+  "nl": "Meer info",
+  "en": "More info"
+ },
+ "Minder info": {
+  "nl": "Minder info",
+  "en": "Less info"
+ },
+ "Per level": {
+  "nl": "Per level",
+  "en": "Per level"
+ },
+ "Prijs": {
+  "nl": "Prijs",
+  "en": "Price"
+ },
+ "Vrijspelen": {
+  "nl": "Vrijspelen",
+  "en": "Unlock"
+ },
+ "Vrijspelen (eenmalig)": {
+  "nl": "Vrijspelen (eenmalig)",
+  "en": "Unlock (one time)"
+ },
+ "Auto-vullen": {
+  "nl": "Auto-vullen",
+  "en": "Auto-fill"
+ },
+ "Klik: vrijspelen": {
+  "nl": "Klik: vrijspelen",
+  "en": "Click: unlock"
+ },
+ "Klik: één koopstap kopen": {
+  "nl": "Klik: één koopstap kopen",
+  "en": "Click: buy one step"
+ },
+ "Klik: slot vullen": {
+  "nl": "Klik: slot vullen",
+  "en": "Click: fill slot"
+ },
+ "Klik: slot leeg maken": {
+  "nl": "Klik: slot leeg maken",
+  "en": "Click: empty slot"
+ },
+ "Klik: auto-vullen aan/uit": {
+  "nl": "Klik: auto-vullen aan/uit",
+  "en": "Click: auto-fill on/off"
+ },
+ "Vastgezet. Klik op de achtergrond of druk Esc om los te laten.": {
+  "nl": "Vastgezet. Klik op de achtergrond of druk Esc om los te laten.",
+  "en": "Pinned. Click the background or press Esc to release."
+ },
+ "maximum bereikt": {
+  "nl": "maximum bereikt",
+  "en": "maximum reached"
+ },
+ "niet nodig": {
+  "nl": "niet nodig",
+  "en": "not needed"
+ },
+ "eerst vrijspelen": {
+  "nl": "eerst vrijspelen",
+  "en": "unlock first"
+ },
+ "te weinig loot": {
+  "nl": "te weinig loot",
+  "en": "not enough loot"
+ },
+ "fout in de prijs": {
+  "nl": "fout in de prijs",
+  "en": "price error"
+ },
+ "Lemmers en Janssen productions": {
+  "nl": "Lemmers en Janssen productions",
+  "en": "Lemmers en Janssen productions"
+ }
+}

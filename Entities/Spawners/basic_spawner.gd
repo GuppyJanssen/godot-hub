@@ -85,6 +85,12 @@ func _ready() -> void:
 	if not passive:
 		add_to_group("saveable")  # deze fabriek wil onthouden worden (zie game_room.gd)
 		add_to_group("factories")  # game_room.gd telt hiermee welke fabrieken de uitgang dicht houden
+	# Placeholder-gebouw (Claude, 5 dec) zolang de scene nog het Godot-icoon heeft. Vóór SpriteFit,
+	# zodat de hitbox bij het nieuwe plaatje past; de grootte blijft gelijk.
+	if is_instance_valid(sprite) and sprite.texture != null and sprite.texture.resource_path == PlaceholderArt.ICON_PATH:
+		var building_path: String = PlaceholderArt.placeholder_path("Buildings", building_type.to_lower())
+		if building_path != "":
+			PlaceholderArt.swap_keep_size(sprite, load(building_path) as Texture2D)
 	# Hitbox passend bij de sprite (vóór de grootte uit de SSOT).
 	SpriteFit.fit(self)
 	# Levens van de fabriek uit de SSOT (rij unit_factory, plus de factie-modifier).

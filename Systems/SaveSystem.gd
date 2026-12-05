@@ -16,8 +16,11 @@ class_name SaveSystem
 ## Oude code die load("res://Systems/SaveSystem.gd").new() doet, werkt nog. Dit is een
 ## RefCounted: hij ruimt zichzelf op, dus NOOIT .free() aanroepen.
 
-## Alleen deze slotnamen zijn toegestaan (pre_menu: Slot_1, Slot_2, Slot_3).
+## Slots (Daan, 5 dec): eerst 3; zijn die allemaal vol, dan komt er steeds één leeg slot bij, tot
+## MAX_SLOTS (69). Alleen "Slot_1" t/m "Slot_69" zijn toegestaan (geen voorloopnullen, niets anders).
 const SLOT_NAMES: Array = ["Slot_1", "Slot_2", "Slot_3"]
+const SLOT_PREFIX := "Slot_"
+const MAX_SLOTS := 69
 const APP_CONFIG_PATH := "user://app_config.json"
 const META_FILE := "meta_data.json"
 const RUN_FILE := "current_run.json"
@@ -31,7 +34,27 @@ var dead_enemies_cache: Dictionary = {}
 # ---------------------------------------------------------------- hulpfuncties
 
 static func is_valid_slot(slot_name: String) -> bool:
-	return SLOT_NAMES.has(slot_name)
+	if not slot_name.begins_with(SLOT_PREFIX):
+		return false
+	var number: String = slot_name.substr(SLOT_PREFIX.length())
+	if not number.is_valid_int() or number.begins_with("0") or number.length() > 2:
+		return false
+	var n: int = number.to_int()
+	return n >= 1 and n <= MAX_SLOTS
+
+
+## De slots die het slotscherm toont: minstens 3, en één leeg slot extra zodra alle getoonde vol
+## zijn (Daan, 5 dec), tot MAX_SLOTS.
+static func visible_slots() -> Array:
+	var out: Array = []
+	var last_used: int = 0
+	for n in range(1, MAX_SLOTS + 1):
+		if slot_has_data(SLOT_PREFIX + str(n)):
+			last_used = n
+	var count: int = clampi(maxi(SLOT_NAMES.size(), last_used + 1), 1, MAX_SLOTS)
+	for n in range(1, count + 1):
+		out.append(SLOT_PREFIX + str(n))
+	return out
 
 
 ## De map van het actieve slot, bijvoorbeeld "user://Slot_2/". Leeg als het slot ongeldig is.
@@ -139,6 +162,8 @@ func get_loaded_meta_progress() -> MetaProgress:
 	meta_res.buy_step = step if step in [1, 10, 25, 50] else 1
 	meta_res.skill_info_expanded = save_dict.get("skill_info_expanded", false) == true
 	meta_res.start_text_seen = save_dict.get("start_text_seen", false) == true
+	# Moeilijkheid (Daan, 5 dec): gekozen bij een nieuw spel, daarna vast. Oude saves: Normal.
+	meta_res.difficulty = clampi(_safe_int(save_dict.get("difficulty", 1)), 0, 2)
 	# Loadout: alleen tekst, maximaal 4; of het wapen vrij is controleert WeaponUnlocks bij de start.
 	var saved_loadout: Array = array_or_empty(save_dict.get("loadout"))
 	if not saved_loadout.is_empty():
@@ -165,6 +190,7 @@ func save_meta_progress(meta_resource: MetaProgress) -> void:
 		"skill_info_expanded": meta_resource.skill_info_expanded,
 		"start_text_seen": meta_resource.start_text_seen,
 		"loadout": meta_resource.loadout,
+		"difficulty": clampi(meta_resource.difficulty, 0, 2),
 	})
 
 

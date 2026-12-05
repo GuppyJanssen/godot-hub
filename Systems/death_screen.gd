@@ -93,7 +93,7 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 func _stats_text() -> String:
 	var seconds: int = maxi(0, int(float(_summary.get("seconds", 0.0))))
 	var diff: int = clampi(int(_summary.get("difficulty", 1)), 0, DIFFICULTY_NAMES.size() - 1)
-	return "Tijd: %d:%02d   ·   Ring: %d   ·   %s" % [seconds / 60, seconds % 60,
+	return tr("Tijd: %d:%02d   ·   Ring: %d   ·   %s") % [seconds / 60, seconds % 60,
 			int(_summary.get("ring", 0)), DIFFICULTY_NAMES[diff]]
 
 
@@ -106,7 +106,7 @@ func _loot_text() -> String:
 		var amount: int = int(loot.get(id, 0))
 		if amount > 0:
 			parts.append("%s +%d" % [LootResources.display_name(id), amount])
-	return "Naar de kluis: " + ", ".join(parts) if not parts.is_empty() else "Geen buit meegenomen."
+	return tr("Naar de kluis: ") + ", ".join(parts) if not parts.is_empty() else tr("Geen buit meegenomen.")
 
 
 func _unhandled_input(event: InputEvent) -> void:

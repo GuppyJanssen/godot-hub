@@ -86,6 +86,7 @@ static func fire(shooter: Node2D, weapon: SsotWeapon, target_pos: Vector2, muzzl
 		bullet.knockback_force = weapon.knockback_force
 		bullet.explosion_damage = weapon.explosion_damage
 		bullet.explosion_radius = weapon.explosion_radius
+		bullet.projectile_health = weapon.projectile_health  # raket: af te schieten (Daan, 5 dec)
 		var spread: float = deg_to_rad(randf_range(-weapon.spread_degrees, weapon.spread_degrees))
 		bullet.global_rotation = aim + spread
 		bullet.global_position = shooter.global_position + Vector2.from_angle(aim) * muzzle_distance

@@ -54,6 +54,10 @@ var homing_turn: float = 0.0
 ## Zoveel vijandkogels vangt de kogel op voordat hij ontploft (mijlpaal van de orb bomb, alleen via
 ## skills: stat bullet_shield op skill_weapon_orb_bomb). 0 = de eerste vijandkogel laat hem ontploffen.
 var bullet_shield: int = 0
+## Levens van het projectiel zelf (Daan, 5 dec: raketten krijgen een health bar). 0 = kogels van de
+## andere kant doen er niets mee; > 0 = elke vijandkogel haalt zijn schade eraf, op 0 ontploft hij.
+## Kolom base_projectile_health op de wapenrij. Orb bomb 1 (de eerste kogel), raket meer.
+var projectile_health: float = 0.0
 ## Vermenigvuldiger tegen schilden voor dit wapen (base_shield_break; leeg = 1). Sticky orb bomb = anti-schild.
 var shield_break: float = 1.0
 ## Plakbom: kolom weapon_alt_fire = "detonate" (bestaande kolom, geen nieuwe). Plakt aan wat hij raakt,
@@ -100,6 +104,7 @@ static func from_ssot(weapon_id: String, for_player: bool = true, rank_bonuses: 
 		w.bullet_push_cooldown = maxf(0.0, _stat(weapon_id, "bullet_push_cooldown", 0.0, for_player))
 	w.homing_turn = clampf(_stat(weapon_id, "homing_turn", 0.0, for_player), 0.0, 20.0)
 	w.bullet_shield = clampi(roundi(_stat(weapon_id, "bullet_shield", 0.0, for_player)), 0, 99)
+	w.projectile_health = clampf(_stat(weapon_id, "projectile_health", 0.0, for_player), 0.0, 100000.0)
 	w.shield_break = clampf(_stat(weapon_id, "shield_break", 1.0, for_player), 0.0, 10.0)
 	w.sticky = Ssot.get_text(weapon_id, "weapon_alt_fire", "").strip_edges().to_lower() == "detonate"
 	w.damage_type = normalize_damage_type(Ssot.get_text(weapon_id, "base_damage_type", "physical"))

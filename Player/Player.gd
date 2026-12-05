@@ -463,6 +463,7 @@ func _load_weapon_stats(weapon_key: String) -> void:
 		"homing_turn": w.homing_turn,
 		"bullet_shield": w.bullet_shield,
 		"shield_break": w.shield_break,
+		"projectile_health": w.projectile_health,
 		"sticky": 1.0 if w.sticky else 0.0,
 	}
 	# F1 Weapon Mode: 1 = altijd auto, 2 = altijd semi, 0 = wat het wapen in de SSOT heeft.
@@ -533,6 +534,7 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 		bullet.homing_turn = float(current_weapon_stats.get("homing_turn", 0.0))
 		bullet.bullet_shield = int(current_weapon_stats.get("bullet_shield", 0))
 		bullet.shield_break = float(current_weapon_stats.get("shield_break", 1.0))
+		bullet.projectile_health = float(current_weapon_stats.get("projectile_health", 0.0))
 		bullet.sticky = float(current_weapon_stats.get("sticky", 0.0)) == 1.0
 		bullet.global_position = global_position + muzzle_offset
 		bullet.global_rotation = global_rotation + final_spread
