@@ -178,6 +178,8 @@ func _ready() -> void:
 	_apply_unit_sprite()
 	# Uitgerekende schaduw (DropShadow, world/shadow_*). Heavies zweven wat hoger.
 	DropShadow.attach(self, 1.3 if unit_type == "heavy" else 1.0)
+	# Rondkijken verspreid over de frames: niet alle units tegelijk op hetzelfde frame (framerate).
+	_sight_timer = randf() * SIGHT_CHECK_SECONDS
 	# Hitboxen passend bij de sprite (vóór de grootte uit de SSOT); body_radius volgt mee.
 	var fitted: float = SpriteFit.fit(self)
 	if fitted > 0.0:
@@ -444,6 +446,21 @@ func _nearest_lead() -> int:
 
 
 # De dichtstbijzijnde nog levende vijand die een factiegenoot doorgaf, of null.
+func _nearest_hostile_factory() -> Node2D:
+	var best: Node2D = null
+	var best_d: float = INF
+	for node in get_tree().get_nodes_in_group("factories"):
+		if not is_instance_valid(node) or node.is_queued_for_deletion() or not node is EnemySpawner:
+			continue
+		if node.is_destroyed or not TargetPicker.is_hostile_to(faction, node):
+			continue
+		var d: float = global_position.distance_squared_to(node.global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
+
+
 func _nearest_told_target() -> Node2D:
 	var best: Node2D = null
 	var best_d: float = INF
@@ -506,6 +523,11 @@ func _update_unit_target(player: Node2D) -> void:
 		return
 	# Niets in de buurt: dan het dichtstbijzijnde doel dat een factiegenoot doorgaf.
 	_unit_target = _nearest_told_target()
+	# Front (Daan, 5 dec): facties weten altijd waar de fabrieken van de ander staan en vallen die aan.
+	# In een kamer met maar één factie is er geen vijandige fabriek, dus dit geldt vanzelf alleen
+	# aan het front. Kamikaze en units die hun fabriek verdedigen doen dit ook.
+	if _unit_target == null:
+		_unit_target = _nearest_hostile_factory()
 
 
 # Met welk damage type valt deze vijand aan? Het wapen, of anders base_damage_type van zijn rij.

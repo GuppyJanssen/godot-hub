@@ -69,6 +69,8 @@ var room_key: String = ""
 var room_layer: int = 0
 var room_index: int = 0
 var is_destroyed: bool = false
+## Front: zoveel eigen units mogen er tegelijk leven (als world/front_max_units_per_factory leeg is).
+const DEFAULT_FRONT_MAX_UNITS := 6
 var restored_timer_left: float = 0.0  # resterende tijd tot de volgende vijand, na het laden
 var last_hit_dir: Vector2 = Vector2.ZERO  # richting van de laatste treffer, voor de loot-splatter
 ## Schild uit de SSOT (max_shield ... op de gebouw-rij, bijvoorbeeld unit_hq). Zie EnemyShield.
@@ -379,8 +381,43 @@ func _on_spawn_timer_timeout() -> void:
 	if total_enemies_to_spawn != -1 and enemies_spawned_count >= total_enemies_to_spawn:
 		if is_instance_valid(spawn_timer): spawn_timer.stop()
 		return
+	# Front (eindeloze fabriek, Daan 5 dec):
+	# - Is er geen fabriek van een andere factie meer in de kamer, dan is het front voorbij en stopt
+	#   de productie (de fabriek is dan "klaar": ZZzzz, houdt de uitgang niet meer dicht).
+	# - Nooit meer dan front_max_units_per_factory eigen units tegelijk (world, standaard 6), zodat
+	#   units zich niet eindeloos opstapelen (ook goed voor de framerate).
+	if is_endless():
+		if not _hostile_factory_left():
+			total_enemies_to_spawn = enemies_spawned_count
+			if is_instance_valid(spawn_timer): spawn_timer.stop()
+			print("SPAWNER: ", name, " stopt: geen andere factie meer in de kamer.")
+			return
+		if _own_units_alive() >= maxi(1, roundi(Ssot.get_number("world", "front_max_units_per_factory", DEFAULT_FRONT_MAX_UNITS))):
+			return  # wacht tot er weer plek is; de klok loopt gewoon door
 	for _i in spawn_per_wave:
 		spawn_single_enemy()
+
+
+## Staat er nog een (niet kapotte) fabriek van een andere factie in de kamer?
+func _hostile_factory_left() -> bool:
+	for node in get_tree().get_nodes_in_group("factories"):
+		if node == self or not is_instance_valid(node) or node.is_queued_for_deletion():
+			continue
+		if node is EnemySpawner and not node.is_destroyed and node.faction != faction:
+			return true
+	return false
+
+
+## Hoeveel units van deze fabriek leven er nog (eigen factie, met deze fabriek als thuis)?
+func _own_units_alive() -> int:
+	var count: int = 0
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(node) or node.is_queued_for_deletion() or str(node.get("faction")) != faction:
+			continue
+		var home: Variant = node.get("home_position")
+		if home is Vector2 and (home as Vector2).is_finite() and (home as Vector2).distance_to(global_position) < 5.0:
+			count += 1
+	return count
 
 
 func spawn_single_enemy() -> void:
