@@ -318,8 +318,8 @@ func _load_weapon() -> void:
 
 # Chevrons boven een commando met een rang (weg als hij geen wapen of rang heeft).
 func _update_rank_badge() -> void:
-	var show: bool = weapon_id != "" and rank > 0
-	if not show:
+	var has_rank: bool = weapon_id != "" and rank > 0
+	if not has_rank:
 		if _rank_badge != null:
 			_rank_badge.queue_free()
 			_rank_badge = null
