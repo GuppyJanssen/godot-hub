@@ -73,6 +73,7 @@ func _ready() -> void:
 	var max_layer_index = LevelManager.LAYER_WIDTHS.size() - 1
 	print("GAMEROOM: Initialisatie compleet. Actieve Ring: ", active_layer)
 	
+	DropShadow.clear_surface()  # eerst leeg; hieronder gezet als de kamer een planeet/nevel-plaatje heeft
 	# 2. RUN-VASTE ACHTERGROND SELECTIE (Onthoudt de keuze voor de héle run!)
 	if is_instance_valid(background_node) and background_node is TextureRect:
 		var target_tex_path: String = ""
@@ -116,6 +117,11 @@ func _ready() -> void:
 		if background_node.texture == null:
 			background_node.visible = false
 			SpaceBackground.create(self, active_layer, my_room, RoomBounds.size())
+			DropShadow.clear_surface()  # gewone ruimte: geen schaduwen
+		else:
+			# Planeet/nevel in het plaatje: schaduwen alleen daarboven (DropShadow, Daan 5 dec).
+			# Uitgesteld: de TextureRect heeft pas na de layout zijn echte maat.
+			call_deferred("_apply_shadow_surface")
 
 	# 3. ÉÉNMALIGE NODE INDEXATIE FOR BARRIERS
 	for child in find_children("*", "", true, false):
@@ -542,3 +548,9 @@ static func _is_safe_scene_path(scene_path: String) -> bool:
 	if not scene_path.begins_with("res://") or ".." in scene_path:
 		return false
 	return scene_path.ends_with(".tscn") or scene_path.ends_with(".scn")
+
+
+## Schaduwen alleen boven de planeet of nevel in het achtergrondplaatje (DropShadow.set_surface).
+func _apply_shadow_surface() -> void:
+	if is_instance_valid(background_node) and background_node is TextureRect and background_node.texture != null:
+		DropShadow.set_surface(background_node.texture, background_node.get_global_rect())

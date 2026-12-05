@@ -705,8 +705,8 @@ func _draw_wreck() -> void:
 
 ## Schaduw van stenen en wrakstukken: ze zweven laag (hoogte 0,6). Komeet: geen (hij gloeit).
 func _shadow_offset() -> Vector2:
-	if kind == "comet":
-		return Vector2.ZERO
+	if kind == "comet" or DropShadow.surface_at(global_position) <= 0.01:
+		return Vector2.ZERO  # gewone ruimte: geen oppervlak om een schaduw op te werpen
 	var distance: float = DropShadow.offset_distance() * 0.6
 	if distance <= 0.0:
 		return Vector2.ZERO
@@ -714,4 +714,5 @@ func _shadow_offset() -> Vector2:
 
 
 func _shadow_color() -> Color:
-	return Color(0.0, 0.0, 0.02, clampf(Ssot.get_number("world", "shadow_alpha", DropShadow.DEFAULT_ALPHA), 0.0, 1.0))
+	var alpha: float = clampf(Ssot.get_number("world", "shadow_alpha", DropShadow.DEFAULT_ALPHA), 0.0, 1.0)
+	return Color(0.0, 0.0, 0.02, alpha * DropShadow.surface_at(global_position))

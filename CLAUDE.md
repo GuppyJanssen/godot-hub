@@ -305,9 +305,9 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   Maiks sprites gaan voor. Maak bij alles wat nieuw is meteen een placeholder als die nog niet bestaat (Daan).
 - **Schermschudden:** `GameCamera.shake*` (zware treffer op de speler, elke explosie via explosion_flash.gd);
   world/screen_shake_*.
-- **Schaduwen:** `DropShadow.attach(node, hoogte)`; asteroïden en wrakstukken tekenen hun schaduw zelf; world/shadow_*.
+- **Schaduwen:** `DropShadow.attach(node, hoogte)`; alleen boven een planeet/nevel in het achtergrondplaatje (`DropShadow.set_surface`, masker uit de helderheid), niet in de gewone ruimte; asteroïden en wrakstukken tekenen hun schaduw zelf; world/shadow_*.
 - **Itemvak:** `ItemSlots` (eenmalige items: `SINGLE_USE`, RunState.extra["item_slots"]) + `ItemSlotHud` (rechtsonder,
-  actie `use_item` Q / R3). WeaponPickup met `is_item` gaat naar het vak.
+  actie `use_item` Q / R1; grijper daarom op R3). WeaponPickup met `is_item` gaat naar het vak.
 - **Neutrals:** NeutralBody kind "wreck" (`Wreckage.shatter` bij dood van unit/fabriek, `Wreckage.spawn_random` voor
   het witte gat), `SpaceMine` (rij neutral_mine), `IonCloud` (rij neutral_ion_cloud), `WhiteHole`. Plaatsen in
   `NeutralPopulator`.

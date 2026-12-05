@@ -2,7 +2,7 @@ class_name ItemSlots
 ## ItemSlots – het itemvak voor eenmalige items (Daan, 5 dec).
 ##
 ## Eenmalige items (single use) pak je op en bewaar je in een vak in beeld (rechtsonder, ItemSlotHud).
-## Met "Item gebruiken" (Q of R3, zelf in te stellen in Instellingen > Toetsen) zet je het in.
+## Met "Item gebruiken" (Q of R1, zelf in te stellen in Instellingen > Toetsen) zet je het in.
 ## Zijn alle vakken vol en pak je er nog een? Dan ruil je: het oudste item valt op de grond.
 ##
 ## Welke items eenmalig zijn: SINGLE_USE (rij-id → wat het doet). Nu: item_chaos (skill tree

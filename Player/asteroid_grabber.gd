@@ -2,7 +2,7 @@ class_name AsteroidGrabber
 extends Node
 ## AsteroidGrabber – de skill Asteroïde-grijper (skill_grabber, tier 2; Daan, 29 nov).
 ##
-## Knop: actie "grab" (E op het toetsenbord, R1 op de controller; touch krijgt een knop zodra de
+## Knop: actie "grab" (E op het toetsenbord, R3 op de controller (R1 = item gebruiken); touch krijgt een knop zodra de
 ## touch-bediening er is). Druk = asteroïden in de buurt pakken. Nog eens drukken = loslaten, of
 ## (vanaf de werp-trede) wegslingeren in de richting waar je schip naartoe kijkt.
 ##
@@ -64,7 +64,7 @@ static func _ensure_action() -> void:
 	InputMap.action_add_event(ACTION, key)
 	var button := InputEventJoypadButton.new()
 	button.device = -1
-	button.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	button.button_index = JOY_BUTTON_RIGHT_STICK  # R3 (R1 = item gebruiken, Daan 5 dec)
 	InputMap.action_add_event(ACTION, button)
 
 

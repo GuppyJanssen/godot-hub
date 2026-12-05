@@ -66,7 +66,7 @@ const MODULE_MODIFIER := "module_modifier"
 const MODULE_DROP := "module_drop"
 ## Ruilen met een wapen of module op de grond (Daan, 5 dec): F of driehoekje.
 const SWAP_ITEM := "swap_item"
-## Item uit het itemvak gebruiken (Daan, 5 dec): Q of R3 (rechter stick indrukken). Zie ItemSlots.
+## Item uit het itemvak gebruiken (Daan, 5 dec): Q of R1. Zie ItemSlots. (De grijper zit daarom op R3.)
 const USE_ITEM := "use_item"
 ## Na een eigen muisbeweging of -klik (PadMenu) zo lang muisinvoer niet als "muis" tellen.
 const SYNTHETIC_MOUSE_MS := 120
@@ -116,7 +116,7 @@ static func ensure_bindings() -> void:
 	if not InputMap.has_action(USE_ITEM):
 		InputMap.add_action(USE_ITEM)
 	_add_key(USE_ITEM, KEY_Q)
-	_add_button(USE_ITEM, JOY_BUTTON_RIGHT_STICK)
+	_add_button(USE_ITEM, JOY_BUTTON_RIGHT_SHOULDER)
 	_add_key(MODULE_MODIFIER, KEY_ALT)
 	_add_button(MODULE_MODIFIER, JOY_BUTTON_LEFT_SHOULDER)
 	_add_key(MODULE_DROP, KEY_G)

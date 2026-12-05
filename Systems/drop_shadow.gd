@@ -7,6 +7,15 @@ class_name DropShadow
 ## (het licht staat stil), dus het voelt alsof het schip boven de achtergrond zweeft.
 ## Kost bijna niets: één extra plaatje tekenen per object, geen shader of licht-berekening.
 ##
+## ALLEEN BOVEN EEN DICHTBIJ ACHTERGROND (Daan, 5 dec): in de gewone ruimte (de standaard pixel-
+## achtergrond met parallax) is er niets om een schaduw op te werpen, dus geen schaduw. Wel boven een
+## planeet of nevel die in de achtergrond-afbeelding van de kamer zit (Zuidpool, winkelplaneet, later
+## safe rooms en bijzondere kamers). Wolken waar je doorheen vliegt (ionenwolk, corrosive) tellen niet.
+## Hoe: game_room.gd geeft het achtergrondplaatje door (set_surface). Daar wordt één keer een klein
+## "oppervlak-masker" van gemaakt: het plaatje sterk verkleind (sterren vallen weg) en de helderheid per
+## vakje. Donkere ruimte = 0, planeet of nevel = 1, met een zachte overgang aan de rand. De schaduw
+## wordt zo sterk als het masker onder het schip.
+##
 ## Gebruik:  DropShadow.attach(node)            (zoekt zelf de zichtbare Sprite2D/AnimatedSprite2D)
 ##           DropShadow.attach(node, 1.6)       (hoger zwevend = schaduw verder weg; gebouwen 0,4)
 ##
@@ -14,6 +23,8 @@ class_name DropShadow
 ##   shadow_offset   afstand van de schaduw in pixels bij hoogte 1 (14; 0 = geen schaduwen)
 ##   shadow_angle    richting waarin de schaduw valt, in graden (45 = rechtsonder: licht van linksboven)
 ##   shadow_alpha    hoe donker, 0..1 (0,35)
+##   shadow_surface_min / shadow_surface_max   helderheid (0..1) van de achtergrond waar de schaduw
+##                   begint / helemaal te zien is (0,08 / 0,16; nog geen kolom in de sheet)
 ##
 ## Ontwikkelaarsnotities:
 ## - top_level: eigen positie/draaiing in de wereld; z_index één lager dan de eigenaar.
@@ -26,8 +37,60 @@ const DEFAULT_ANGLE := 45.0
 const DEFAULT_ALPHA := 0.35
 const MAX_OFFSET := 200.0
 
+## Masker van het huidige achtergrondplaatje (null = gewone ruimte: nergens schaduw).
+const MASK_SIZE := Vector2i(96, 54)
+const DEFAULT_SURFACE_MIN := 0.08
+const DEFAULT_SURFACE_MAX := 0.16
+static var _mask: Image = null
+static var _mask_rect: Rect2 = Rect2()
+static var _mask_cache: Dictionary = {}
+
 var height: float = 1.0
 var _source: Node2D = null
+var _strength: float = 0.0
+
+
+## De kamer heeft een eigen achtergrondplaatje op 'rect' (wereldcoördinaten). null = gewone ruimte.
+static func set_surface(texture: Texture2D, rect: Rect2) -> void:
+	_mask = null
+	if texture == null or rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return
+	var key: String = texture.resource_path if texture.resource_path != "" else str(texture.get_instance_id())
+	if not _mask_cache.has(key):
+		_mask_cache[key] = _build_mask(texture)
+	_mask = _mask_cache[key]
+	_mask_rect = rect
+
+
+static func clear_surface() -> void:
+	_mask = null
+
+
+static func _build_mask(texture: Texture2D) -> Image:
+	var image: Image = texture.get_image()
+	if image == null:
+		return null
+	image = image.duplicate() as Image
+	if image.is_compressed():
+		image.decompress()
+	image.convert(Image.FORMAT_RGB8)
+	# Twee keer verkleinen = middelen: losse sterretjes verdwijnen, planeten en nevels blijven.
+	image.resize(MASK_SIZE.x * 4, MASK_SIZE.y * 4, Image.INTERPOLATE_BILINEAR)
+	image.resize(MASK_SIZE.x, MASK_SIZE.y, Image.INTERPOLATE_BILINEAR)
+	return image
+
+
+## Hoe sterk een schaduw op deze plek is (0 = geen oppervlak eronder, 1 = helemaal).
+static func surface_at(world_pos: Vector2) -> float:
+	if _mask == null:
+		return 0.0
+	var uv: Vector2 = (world_pos - _mask_rect.position) / _mask_rect.size
+	if uv.x < 0.0 or uv.y < 0.0 or uv.x >= 1.0 or uv.y >= 1.0:
+		return 0.0
+	var c: Color = _mask.get_pixel(int(uv.x * MASK_SIZE.x), int(uv.y * MASK_SIZE.y))
+	var low: float = Ssot.get_number("world", "shadow_surface_min", DEFAULT_SURFACE_MIN)
+	var high: float = maxf(low + 0.01, Ssot.get_number("world", "shadow_surface_max", DEFAULT_SURFACE_MAX))
+	return clampf((c.get_luminance() - low) / (high - low), 0.0, 1.0)
 
 
 ## Schaduw toevoegen aan 'owner_node'. Geeft de schaduw, of null als er niets te tekenen is of
@@ -75,7 +138,10 @@ func _process(_delta: float) -> void:
 		if not is_instance_valid(_source):
 			visible = false
 			return
-	visible = true
+	_strength = surface_at(_source.global_position)
+	visible = _strength > 0.01
+	if not visible:
+		return
 	var angle: float = deg_to_rad(Ssot.get_number("world", "shadow_angle", DEFAULT_ANGLE))
 	global_position = _source.global_position + Vector2.from_angle(angle) * offset_distance() * height
 	global_rotation = _source.global_rotation
@@ -139,5 +205,5 @@ func _draw() -> void:
 	if flip_v:
 		rect.size.y = -rect.size.y
 		rect.position.y += region.size.y
-	var alpha: float = clampf(Ssot.get_number("world", "shadow_alpha", DEFAULT_ALPHA), 0.0, 1.0)
+	var alpha: float = clampf(Ssot.get_number("world", "shadow_alpha", DEFAULT_ALPHA), 0.0, 1.0) * _strength
 	draw_texture_rect_region(tex, rect, region, Color(0.0, 0.0, 0.02, alpha))
