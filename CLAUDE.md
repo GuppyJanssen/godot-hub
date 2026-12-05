@@ -292,3 +292,26 @@ Basisopzet van Thomas, nog niet in gebruik: `Quirk/BaseQuirk.gd`, `Entities/Obje
 - **Asteroïden/kometen botsen relatief** (`neutral_body.gd`, `_impact_speed`): schade = hoe hard de steen op je af komt
   + maar `neutral_ram_factor` (nog geen kolom: 0.1) van hoe hard jij erop af vliegt; wegvliegen telt helemaal mee.
   Stilhangende steen of de achterkant: pas schade als je héél hard gaat. `rammed_by` komt nu vóór `push_from`.
+
+## Toegevoegd op 5 december 2026
+
+Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per systeem:
+
+- **Opstart en instellingen:** taal → slot (`SaveSystem`, Slot_1..Slot_69) → moeilijkheid (alleen nieuw spel,
+  `MetaProgress.difficulty`) → hoofdmenu. `GameSettings` (user://settings.json: taal, scherm, resolutie, vsync,
+  volumes, screen_shake, show_fps, bindings), `SettingsMenu` (pagina Toetsen), `KeyBindings` (eigen toetsen voor
+  toetsenbord/muis; controller vast), `Translations` + `Data/translations.json` (NL/EN; code via `tr()`).
+- **Placeholders:** `PlaceholderArt.placeholder_path(soort, naam)` → `Sprites Models/Placeholders/<soort>/<naam>.png`.
+  Maiks sprites gaan voor. Maak bij alles wat nieuw is meteen een placeholder als die nog niet bestaat (Daan).
+- **Schermschudden:** `GameCamera.shake*` (zware treffer op de speler, elke explosie via explosion_flash.gd);
+  world/screen_shake_*.
+- **Schaduwen:** `DropShadow.attach(node, hoogte)`; asteroïden en wrakstukken tekenen hun schaduw zelf; world/shadow_*.
+- **Itemvak:** `ItemSlots` (eenmalige items: `SINGLE_USE`, RunState.extra["item_slots"]) + `ItemSlotHud` (rechtsonder,
+  actie `use_item` Q / R3). WeaponPickup met `is_item` gaat naar het vak.
+- **Neutrals:** NeutralBody kind "wreck" (`Wreckage.shatter` bij dood van unit/fabriek, `Wreckage.spawn_random` voor
+  het witte gat), `SpaceMine` (rij neutral_mine), `IonCloud` (rij neutral_ion_cloud), `WhiteHole`. Plaatsen in
+  `NeutralPopulator`.
+- **Overig:** pistool = root (`WeaponUnlocks.STARTER_WEAPON`), `ChaosItem`, `ShopRoom`, rangen (`EnemyRank`),
+  pantser (`DamageCalc.armor_factor`), omlaag-sprong (RunState backtrack), dubbel wapen oprapen = energy + metal.
+- **Sheet:** SSoT A4:LR131 is een Google-tabel; nieuwe kolommen een naam geven in rij 4. CSV = sheet controleren met
+  SHA-256 (export heeft \r\n).
