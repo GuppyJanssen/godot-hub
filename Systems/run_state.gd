@@ -183,10 +183,10 @@ func is_dead(room_ring: int, room_index: int, enemy_name: String) -> bool:
 ## max_backtrack_points (world, 1) tegelijk; het blijft klaarstaan tot je het gebruikt. Een kamer telt
 ## maar één keer per run (ook als een factie hem later weer inneemt en jij hem opnieuw leegmaakt).
 func mark_cleared(room_ring: int, room_index: int) -> void:
-	var room: Dictionary = _room(room_ring, room_index)
-	room["cleared"] = true
-	if room_ring > 0 and not LevelManager.in_test_room and not bool(room.get("counted", false)):
-		room["counted"] = true
+	var room_data: Dictionary = _room(room_ring, room_index)
+	room_data["cleared"] = true
+	if room_ring > 0 and not LevelManager.in_test_room and not bool(room_data.get("counted", false)):
+		room_data["counted"] = true
 		_add_backtrack_progress()
 
 

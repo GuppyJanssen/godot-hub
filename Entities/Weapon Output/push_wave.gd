@@ -13,6 +13,11 @@ class_name PushWave
 ##   push_force  = base_knockback_force
 ##   max_range   = base_fire_range,  speed = base_bullet_speed
 ##   damage, damage_type (één element per golf: de scheepsmodules rollen één keer per schot)
+## Duw neemt af met de afstand (Daan, 6 dec: van heel dichtbij veel harder, op max bereik nog 10%).
+## SSoT, rij van het wapen (weapon_id, standaard weapon_wave_cannon; leeg = standaard):
+##   push_near_factor   duw × dit vlak bij het schip (2,5)
+##   push_far_factor    duw × dit op het maximale bereik (0,1)
+## Daartussen gelijkmatig. Schade neemt NIET af.
 ##
 ## Ontwikkelaarsnotities:
 ## - Per physics-frame loopt hij de groepen targets/enemies/neutrals langs, alleen zolang de golf
@@ -41,6 +46,12 @@ var shooter_faction: String = ""
 var shooter: Node = null
 ## 0 = kogels niets, 1 = kogels helemaal weggeduwd. Alleen spelergolven (Player zet het).
 var bullet_push: float = 0.0
+## Wapenrij voor push_near_factor / push_far_factor.
+var weapon_id: String = "weapon_wave_cannon"
+const DEFAULT_NEAR_FACTOR := 2.5
+const DEFAULT_FAR_FACTOR := 0.1
+var _near_factor: float = DEFAULT_NEAR_FACTOR
+var _far_factor: float = DEFAULT_FAR_FACTOR
 ## Kogels zijn klein: zo breed rekenen.
 const BULLET_RADIUS := 8.0
 
@@ -79,6 +90,9 @@ func _ready() -> void:
 	# Net geen hele cirkel: dan zou de getekende band zichzelf overlappen.
 	half_angle = clampf(half_angle, 0.01, PI * 0.95)
 	_color = ELEMENT_COLORS.get(DamageCalc.types_of(damage_type)[0], Color.WHITE)
+	var row: String = weapon_id if Ssot.has_row(weapon_id) else "weapon_wave_cannon"
+	_near_factor = clampf(Ssot.get_number(row, "push_near_factor", DEFAULT_NEAR_FACTOR), 0.0, 20.0)
+	_far_factor = clampf(Ssot.get_number(row, "push_far_factor", DEFAULT_FAR_FACTOR), 0.0, 20.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -136,7 +150,7 @@ func _try_hit(node: Node2D) -> void:
 	if dist > reach and absf(angle_difference(forward, offset.angle())) > half_angle + margin:
 		return
 	_hit_ids[id] = true
-	_hit(node, offset.normalized() if dist > 0.001 else Vector2.from_angle(forward))
+	_hit(node, offset.normalized() if dist > 0.001 else Vector2.from_angle(forward), maxf(0.0, dist - reach))
 
 
 # Een vijandkogel binnen de taartpunt: één keer afremmen/wegduwen.
@@ -154,20 +168,27 @@ func _try_push_bullet(bullet: Node2D) -> void:
 	bullet.push_by_wave(offset.normalized() if dist > 0.001 else Vector2.from_angle(global_rotation), bullet_push)
 
 
-func _hit(target: Node2D, direction: Vector2) -> void:
+## Duw-factor op deze afstand (rand van het doel tot het schip).
+func _push_factor(edge_distance: float) -> float:
+	var t: float = clampf(edge_distance / max_range, 0.0, 1.0)
+	return lerpf(_near_factor, _far_factor, t)
+
+
+func _hit(target: Node2D, direction: Vector2, edge_distance: float = 0.0) -> void:
 	if damage > 0.0:
 		if target.has_method("on_hit_info"):
 			target.on_hit_info(damage, damage_type)
 		if from_enemy:
 			DamageCalc.mark_attacker(target, shooter_faction)
 		target.take_damage(DamageCalc.scaled(damage, damage_type, target), true, direction)
-	if push_force > 0.0 and is_instance_valid(target):
+	var force: float = push_force * _push_factor(edge_distance)
+	if force > 0.0 and is_instance_valid(target):
 		if target.has_method("external_push"):
-			target.external_push(direction * push_force)  # de speler: duw die langzaam uitdooft
+			target.external_push(direction * force)  # de speler: duw die langzaam uitdooft
 		elif target.has_method("apply_knockback"):
-			target.apply_knockback(direction * push_force)
+			target.apply_knockback(direction * force)
 		elif "velocity" in target:
-			target.velocity += direction * push_force
+			target.velocity += direction * force
 
 
 func _draw() -> void:

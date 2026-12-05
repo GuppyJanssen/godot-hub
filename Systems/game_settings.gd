@@ -9,6 +9,7 @@ class_name GameSettings
 ##   screen_shake   0..1: sterkte van het schermschudden (0 = uit; zie GameCamera)
 ##   show_fps       true/false (FPS linksboven)
 ##   resolution     vensterformaat als "1600x900" (alleen in een venster; "" = zoals het project)
+##   max_fps        maximum aantal beelden per seconde (0 = onbeperkt; Daan, 6 dec: soms 2000 fps)
 ##   bindings       eigen toetsen, zie KeyBindings
 ##
 ## Ontwikkelaarsnotities:
@@ -21,6 +22,11 @@ const PATH := "user://settings.json"
 const LANGUAGES := ["nl", "en"]
 ## Vensterformaten om uit te kiezen. Het spel rekent altijd in 1920 × 1080 en schaalt (stretch canvas_items).
 const RESOLUTIONS := ["1280x720", "1600x900", "1920x1080", "2560x1440", "3840x2160"]
+## Keuzes voor max FPS (0 = onbeperkt). Standaard 144: hoog genoeg voor snelle schermen, maar de
+## videokaart draait niet voor niets op 100% (Daan, 6 dec).
+const FPS_CHOICES := [30, 60, 120, 144, 165, 240, 0]
+## Schermkeuzes die pas na "Toepassen" gelden (SettingsMenu), omdat ze het beeld veranderen.
+const DISPLAY_KEYS := ["fullscreen", "resolution", "vsync", "max_fps"]
 const DEFAULTS := {
 	"language": "",
 	"fullscreen": false,
@@ -31,6 +37,7 @@ const DEFAULTS := {
 	"screen_shake": 1.0,
 	"show_fps": false,
 	"resolution": "",
+	"max_fps": 144,
 }
 const BUSES := {"master_volume": "Master", "music_volume": "Music", "sfx_volume": "SFX"}
 
@@ -54,6 +61,8 @@ static func load_settings() -> void:
 			_data[key] = value
 		elif key == "resolution" and value is String and (value == "" or RESOLUTIONS.has(value)):
 			_data[key] = value
+		elif key == "max_fps" and (value is float or value is int) and FPS_CHOICES.has(int(value)):
+			_data[key] = int(value)
 	_data["bindings"] = SaveSystem.dict_or_empty(saved.get("bindings"))
 	_loaded = true
 
@@ -62,6 +71,17 @@ static func get_value(key: String) -> Variant:
 	if not _loaded:
 		load_settings()
 	return _data.get(key, DEFAULTS.get(key))
+
+
+## Meerdere waarden tegelijk zetten en één keer toepassen (knop Toepassen in SettingsMenu).
+static func set_values(values: Dictionary) -> void:
+	if not _loaded:
+		load_settings()
+	for key in values:
+		if DEFAULTS.has(key):
+			_data[key] = values[key]
+	save_settings()
+	apply()
 
 
 static func set_value(key: String, value: Variant) -> void:
@@ -109,6 +129,8 @@ static func apply() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if bool(get_value("vsync")) else DisplayServer.VSYNC_DISABLED)
 		if not fullscreen:
 			_apply_resolution(str(get_value("resolution")))
+	var fps: int = int(get_value("max_fps"))
+	Engine.max_fps = fps if FPS_CHOICES.has(fps) else int(DEFAULTS["max_fps"])
 	KeyBindings.apply()
 	for key in BUSES:
 		var bus: int = _ensure_bus(BUSES[key])
@@ -131,7 +153,7 @@ static func _apply_resolution(text: String) -> void:
 		return
 	DisplayServer.window_set_size(wanted)
 	if usable.size.x > 0:
-		DisplayServer.window_set_position(usable.position + (usable.size - wanted) / 2)
+		DisplayServer.window_set_position(usable.position + Vector2i(Vector2(usable.size - wanted) * 0.5))
 
 
 static func _ensure_bus(bus_name: String) -> int:

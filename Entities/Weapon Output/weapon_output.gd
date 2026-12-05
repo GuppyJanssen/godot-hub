@@ -53,7 +53,13 @@ var bullet_shield: int = 0
 ## op 0 ontploft hij (of verdwijnt hij, zonder explosie). 0 = niet af te schieten. Zie ook bullet_shield.
 var projectile_health: float = 0.0
 var _projectile_max_health: float = 0.0
-## Healthbalkje boven een geraakt projectiel (uiterlijk, geen balans).
+## Raket/orb bomb achteruit afgevuurd (Daan, 6 dec): begint traag en versnelt naar deze topsnelheid
+## (de gewone snelheid van het wapen). 0 = niet versnellen.
+var _accel_to: float = 0.0
+## Hoe snel hij op topsnelheid komt: deel van de topsnelheid per seconde (1,5 = vanaf 30% in ~0,5 s).
+## Gedrag, geen balans.
+const ROCKET_ACCEL := 1.5
+## Healthbalkje boven een projectiel met levens (altijd zichtbaar sinds 6 dec; uiterlijk, geen balans).
 const HEALTH_BAR_WIDTH := 22.0
 const HEALTH_BAR_HEIGHT := 3.0
 ## Vermenigvuldiger tegen schilden (sticky orb bomb = anti-schild). 1 = normaal.
@@ -129,6 +135,8 @@ func _apply_shooter_velocity() -> void:
 	var inherit: float = clampf(Ssot.get_number("world", "shot_inherit_velocity", 0.75), 0.0, 2.0)
 	if inherit <= 0.0 or speed <= 0.0 or shooter_velocity == Vector2.ZERO:
 		return
+	var base_speed: float = speed
+	var base_range: float = weapon_range
 	# Alle vliegrichtingen tellen mee (als vector), maar met een kleine factor (Daan, 5 dec).
 	# Nooit de verkeerde kant op: de snelheid IN de mikrichting blijft minstens MIN_INHERIT_FACTOR van de
 	# gewone snelheid, ook voor de buitenste hagel van een shotgun als je achteruit vliegt.
@@ -139,9 +147,15 @@ func _apply_shooter_velocity() -> void:
 	if forward < min_forward:
 		flight += aim * (min_forward - forward)
 	var new_speed: float = flight.length()
+	global_rotation = flight.angle()
+	if projectile_health > 0.0 and new_speed < base_speed:
+		# Raket: traag weg, dan versnellen naar de gewone snelheid; het bereik blijft het gewone bereik.
+		speed = new_speed
+		_accel_to = base_speed
+		weapon_range = base_range
+		return
 	weapon_range *= new_speed / speed
 	speed = new_speed
-	global_rotation = flight.angle()
 
 
 # Haalt het bereik van het actieve wapen op uit de wapenwaarden van de speler
@@ -198,6 +212,14 @@ func _physics_process(delta: float) -> void:
 			global_rotation = rotate_toward(global_rotation, wanted, homing_turn_speed * delta)
 		else:
 			homing_target = null  # doel weg: verder rechtdoor
+	if _accel_to > 0.0:
+		speed = move_toward(speed, _accel_to, _accel_to * ROCKET_ACCEL * delta)
+		if speed >= _accel_to:
+			_accel_to = 0.0
+	if projectile_health > 0.0:
+		if _projectile_max_health <= 0.0:
+			_projectile_max_health = projectile_health
+		queue_redraw()  # balkje blijft recht als de raket draait
 	var move_amount: float = speed * delta
 	# Richting zonder schaal: transform.x is zo lang als de schaal van de kogel (base_size). Een kleine
 	# kogel (pistool 0,5) vloog daardoor half zo snel en kwam maar tot de helft van zijn bereik.
@@ -492,7 +514,7 @@ func _check_bullet_contacts() -> void:
 
 
 func _draw() -> void:
-	# Healthbalkje alleen als het projectiel al geraakt is; draait niet mee met de kogel.
+	# Healthbalkje altijd bij een projectiel met levens (Daan, 6 dec: hij zag het niet); draait niet mee.
 	if _projectile_max_health <= 0.0 or projectile_health <= 0.0:
 		return
 	draw_set_transform(Vector2(0.0, -14.0).rotated(-global_rotation) / maxf(scale.x, 0.05), -global_rotation, Vector2.ONE / maxf(scale.x, 0.05))
@@ -542,6 +564,8 @@ func get_run_state() -> Dictionary:
 		"bullet_shield": bullet_shield,
 		"shield_break": shield_break,
 		"projectile_health": projectile_health,
+		"max_health": _projectile_max_health,
+		"accel_to": _accel_to,
 		"sticky": sticky,
 		"resting": _resting or _stuck_to != null,
 	}
@@ -568,6 +592,8 @@ func apply_run_state(data: Dictionary) -> void:
 	bullet_shield = clampi(SaveSystem._safe_int(data.get("bullet_shield", 0)), 0, 99)
 	shield_break = clampf(SaveSystem._safe_float(data.get("shield_break", 1.0)), 0.0, 10.0)
 	projectile_health = clampf(SaveSystem._safe_float(data.get("projectile_health", 0.0)), 0.0, 100000.0)
+	_projectile_max_health = clampf(SaveSystem._safe_float(data.get("max_health", 0.0)), 0.0, 100000.0)
+	_accel_to = clampf(SaveSystem._safe_float(data.get("accel_to", 0.0)), 0.0, 20000.0)
 	sticky = bool(data.get("sticky", false))
 	# Een plakbom die vastzat, blijft na laden op die plek hangen (het doel wordt niet onthouden).
 	_resting = sticky and bool(data.get("resting", false))

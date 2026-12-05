@@ -1,7 +1,9 @@
 extends CanvasLayer
 class_name SettingsMenu
 ## SettingsMenu – het instellingenscherm (Daan, 5 dec). Te openen vanuit het hoofdmenu en het
-## pauzemenu: SettingsMenu.open(parent). Alles wordt meteen toegepast en onthouden (GameSettings).
+## pauzemenu: SettingsMenu.open(parent). Geluid, taal, schudden en FPS tonen gelden meteen.
+## Schermkeuzes (volledig scherm, resolutie, VSync, max FPS) gelden pas na "Toepassen"; daarna vraagt
+## het scherm 10 seconden of je het wil houden, anders gaat alles terug (zoals in de meeste spellen; Daan, 6 dec).
 ##
 ## Instellingen: taal, volledig scherm, resolutie (venster), VSync, volume (alles / muziek / effecten),
 ## schermschudden, FPS tonen, en een tweede pagina "Toetsen" (KeyBindings). Terug (of Esc / rondje)
@@ -23,6 +25,14 @@ var _page: String = "main"
 ## De actie waarvoor nu een toets wordt gekozen ("" = geen).
 var _listening: String = ""
 var _listen_button: Button = null
+## Schermkeuzes die nog niet zijn toegepast (sleutel -> waarde).
+var _pending: Dictionary = {}
+## Schermkeuzes van vóór "Toepassen", om terug te zetten als je niet bevestigt.
+var _previous: Dictionary = {}
+## Seconden tot het automatisch terugzetten (0 = er wordt niets gevraagd).
+var _confirm_left: float = 0.0
+var _confirm_label: Label = null
+const CONFIRM_SECONDS := 10.0
 
 
 static func open(parent: Node) -> SettingsMenu:
@@ -75,9 +85,24 @@ func _build() -> void:
 	lang.selected = maxi(0, GameSettings.LANGUAGES.find(str(GameSettings.get_value("language"))))
 	lang.item_selected.connect(_on_language)
 	_row("Taal", lang)
-	_row("Volledig scherm", _check("fullscreen"))
+	_row("Volledig scherm", _display_check("fullscreen"))
 	_row("Resolutie (venster)", _resolution_picker())
-	_row("VSync", _check("vsync"))
+	_row("VSync", _display_check("vsync"))
+	_row("Max FPS", _fps_picker())
+	if _confirm_left > 0.0:
+		_confirm_label = Label.new()
+		_confirm_label.add_theme_font_size_override("font_size", MenuUi.FONT_SIZE)
+		_box.add_child(_confirm_label)
+		_update_confirm_text()
+		var keep_row := HBoxContainer.new()
+		keep_row.add_theme_constant_override("separation", 16)
+		keep_row.add_child(MenuUi.button("Houden", _on_keep))
+		keep_row.add_child(MenuUi.button("Terugzetten", _on_revert))
+		_box.add_child(keep_row)
+	else:
+		var apply_button: Button = MenuUi.button("Toepassen", _on_apply)
+		apply_button.disabled = _pending.is_empty()
+		_box.add_child(apply_button)
 	_row("Volume (alles)", _slider("master_volume"))
 	_row("Muziek", _slider("music_volume"))
 	_row("Effecten", _slider("sfx_volume"))
@@ -100,7 +125,7 @@ func _show_page(page: String) -> void:
 func _resolution_picker() -> OptionButton:
 	var pick := OptionButton.new()
 	pick.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	var current: String = str(GameSettings.get_value("resolution"))
+	var current: String = str(_display_value("resolution"))
 	if current == "":
 		current = "%dx%d" % [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y]
 	for res in GameSettings.RESOLUTIONS:
@@ -112,7 +137,81 @@ func _resolution_picker() -> OptionButton:
 
 func _on_resolution(index: int) -> void:
 	if index >= 0 and index < GameSettings.RESOLUTIONS.size():
-		GameSettings.set_value("resolution", GameSettings.RESOLUTIONS[index])
+		_set_pending("resolution", GameSettings.RESOLUTIONS[index])
+
+
+func _fps_picker() -> OptionButton:
+	var pick := OptionButton.new()
+	pick.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	for fps in GameSettings.FPS_CHOICES:
+		pick.add_item(tr("Onbeperkt") if int(fps) == 0 else str(fps))
+	pick.selected = maxi(0, GameSettings.FPS_CHOICES.find(int(_display_value("max_fps"))))
+	pick.item_selected.connect(func(index: int) -> void:
+		if index >= 0 and index < GameSettings.FPS_CHOICES.size():
+			_set_pending("max_fps", int(GameSettings.FPS_CHOICES[index])))
+	return pick
+
+
+func _display_check(key: String) -> CheckButton:
+	var c := CheckButton.new()
+	c.button_pressed = bool(_display_value(key))
+	c.toggled.connect(func(on: bool) -> void: _set_pending(key, on))
+	return c
+
+
+## Waarde zoals die nu in het scherm staat: nog niet toegepast gaat voor de opgeslagen waarde.
+func _display_value(key: String) -> Variant:
+	return _pending.get(key, GameSettings.get_value(key))
+
+
+func _set_pending(key: String, value: Variant) -> void:
+	if value == GameSettings.get_value(key):
+		_pending.erase(key)
+	else:
+		_pending[key] = value
+	if _confirm_left <= 0.0:
+		_build.call_deferred()  # knop Toepassen aan/uit
+
+
+func _on_apply() -> void:
+	if _pending.is_empty():
+		return
+	_previous.clear()
+	for key in GameSettings.DISPLAY_KEYS:
+		_previous[key] = GameSettings.get_value(key)
+	GameSettings.set_values(_pending)
+	_pending.clear()
+	_confirm_left = CONFIRM_SECONDS
+	_build.call_deferred()
+
+
+func _on_keep() -> void:
+	_confirm_left = 0.0
+	_previous.clear()
+	_build.call_deferred()
+
+
+func _on_revert() -> void:
+	_confirm_left = 0.0
+	if not _previous.is_empty():
+		GameSettings.set_values(_previous)
+	_previous.clear()
+	_build.call_deferred()
+
+
+func _update_confirm_text() -> void:
+	if is_instance_valid(_confirm_label):
+		_confirm_label.text = tr("Wil je dit houden? Terug over %d s") % ceili(_confirm_left)
+
+
+func _process(delta: float) -> void:
+	if _confirm_left <= 0.0:
+		return
+	_confirm_left -= delta
+	if _confirm_left <= 0.0:
+		_on_revert()
+	else:
+		_update_confirm_text()
 
 
 ## Pagina 2: alle toetsen, met scrollen (past niet altijd op het scherm).
@@ -240,5 +339,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func close() -> void:
+	if _confirm_left > 0.0:
+		_on_revert()  # sluiten zonder te bevestigen = terugzetten, nooit vastzitten op een onleesbaar scherm
 	closed.emit()
 	queue_free()

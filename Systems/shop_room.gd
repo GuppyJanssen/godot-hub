@@ -33,7 +33,8 @@ const DEFAULTS := {
 }
 const DEFAULT_MODULE_PRICE := "olrite 15"
 ## Afstand tussen de vakken (pixels, alleen indeling).
-const SLOT_SPACING := 220.0
+## 330 sinds 6 dec: bij 220 overlapten de namen en prijzen (Daan).
+const SLOT_SPACING := 330.0
 const MAX_SLOTS := 10
 const FACTION_LETTERS := ["a", "b", "c", "d", "e", "f", "g", "h", "i"]
 

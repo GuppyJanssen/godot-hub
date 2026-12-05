@@ -478,5 +478,29 @@
  "Module droppen": {
   "nl": "Module droppen",
   "en": "Drop module"
+ },
+ "Max FPS": {
+  "nl": "Max FPS",
+  "en": "Max FPS"
+ },
+ "Onbeperkt": {
+  "nl": "Onbeperkt",
+  "en": "Unlimited"
+ },
+ "Toepassen": {
+  "nl": "Toepassen",
+  "en": "Apply"
+ },
+ "Houden": {
+  "nl": "Houden",
+  "en": "Keep"
+ },
+ "Terugzetten": {
+  "nl": "Terugzetten",
+  "en": "Revert"
+ },
+ "Wil je dit houden? Terug over %d s": {
+  "nl": "Wil je dit houden? Terug over %d s",
+  "en": "Keep these settings? Reverting in %d s"
  }
 }

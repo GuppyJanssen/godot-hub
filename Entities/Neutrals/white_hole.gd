@@ -17,6 +17,14 @@ extends Node2D
 ##   neutral_count_min / neutral_count_max  zoveel dingen liggen er al omheen bij het eerste bezoek
 ##                          (zelfde kansen als het spuwen; telt niet mee voor white_hole_max)
 ## faction_loot wordt per driehoek minder vaak: gewicht ÷ driehoeknummer (driehoek 1 = vol, 2 = de helft).
+## Afstoten (Daan, 6 dec: een wit gat is het omgekeerde van een zwart gat, dus het duwt alles weg met
+## een draaiing naar buiten). Zelfde kolommen als het zwarte gat, maar dan naar buiten:
+##   neutral_pull_radius    tot hoe ver hij duwt (pixels, bij formaat 1; leeg = 700)
+##   neutral_pull_strength  duwkracht vlak bij het midden (pixels/s², bij formaat 1; leeg = 260);
+##                          naar de rand toe gelijkmatig minder tot 0
+##   neutral_swirl          zijwaartse draaiing als deel van de duw (leeg = 0,8)
+## Uiterlijk: dezelfde shader als het zwarte gat met white_hole = true (fel wit midden, blauwwitte
+## schijf, slierten die naar buiten draaien). Leeg gespuwd = half doorzichtig.
 ##
 ## Ontwikkelaarsnotities:
 ## - Niet saveable: komt elke keer uit de seed van de kamer (zoals het zwarte gat). Hoe vaak hij al
@@ -33,6 +41,12 @@ const FACTION_LETTERS := [["a", "b", "c", "ab", "bc", "ca"], ["d", "e", "f", "de
 ## Spuwsnelheid van wat eruit komt (pixels/s). Gedrag, geen balans.
 const SPIT_SPEED := 260.0
 const CORE_RADIUS := 40.0
+const SHADER_PATH := "res://Entities/Neutrals/black_hole.gdshader"
+## Hoe groot het beeld is, in keer de kernstraal.
+const VISUAL_REACH := 8.0
+const DEFAULT_PUSH_RADIUS := 700.0
+const DEFAULT_PUSH_STRENGTH := 260.0
+const DEFAULT_SWIRL := 0.8
 
 var size: float = 1.0
 var ring: int = 0
@@ -40,6 +54,10 @@ var room: int = 0
 var _left: float = 0.0
 var _time: float = 0.0
 var _table: Dictionary = {}
+var _push_radius: float = DEFAULT_PUSH_RADIUS
+var _push_strength: float = DEFAULT_PUSH_STRENGTH
+var _swirl: float = DEFAULT_SWIRL
+var _visual: ColorRect = null
 
 
 func setup(new_size: float, new_ring: int, new_room: int) -> void:
@@ -52,15 +70,85 @@ func _ready() -> void:
 	z_index = -90
 	_table = _parse_table(Ssot.get_text(ROW, "white_hole_spawn_table", DEFAULT_TABLE))
 	_left = _interval()
+	_push_radius = maxf(1.0, Ssot.get_number(ROW, "neutral_pull_radius", DEFAULT_PUSH_RADIUS) * size)
+	_push_strength = maxf(0.0, Ssot.get_number(ROW, "neutral_pull_strength", DEFAULT_PUSH_STRENGTH) * size)
+	_swirl = clampf(Ssot.get_number(ROW, "neutral_swirl", DEFAULT_SWIRL), 0.0, 3.0)
+	_build_visual()
+
+
+func _build_visual() -> void:
+	var shader: Shader = load(SHADER_PATH) as Shader
+	if shader == null:
+		return  # dan tekent _draw de eenvoudige cirkels
+	var core: float = CORE_RADIUS * size
+	_visual = ColorRect.new()
+	_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_visual.size = Vector2.ONE * core * VISUAL_REACH * 2.0
+	_visual.position = -_visual.size * 0.5
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("white_hole", true)
+	mat.set_shader_parameter("rect_size", _visual.size)
+	mat.set_shader_parameter("core_px", core)
+	mat.set_shader_parameter("pixel_size", clampf(Ssot.get_number("world", "background_pixel_size", 8.0) * 0.5, 1.0, 32.0))
+	mat.set_shader_parameter("tilt", fposmod(global_position.x * 0.011 + global_position.y * 0.005, 0.7) - 0.35)
+	mat.set_shader_parameter("swirl_reach", VISUAL_REACH)
+	mat.set_shader_parameter("spin_speed", 0.8)
+	mat.set_shader_parameter("swirl_speed", 3.0)
+	_visual.material = mat
+	add_child(_visual)
 
 
 func _process(delta: float) -> void:
 	_time += delta
-	queue_redraw()
+	if _visual != null:
+		_visual.modulate.a = 0.35 if _is_empty() else 1.0
+	else:
+		queue_redraw()
+
+
+func _is_empty() -> bool:
+	var spat: int = SaveSystem._safe_int(RunState.get_room_change(ring, room, SPAT_KEY, 0))
+	return spat >= maxi(0, roundi(Ssot.get_number(ROW, "white_hole_max", 25.0)))
+
+
+## Duwt alles weg met een draaiing naar buiten (het omgekeerde van BlackHole._pull).
+func _repel_all(delta: float) -> void:
+	if _push_strength <= 0.0:
+		return
+	var player: Node2D = Game.active_player
+	if is_instance_valid(player):
+		_repel(player, delta)
+	for group in ["enemies", "neutrals", "loot", "projectiles"]:
+		for node in get_tree().get_nodes_in_group(group):
+			if node is Node2D and node != player:
+				_repel(node, delta)
+
+
+func _repel(node: Node2D, delta: float) -> void:
+	var away: Vector2 = node.global_position - global_position
+	var dist: float = away.length()
+	if dist > _push_radius or dist < 0.001:
+		return
+	var accel: float = _push_strength * (1.0 - dist / _push_radius)
+	var dir: Vector2 = away / dist
+	var push: Vector2 = (dir + dir.orthogonal() * _swirl) * accel * delta
+	if node.is_in_group("projectiles"):
+		var speed: float = maxf(50.0, float(node.get("speed")) if "speed" in node else 600.0)
+		node.global_rotation = rotate_toward(node.global_rotation, dir.angle(), accel / speed * delta)
+	elif node is NeutralBody:
+		node.velocity += push
+	elif node.has_method("external_push"):
+		node.external_push(push)
+	elif "velocity" in node:
+		node.velocity += push
 
 
 func _physics_process(delta: float) -> void:
-	if get_tree().paused or _table.is_empty():
+	if get_tree().paused:
+		return
+	_repel_all(delta)
+	if _table.is_empty():
 		return
 	var most: int = maxi(0, roundi(Ssot.get_number(ROW, "white_hole_max", 25.0)))
 	var spat: int = SaveSystem._safe_int(RunState.get_room_change(ring, room, SPAT_KEY, 0))
@@ -190,9 +278,11 @@ static func _parse_table(text: String) -> Dictionary:
 	return out
 
 
+## Alleen als de shader ontbreekt: eenvoudige gloeiende cirkels.
 func _draw() -> void:
-	var spat: int = SaveSystem._safe_int(RunState.get_room_change(ring, room, SPAT_KEY, 0))
-	var empty: bool = spat >= maxi(0, roundi(Ssot.get_number(ROW, "white_hole_max", 25.0)))
+	if _visual != null:
+		return
+	var empty: bool = _is_empty()
 	var pulse: float = 0.5 + 0.5 * sin(_time * 3.0)
 	var r: float = CORE_RADIUS * size
 	var alpha: float = 0.25 if empty else 1.0

@@ -28,6 +28,9 @@ const ROW := "neutral_black_hole"
 const SHADER_PATH := "res://Entities/Neutrals/black_hole.gdshader"
 ## Hoe groot het beeld is, in keer de straal van het midden (schijf + kolk-slierten).
 const VISUAL_REACH := 9.0
+## Snelheid van de schijf en de kolk-slierten in beeld (alleen uiterlijk).
+const SPIN_SPEED := 1.2
+const SWIRL_SPEED := 4.5
 
 var size: float = 1.0
 var ghost: bool = false
@@ -76,6 +79,9 @@ func _build_visual() -> void:
 	mat.set_shader_parameter("pixel_size", clampf(Ssot.get_number("world", "background_pixel_size", 8.0) * 0.5, 1.0, 32.0))
 	mat.set_shader_parameter("tilt", fposmod(global_position.x * 0.013 + global_position.y * 0.007, 0.7) - 0.35)
 	mat.set_shader_parameter("swirl_reach", VISUAL_REACH)
+	# Snellere schijf en kolk: het gat zuigt hard (Daan, 6 dec). Alleen uiterlijk.
+	mat.set_shader_parameter("spin_speed", SPIN_SPEED)
+	mat.set_shader_parameter("swirl_speed", SWIRL_SPEED)
 	rect.material = mat
 	add_child(rect)
 

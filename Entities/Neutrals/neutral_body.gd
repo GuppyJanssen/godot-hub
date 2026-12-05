@@ -104,6 +104,9 @@ var _push_contacts: Dictionary = {}
 ## Wrakstuk: welk plaatje, welk deel ervan (texture-pixels), hoe groot in de wereld (pixels per
 ## texture-pixel, afgeleid van het formaat: zie wreck_size_class), welke kleur (factie) en van welke
 ## factie (voor de factie-loot).
+## Rand om een wrakstuk (alleen uiterlijk).
+const WRECK_OUTLINE_COLOR := Color(1.0, 0.22, 0.18, 0.9)
+const WRECK_OUTLINE_WIDTH := 2.5
 var wreck_texture_path: String = ""
 var wreck_region: Rect2 = Rect2()
 var wreck_scale: float = 1.0
@@ -724,10 +727,11 @@ func _draw_wreck() -> void:
 	draw_set_transform(Vector2.ZERO, _angle, Vector2(wreck_scale, wreck_scale))
 	colors.fill(wreck_tint)
 	draw_polygon(_wreck_shape, colors, _wreck_uvs, _wreck_texture)
-	# Gloeiende breukrand: het stuk is net afgebroken.
+	# Rode rand (Daan, 6 dec): meteen duidelijk dat het een wrakstuk is en geen loot. Testen of het
+	# goed leest; alleen uiterlijk (WRECK_OUTLINE_*).
 	var edge: PackedVector2Array = _wreck_shape.duplicate()
 	edge.append(_wreck_shape[0])
-	draw_polyline(edge, Color(1.0, 0.55, 0.2, 0.35), 1.5 / maxf(wreck_scale, 0.01))
+	draw_polyline(edge, WRECK_OUTLINE_COLOR, WRECK_OUTLINE_WIDTH / maxf(wreck_scale, 0.01), true)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

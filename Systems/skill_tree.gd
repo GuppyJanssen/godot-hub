@@ -195,13 +195,14 @@ func update_skill_tree_visuals() -> void:
 		return
 	_refresh_loadout()
 	var vision_range: int = _vision_range()
+	var on_path: Dictionary = _ancestors_of_discovered()
 
 	for skill_id in _nodes:
 		var node: SkillTreeNode = _nodes[skill_id]
 		var parent_id: String = _parents.get(skill_id, "")
 		var is_root: bool = parent_id == ""
 		var discovered: bool = is_root or _is_discovered(skill_id)
-		var visible_now: bool = discovered or _ancestor_discovered_within(skill_id, vision_range)
+		var visible_now: bool = discovered or on_path.has(skill_id) or _ancestor_discovered_within(skill_id, vision_range)
 		# Daan (28 nov): punten zetten kan als de skill vrijgespeeld is en binnen je zichtbereik ligt.
 		# Daan (29 nov): ook een voorouder binnen je zichtbereik moet NU punten hebben (de root ook);
 		# zonder punten in de root kun je dus niets erachter kopen of vrijspelen.
@@ -219,6 +220,22 @@ func update_skill_tree_visuals() -> void:
 			var parent_visible: bool = _nodes.has(parent_id) and _nodes[parent_id].visible
 			line.visible = visible_now and parent_visible
 			line.default_color = node.kind_color.darkened(0.2) if discovered else Color(0.35, 0.35, 0.38, 0.8)
+
+
+## Alle voorouders van skills die je ooit kocht (Daan, 6 dec). Na een nieuwe indeling (pistool als root,
+## chaos-item) kan een gekochte skill een parent krijgen die je nog nooit had. Zonder dit stond hij als
+## losse boom in beeld en vroeg hij om een skill die je niet zag. Nu zie je de weg ernaartoe (als zwarte
+## vakjes met een slotje waar je nog niet kunt kopen).
+func _ancestors_of_discovered() -> Dictionary:
+	var out: Dictionary = {}
+	for skill_id in current_meta.discovered_skills:
+		var current: String = _parents.get(str(skill_id), "")
+		var guard: int = 0
+		while current != "" and not out.has(current) and guard < 64:
+			out[current] = true
+			current = _parents.get(current, "")
+			guard += 1
+	return out
 
 
 ## Is een voorouder binnen 'steps' stappen ooit gekocht? Dan zie je deze skill als zwart vakje.

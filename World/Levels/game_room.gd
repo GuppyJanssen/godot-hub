@@ -119,6 +119,9 @@ func _ready() -> void:
 			SpaceBackground.create(self, active_layer, my_room, RoomBounds.size())
 			DropShadow.clear_surface()  # gewone ruimte: geen schaduwen
 		else:
+			# Achtergrondplaatje helemaal achteraan (Daan, 6 dec: geen schaduw boven de Zuidpool en de
+			# winkelplaneet). Het plaatje stond op z 0 en de schaduwen op z -1, dus ze vielen erachter.
+			background_node.z_index = BACKGROUND_Z
 			# Planeet/nevel in het plaatje: schaduwen alleen daarboven (DropShadow, Daan 5 dec).
 			# Uitgesteld: de TextureRect heeft pas na de layout zijn echte maat.
 			call_deferred("_apply_shadow_surface")
@@ -541,6 +544,10 @@ func _restore_room() -> void:
 			inst.apply_run_state(data)
 	
 	room_ready = true
+
+
+## z van een achtergrondplaatje (gelijk aan SpaceBackground; zwarte/witte gaten staan op -90).
+const BACKGROUND_Z := -100
 
 
 ## Mag dit scene-pad uit een save geladen worden? Alleen .tscn/.scn uit res://, zonder "..".

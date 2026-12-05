@@ -185,7 +185,7 @@ func _draw() -> void:
 				region = s.region_rect
 			elif s.hframes > 1 or s.vframes > 1:
 				var frame_size: Vector2 = tex.get_size() / Vector2(s.hframes, s.vframes)
-				region = Rect2(Vector2(s.frame % s.hframes, s.frame / s.hframes) * frame_size, frame_size)
+				region = Rect2(Vector2(s.frame % s.hframes, int(s.frame / float(s.hframes))) * frame_size, frame_size)
 	elif _source is AnimatedSprite2D:
 		var a: AnimatedSprite2D = _source
 		if a.sprite_frames != null and a.sprite_frames.has_animation(a.animation):

@@ -137,6 +137,8 @@ func _hurt_everything() -> void:
 		if whole > 0:
 			DamageCalc.mark(victim, damage_type)
 			victim.take_damage(whole, false, Vector2.ZERO)
+			# Zichtbare tik (Daan, 6 dec): klein groen getal boven wat geraakt wordt.
+			DamagePopup.spawn(get_parent(), (victim as Node2D).global_position, whole, COLOR)
 
 
 ## Straal nu: snel uitdijen in het begin, daarna langzamer (ease-out).

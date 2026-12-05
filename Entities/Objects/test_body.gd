@@ -159,6 +159,34 @@ var _weapon: SsotWeapon = null
 var _fire_cooldown: float = 0.0
 var _weapon_label: Label = null
 
+# --- TERUGTREKKEN EN ESCORTE MAKEN (Daan, 6 dec: Vanguard-scout) ---
+# Een unit met behavior_escort_unit (bijv. de organic heavy = scout, met "light" = spores) houdt zijn
+# escorte in de gaten. Zijn er geen escorte-units meer in de buurt, dan trekt hij terug: weg van het
+# gevaar en richting een eigen fabriek. Na even rust maakt hij langzaam nieuwe escorte (1 per
+# behavior_escort_spawn_interval seconden). Bij behavior_escort_min escorte doet hij weer gewoon.
+# SSoT (factie-, type- of eigen vijand-rij; leeg = standaard):
+#   behavior_escort_unit            unit-type van de escorte (leeg = uit; voorlopig standaard "light"
+#                                   voor de organic heavy, tot de kolom in de sheet staat)
+#   behavior_escort_radius          zo dichtbij telt een escorte-unit mee (450)
+#   behavior_escort_min             zoveel escorte = weer normaal gedrag (2)
+#   behavior_escort_rest            seconden rust (niet geraakt, speler niet dichtbij) voor het maken begint (3)
+#   behavior_escort_spawn_interval  seconden per nieuwe escorte-unit (8)
+const UNIT_SCENE := "res://Entities/Objects/test_body.tscn"
+const ESCORT_CHECK_SECONDS := 0.5
+## Zo dicht bij de eigen fabriek is hij "thuis" en blijft hij staan (pixels; gedrag, geen balans).
+const ESCORT_HOME_REACHED := 160.0
+var _escort_unit: String = ""
+var _escort_radius: float = 450.0
+var _escort_min: int = 2
+var _escort_rest_needed: float = 3.0
+var _escort_interval: float = 8.0
+var _escort_count: int = 99
+var _escort_check_left: float = 0.0
+var _retreating: bool = false
+var _escort_rest: float = 0.0
+var _escort_spawn_left: float = 0.0
+var _since_hit: float = 999.0
+
 # Levens van de oude testvijanden zonder factie (test_body_type 1 en 2, uit de oude Master-CSV).
 const LEGACY_TEST_HEALTH := {1: 50, 2: 80}
 
@@ -281,6 +309,15 @@ func _load_behavior() -> void:
 	kamikaze_trigger_distance = maxf(0.0, EnemyStats.value(faction, unit_type, "behavior_kamikaze_trigger", kamikaze_trigger_distance))
 	kamikaze_loot_factor = clampf(EnemyStats.value(faction, unit_type, "behavior_kamikaze_loot", kamikaze_loot_factor), 0.0, 1.0)
 	hit_alarm_delay = maxf(0.0, EnemyStats.value(faction, unit_type, "behavior_alarm_delay", hit_alarm_delay))
+	var escort_default: String = "light" if faction == "a" and unit_type == "heavy" else ""
+	_escort_unit = EnemyStats.text(faction, unit_type, "behavior_escort_unit", escort_default).strip_edges().to_lower()
+	if not _escort_unit.is_valid_identifier() or _escort_unit == unit_type:
+		_escort_unit = ""
+	_escort_radius = clampf(EnemyStats.value(faction, unit_type, "behavior_escort_radius", 450.0), 50.0, 3000.0)
+	_escort_min = clampi(roundi(EnemyStats.value(faction, unit_type, "behavior_escort_min", 2.0)), 1, 10)
+	_escort_rest_needed = clampf(EnemyStats.value(faction, unit_type, "behavior_escort_rest", 3.0), 0.0, 120.0)
+	_escort_interval = clampf(EnemyStats.value(faction, unit_type, "behavior_escort_spawn_interval", 8.0), 1.0, 600.0)
+	_escort_spawn_left = _escort_interval
 	tumble_speed_min = maxf(0.0, EnemyStats.value(faction, unit_type, "behavior_tumble_min", tumble_speed_min))
 	tumble_speed_max = maxf(tumble_speed_min, EnemyStats.value(faction, unit_type, "behavior_tumble_max", tumble_speed_max))
 	hit_spin_kick = maxf(0.0, EnemyStats.value(faction, unit_type, "behavior_hit_spin", hit_spin_kick))
@@ -330,7 +367,7 @@ func _update_rank_badge() -> void:
 		_rank_badge = RankBadge.new()
 		add_child(_rank_badge)
 	_rank_badge.rank = rank
-	_rank_badge.offset_y = body_radius + 16.0
+	_rank_badge.offset_y = body_radius
 
 
 # Schiet op het doel (de speler of een unit van een andere factie) als hij een wapen heeft,
@@ -513,8 +550,11 @@ func _update_unit_target(player: Node2D) -> void:
 		# Jaagt op de speler (Daan, 5 dec): facties werken niet samen tegen de speler. Komt er een unit
 		# of gebouw van een andere factie dichterbij dan de speler (er vliegt er een tussen), dan valt hij
 		# die aan. Zit de speler ertussen (dichterbij), dan blijft de speler het doel.
-		var rival: Node2D = TargetPicker.pick(self, faction, _attack_damage_type(), _rival_radius())
 		var to_player: float = global_position.distance_to(player.global_position)
+		# Alarm geldt ook voor de vijand (Daan, 6 dec): een gealarmeerde unit (ook een blinde spore) weet
+		# dat er gevochten wordt en valt aan wat het dichtst bij is, de speler of een andere factie.
+		var search: float = maxf(_rival_radius(), to_player) if alerted else _rival_radius()
+		var rival: Node2D = TargetPicker.pick(self, faction, _attack_damage_type(), search)
 		if rival != null and global_position.distance_to(rival.global_position) < to_player:
 			_unit_target = rival
 		else:
@@ -812,7 +852,10 @@ func _physics_process(delta: float) -> void:
 		_touch_unit(target, distance, delta)
 	
 	_ai_state = ""
-	if fighting_unit or _chases_player():
+	_since_hit += delta
+	if _update_escort(player, delta):
+		facing = velocity
+	elif fighting_unit or _chases_player():
 		_ai_state = ("doel: " + str(target.name)) if fighting_unit else "jaagt op speler"
 		match behavior_agro:
 			"kamikaze":
@@ -885,6 +928,92 @@ func _physics_process(delta: float) -> void:
 				return
 	# Dezelfde bewegingsruimte als de speler (Systems/room_bounds.gd).
 	RoomBounds.apply(self, body_radius, true)
+
+
+## Terugtrekken en escorte maken (zie de uitleg bij _escort_unit). Geeft true als dit de beweging
+## deze frame regelt; anders doet de unit gewoon wat hij altijd doet.
+func _update_escort(player: Node2D, delta: float) -> bool:
+	if _escort_unit == "" or faction == "":
+		return false
+	_escort_check_left -= delta
+	if _escort_check_left <= 0.0:
+		_escort_check_left = ESCORT_CHECK_SECONDS
+		_escort_count = _count_escort()
+		if _escort_count == 0:
+			_retreating = true
+		elif _escort_count >= _escort_min:
+			_retreating = false
+	if not _retreating:
+		_escort_rest = 0.0
+		return false
+	# Gevaar: de speler als hij dichtbij is (binnen kijkafstand, of 400 voor een blinde unit).
+	var danger_range: float = scan_radius if scan_radius > 0.0 else 400.0
+	var danger_near: bool = is_instance_valid(player) and global_position.distance_to(player.global_position) < danger_range
+	var wanted: Vector2 = Vector2.ZERO
+	var home: Node2D = _own_factory()
+	if home != null and global_position.distance_to(home.global_position) > ESCORT_HOME_REACHED:
+		wanted = (home.global_position - global_position).normalized()
+	if danger_near:
+		wanted += (global_position - player.global_position).normalized() * 1.5
+	_steer(wanted.normalized() * movement_speed if wanted != Vector2.ZERO else Vector2.ZERO, 1.0, delta)
+	# Rust: niet geraakt en geen speler dichtbij. Dan langzaam escorte maken.
+	if danger_near or _since_hit < _escort_rest_needed:
+		_escort_rest = 0.0
+	else:
+		_escort_rest += delta
+	if _escort_rest >= _escort_rest_needed:
+		_escort_spawn_left -= delta
+		if _escort_spawn_left <= 0.0:
+			_escort_spawn_left = _escort_interval
+			_spawn_escort()
+	_ai_state = "trekt terug (%d/%d)" % [_escort_count, _escort_min]
+	return true
+
+
+func _count_escort() -> int:
+	var count: int = 0
+	var reach_sq: float = _escort_radius * _escort_radius
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if node == self or not is_instance_valid(node) or node.is_queued_for_deletion():
+			continue
+		if node.get("faction") != faction or node.get("unit_type") != _escort_unit:
+			continue
+		if (node as Node2D).global_position.distance_squared_to(global_position) <= reach_sq:
+			count += 1
+	return count
+
+
+## De dichtstbijzijnde eigen fabriek die nog staat, of null.
+func _own_factory() -> Node2D:
+	var best: Node2D = null
+	var best_d: float = INF
+	for node in get_tree().get_nodes_in_group("factories"):
+		if not is_instance_valid(node) or not node is EnemySpawner or node.is_destroyed:
+			continue
+		if node.get("faction") != faction:
+			continue
+		var d: float = global_position.distance_squared_to(node.global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
+
+
+func _spawn_escort() -> void:
+	var parent: Node = get_parent()
+	var packed: PackedScene = load(UNIT_SCENE) as PackedScene
+	if parent == null or packed == null:
+		return
+	var unit: Node2D = packed.instantiate() as Node2D
+	if unit == null:
+		return
+	unit.set("faction", faction)
+	unit.set("unit_type", _escort_unit)
+	unit.name = "%s_escort_%d" % [name, randi()]
+	unit.position = global_position + Vector2.from_angle(randf() * TAU) * (body_radius + 24.0)
+	parent.add_child(unit)
+	_escort_count += 1
+	print(name, " maakt escorte (", _escort_unit, "): ", _escort_count, "/", _escort_min)
 
 
 ## Sturen naar een gewenste snelheid (Daan, 29 nov: elke vijand heeft last van en gebruikt friction).
@@ -1152,6 +1281,7 @@ func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZER
 	# Een treffer van een andere factie zegt niets over de speler: dan geen alarm.
 	var hit_by_faction: String = DamageCalc.take_hit_by(self)
 	_last_hit_by = hit_by_faction
+	_since_hit = 0.0
 	if hit_by_faction == "" and not passive and scan_radius > 0.0 and not alerted and not _exploding and _hit_alarm_timer < 0.0:
 		_hit_alarm_timer = hit_alarm_delay
 	

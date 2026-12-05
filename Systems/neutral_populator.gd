@@ -72,6 +72,13 @@ static func allowed(row: String, ring: int) -> bool:
 	return ring >= roundi(Ssot.get_number(row, "neutral_min_ring", 1.0))
 
 
+## Veilige kamer (winkel; later ook safe rooms): geen zwarte of witte gaten en geen mijnen
+## (Daan, 6 dec: een wit gat lag achter de winkelplaneet en de loot kwam op de planeet).
+## De polen tellen al niet mee (allowed).
+static func is_safe_room(ring: int, room: int) -> bool:
+	return ShopRoom.is_shop(ring, room)
+
+
 static func _size(rng: RandomNumberGenerator, row: String) -> float:
 	var low: float = maxf(0.1, Ssot.get_number(row, "neutral_size_min", 1.0))
 	var high: float = maxf(low, Ssot.get_number(row, "neutral_size_max", low))
@@ -278,7 +285,7 @@ static func _spawn_body(parent: Node, kind: String, size: float, unit_name: Stri
 
 ## Het zwarte gat van een kamer (uit de seed), of {} als er geen is: {"pos": Vector2, "size": float}.
 static func black_hole_at(ring: int, room: int) -> Dictionary:
-	if not allowed(HOLE_ROW, ring):
+	if not allowed(HOLE_ROW, ring) or is_safe_room(ring, room):
 		return {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = RunState.room_seed(ring, room, SEED_HOLE)
@@ -329,7 +336,7 @@ static func _spawn_hole(parent: Node, at: Vector2, size: float, ghost: bool, fac
 ## first_visit: de eerste keer in deze run ligt er al zooi omheen (neutral_count_min/max op de rij,
 ## zelfde kansen als het spuwen; Daan 5 dec). Daarna onthoudt de kamer die zooi zelf.
 static func _place_white_hole(parent: Node, ring: int, room: int, first_visit: bool) -> void:
-	if not Ssot.has_row(WHITE_ROW) or not allowed(WHITE_ROW, ring):
+	if not Ssot.has_row(WHITE_ROW) or not allowed(WHITE_ROW, ring) or is_safe_room(ring, room):
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = RunState.room_seed(ring, room, SEED_WHITE)
@@ -351,7 +358,7 @@ static func _place_white_hole(parent: Node, ring: int, room: int, first_visit: b
 ## Mijnenveld: elke keer uit de seed; wat ontplofte onthoudt RunState (SpaceMine.mark_dead).
 ## Een veld = een losse groep mijnen rond één plek, iets uit elkaar.
 static func _place_mines(parent: Node, ring: int, room: int) -> void:
-	if not Ssot.has_row(MINE_ROW) or not allowed(MINE_ROW, ring):
+	if not Ssot.has_row(MINE_ROW) or not allowed(MINE_ROW, ring) or is_safe_room(ring, room):
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = RunState.room_seed(ring, room, SEED_MINES)

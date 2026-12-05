@@ -70,6 +70,13 @@ var _locked_last_pos: Vector2 = Vector2.ZERO
 var _initialized: bool = false
 
 
+## Mikpunt overnemen (kamerwissel): geen nieuwe beginplek voor het schip.
+func preset_offset(offset: Vector2) -> void:
+	aim_offset = offset
+	_raw_offset = offset
+	_initialized = true
+
+
 func _ready() -> void:
 	top_level = true
 	z_index = 100

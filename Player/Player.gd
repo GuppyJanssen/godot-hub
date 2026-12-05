@@ -124,6 +124,15 @@ func _ready() -> void:
 	add_child(camera)
 	crosshair = Crosshair.new()
 	add_child(crosshair)
+	# Uit een kamerwissel: zelfde draaiing en mikpunt als in de vorige kamer (Daan, 6 dec: links mikken
+	# en links de kamer uit gaf in de nieuwe kamer een mikpunt rechts van het schip).
+	if Game.has_meta("transit_health") and Game.has_meta("transit_aim"):
+		var aim: Variant = Game.get_meta("transit_aim")
+		var rot: float = SaveSystem._safe_float(Game.get_meta("transit_rotation", global_rotation))
+		if is_finite(rot):
+			global_rotation = wrapf(rot, -PI, PI)
+		if aim is Vector2 and (aim as Vector2).is_finite():
+			crosshair.preset_offset(aim)
 
 	if Game.should_load_run:
 		call_deferred("_force_continue_position")
@@ -134,6 +143,10 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	# Voor de volgende kamer (alleen gebruikt zolang er ook transit_health is, dus bij een kamerwissel).
+	Game.set_meta("transit_rotation", global_rotation)
+	if is_instance_valid(crosshair):
+		Game.set_meta("transit_aim", crosshair.aim_offset)
 	if RunState.run_points_changed.is_connected(_on_run_points_changed):
 		RunState.run_points_changed.disconnect(_on_run_points_changed)
 

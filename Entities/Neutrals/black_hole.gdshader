@@ -12,6 +12,9 @@ shader_type canvas_item;
 // - Alles berekend, geen textures. Grof raster (pixel_size) en een paar kleurtreden voor de pixel-look.
 // - De ColorRect is vierkant, gecentreerd op het zwarte gat; rect_size zet BlackHole.gd.
 // - Integer-hash (geen sin()-hash), zodat het op elke GPU gelijk is.
+// - white_hole = true: het omgekeerde (WhiteHole.gd, Daan 6 dec): fel wit midden in plaats van de
+//   schaduw, koel blauwwitte schijf, en de slierten draaien NAAR BUITEN.
+// - swirl_speed: hoe snel de kolk-slierten draaien (zwart gat sneller sinds 6 dec: het zuigt harder).
 
 uniform vec2 rect_size = vec2(800.0, 800.0);
 uniform float core_px = 60.0;        // straal van de schaduw in pixels
@@ -20,6 +23,9 @@ uniform float tilt = 0.0;            // draaiing van de schijf (radialen)
 uniform float spin_speed = 0.5;      // hoe snel de schijf en de kolk draaien
 uniform float brightness = 1.0;
 uniform float swirl_reach = 9.0;     // tot hoe ver de kolk-slierten lopen (x core_px)
+uniform float swirl_speed = 4.0;     // snelheid van de kolk-slierten
+uniform float swirl_strength = 0.2;  // hoe goed de slierten te zien zijn
+uniform bool white_hole = false;     // omgekeerd: wit gat
 
 float hash(vec2 cell) {
 	uint x = uint(int(cell.x));
@@ -92,18 +98,27 @@ void fragment() {
 	float photon = exp(-pow((r - 1.07) / 0.035, 2.0));
 
 	// 5. Draaikolk: spiraalslierten die langzaam naar binnen draaien, heel zwak.
-	float spiral = sin(atan(p.y, p.x) * 3.0 + log(max(r, 0.001)) * 6.0 + t * 1.5);
-	float swirl = smoothstep(0.75, 1.0, spiral) * smoothstep(2.0, 3.5, r) * (1.0 - smoothstep(swirl_reach * 0.6, swirl_reach, r)) * 0.12;
+	//    Wit gat: andersom, de slierten lopen naar buiten.
+	float dir_sign = white_hole ? -1.0 : 1.0;
+	float spiral = sin(atan(p.y, p.x) * 3.0 + log(max(r, 0.001)) * 6.0 + dir_sign * TIME * swirl_speed);
+	float swirl = smoothstep(0.75, 1.0, spiral) * smoothstep(2.0, 3.5, r) * (1.0 - smoothstep(swirl_reach * 0.6, swirl_reach, r)) * swirl_strength;
 
 	float glow = lens + photon + disk_i;
 	// Kleurtreden met dithering: pixel-art in plaats van een vloeiende gloed.
 	glow = floor(clamp(glow, 0.0, 1.6) * 5.0 + bayer(cell)) / 5.0;
-	vec3 hot = vec3(1.0, 0.92, 0.75);
-	vec3 warm = vec3(1.0, 0.55, 0.22);
+	vec3 hot = white_hole ? vec3(0.92, 0.97, 1.0) : vec3(1.0, 0.92, 0.75);
+	vec3 warm = white_hole ? vec3(0.45, 0.7, 1.0) : vec3(1.0, 0.55, 0.22);
 	vec3 col = mix(warm, hot, clamp(glow - 0.3, 0.0, 1.0)) * glow * brightness;
-	col += vec3(0.55, 0.45, 0.8) * swirl;
+	col += (white_hole ? vec3(0.75, 0.9, 1.0) : vec3(0.55, 0.45, 0.8)) * swirl;
 
 	float alpha = max(shadow * (1.0 - clamp(disk_i * 2.0, 0.0, 1.0)), clamp(glow, 0.0, 1.0));
 	alpha = max(alpha, swirl * 2.0);
+	if (white_hole) {
+		// Fel wit midden met een zachte gloed naar buiten, in plaats van de zwarte schaduw.
+		float core = shadow + (1.0 - smoothstep(1.0, 2.2, r)) * 0.5;
+		core = floor(clamp(core, 0.0, 1.0) * 5.0 + bayer(cell)) / 5.0;
+		col = mix(col, vec3(1.0), core);
+		alpha = max(alpha, core);
+	}
 	COLOR = vec4(col, alpha);
 }
