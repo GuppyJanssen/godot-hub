@@ -914,6 +914,7 @@ func _apply_unit_sprite() -> void:
 		path = PlaceholderArt.placeholder_path("Units", faction.to_lower() + "_" + unit_type.to_lower())
 		if path == "":
 			return  # geen placeholder: het plaatje uit de scene blijft staan
+	var texture: Texture2D = PlaceholderArt.load_texture(path)
 	if texture == null:
 		return
 	for child in get_children():
