@@ -21,6 +21,8 @@ class_name Wreckage
 ##   evenveel cellen als stukken; lege cellen worden overgeslagen. Elk stuk krijgt in NeutralBody een
 ##   onregelmatige scherf-vorm (polygoon met UV's), zodat het geen rechthoekje is.
 ## - Alleen plaatjes binnen het spel (res://, geen ".."); anders de algemene placeholder WRECK_FALLBACK.
+## - Maat: elk stuk krijgt een asteroïde-maat (klein/middel/groot, NeutralBody.wreck_size_class),
+##   nooit kleiner dan een kleine asteroïde; het stuk plaatje wordt op die maat getekend.
 ## - Begrensd: nooit meer dan MAX_PIECES per kapotte unit en MAX_WRECKS in de kamer (prestaties).
 ## - Alles static, geen autoload. Het rasteren cachet per plaatje (_used_rects).
 

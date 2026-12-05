@@ -99,7 +99,8 @@ const PUSH_CONTACT_WINDOW := 0.6
 var _push_contacts: Dictionary = {}
 
 ## Wrakstuk: welk plaatje, welk deel ervan (texture-pixels), hoe groot in de wereld (pixels per
-## texture-pixel), welke kleur (factie) en van welke factie (voor de factie-loot).
+## texture-pixel, afgeleid van het formaat: zie wreck_size_class), welke kleur (factie) en van welke
+## factie (voor de factie-loot).
 var wreck_texture_path: String = ""
 var wreck_region: Rect2 = Rect2()
 var wreck_scale: float = 1.0
@@ -118,8 +119,27 @@ func setup_wreck(path: String, region: Rect2, world_scale: float, tint: Color, f
 	wreck_tint = tint
 	wreck_faction = faction
 	var diameter: float = maxf(wreck_region.size.x, wreck_region.size.y) * wreck_scale
-	setup("wreck", diameter * 0.5 / BASE_RADIUS, new_shape_seed)
+	var wanted: float = wreck_size_class(diameter * 0.5 / BASE_RADIUS)
+	# Het stuk plaatje wordt zo groot getekend als dat formaat (net als een asteroïde van die maat).
+	wreck_scale = clampf(wanted * BASE_RADIUS * 2.0 / maxf(1.0, maxf(wreck_region.size.x, wreck_region.size.y)), 0.01, 20.0)
+	setup("wreck", wanted, new_shape_seed)
 	_angle = angle
+
+
+## Wrakstukken hebben dezelfde maten als asteroïden (Daan, 5 dec): nooit kleiner dan een kleine
+## asteroïde, en afgerond op de maten van de grijper, zodat je meteen ziet wat je kunt pakken.
+## Klein = grabber_size_classes deel 1 (1), middel = deel 2 (2), groot = neutral_size_max van
+## neutral_asteroid (3). Een stuk gaat naar de maat die het dichtst bij zijn echte grootte ligt.
+static func wreck_size_class(real_size: float) -> float:
+	var parts: PackedStringArray = Ssot.get_text("skill_grabber", "grabber_size_classes", "1/2").split("/", false)
+	var small: float = parts[0].to_float() if parts.size() > 0 and parts[0].is_valid_float() else 1.0
+	var medium: float = parts[1].to_float() if parts.size() > 1 and parts[1].is_valid_float() else small * 2.0
+	var large: float = maxf(medium, Ssot.get_number("neutral_asteroid", "neutral_size_max", 3.0))
+	var best: float = small
+	for option in [small, medium, large]:
+		if absf(real_size - option) < absf(real_size - best):
+			best = option
+	return clampf(best, MIN_SIZE, MAX_SIZE)
 
 func setup(new_kind: String, new_size: float, new_shape_seed: int) -> void:
 	kind = new_kind if ROWS.has(new_kind) else "asteroid"
