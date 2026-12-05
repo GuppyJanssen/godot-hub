@@ -325,3 +325,26 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - **Valkuilen (5 dec):** bij het vervangen van code geen regels laten wegvallen; geen lokale variabelen met namen van
   Node-functies (show, hide, size, scale); geen `match` op constanten van andere klassen. Daan past ook zelf de sheet
   aan: vóór een sheet-wijziging eerst de CSV tab met Systems/ssot.csv vergelijken.
+
+## Toegevoegd op 6 december 2026 (79c4451, db4730f)
+
+- **Instellingen:** `GameSettings` kent `max_fps` (FPS_CHOICES, standaard 144, 0 = onbeperkt) en `set_values()`.
+  Schermkeuzes (`DISPLAY_KEYS`: volledig scherm, resolutie, VSync, max FPS) gelden in `SettingsMenu` pas na
+  "Toepassen"; daarna 10 s Houden/Terugzetten, anders (of bij sluiten) terug.
+- **Kamerwissel:** Player bewaart draaiing en mikpunt in Game-meta `transit_rotation` / `transit_aim`
+  (alleen gebruikt als `transit_health` er ook is); `Crosshair.preset_offset()`.
+- **Achtergrondplaatje** (Zuidpool, winkel) staat op z -100 (`game_room.BACKGROUND_Z`). Stond op 0: schaduwen,
+  gaten en wolkjes vielen erachter.
+- **Wit gat:** stoot af met draaiing (rij neutral_white_hole: neutral_pull_radius/strength/swirl) en gebruikt de
+  shader van het zwarte gat met `white_hole = true`. Shader heeft `swirl_speed` en `swirl_strength`.
+- **Veilige kamers:** `NeutralPopulator.is_safe_room` (nu: winkel) = geen zwarte/witte gaten en geen mijnen.
+- **Kogels:** projectiel met levens heeft altijd een healthbalkje; achteruit afgevuurd versnelt het naar zijn
+  gewone snelheid (`_accel_to`, ROCKET_ACCEL), het bereik blijft het gewone bereik.
+- **Golfkanon:** duw × `push_near_factor` (2,5) dichtbij tot × `push_far_factor` (0,1) op max bereik (nog geen kolommen).
+- **Skill tree:** voorouders van gekochte skills zijn altijd zichtbaar (`_ancestors_of_discovered`).
+- **DamagePopup** (`Entities/Effects/damage_popup.gd`): klein schadegetal; nu bij CorrosiveCloud.
+- **Vijanden:** gealarmeerde units zoeken een rivaal tot de afstand van de speler. Escorte/terugtrekken
+  (`_update_escort` in test_body.gd): kolommen `behavior_escort_unit/radius/min/rest/spawn_interval` (nog niet in
+  de sheet; standaard aan voor organic heavy met "light").
+- **Overig:** chevrons klein rechtsboven (RankBadge.CORNER), winkelvakken 330 px, rode rand om wrakstukken.
+- **Valkuil:** int / int geeft een Godot-waarschuwing; schrijf `int(a / float(b))`.
