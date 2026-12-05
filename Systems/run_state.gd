@@ -178,8 +178,39 @@ func is_dead(room_ring: int, room_index: int, enemy_name: String) -> bool:
 
 
 ## De kamer is leeg gespeeld.
+## Omlaag-sprong (Daan, 3 en 5 dec): elke rooms_per_backtrack (world, 5) NIEUWE kamers krijg je een
+## sprongpunt: het zuiden gaat dan één keer open, een ring terug richting de Zuidpool. Hooguit
+## max_backtrack_points (world, 1) tegelijk; het blijft klaarstaan tot je het gebruikt. Een kamer telt
+## maar één keer per run (ook als een factie hem later weer inneemt en jij hem opnieuw leegmaakt).
 func mark_cleared(room_ring: int, room_index: int) -> void:
-	_room(room_ring, room_index)["cleared"] = true
+	var room: Dictionary = _room(room_ring, room_index)
+	room["cleared"] = true
+	if room_ring > 0 and not LevelManager.in_test_room and not bool(room.get("counted", false)):
+		room["counted"] = true
+		_add_backtrack_progress()
+
+
+const DEFAULT_ROOMS_PER_BACKTRACK := 5.0
+const DEFAULT_MAX_BACKTRACK := 1.0
+
+
+func _add_backtrack_progress() -> void:
+	var per: int = maxi(1, roundi(Ssot.get_number("world", "rooms_per_backtrack", DEFAULT_ROOMS_PER_BACKTRACK)))
+	var most: int = clampi(roundi(Ssot.get_number("world", "max_backtrack_points", DEFAULT_MAX_BACKTRACK)), 0, 10)
+	var progress: int = SaveSystem._safe_int(extra.get("backtrack_progress", 0)) + 1
+	if progress >= per:
+		progress = 0
+		extra["backtrack_points"] = mini(most, backtrack_points() + 1)
+	extra["backtrack_progress"] = progress
+
+
+## Hoeveel omlaag-sprongen er klaarstaan.
+func backtrack_points() -> int:
+	return clampi(SaveSystem._safe_int(extra.get("backtrack_points", 0)), 0, 10)
+
+
+func use_backtrack_point() -> void:
+	extra["backtrack_points"] = maxi(0, backtrack_points() - 1)
 
 
 ## De kamer is weer bezet (een factie heeft hem na het leegmaken opnieuw ingenomen).
@@ -567,6 +598,7 @@ func load_run() -> bool:
 		var saved: Dictionary = SaveSystem.dict_or_empty(saved_rooms[key])
 		rooms[str(key)] = {
 			"cleared": bool(saved.get("cleared", false)),
+			"counted": bool(saved.get("counted", saved.get("cleared", false))),
 			"dead": SaveSystem.array_or_empty(saved.get("dead")),
 			"changes": SaveSystem.dict_or_empty(saved.get("changes")),
 		}

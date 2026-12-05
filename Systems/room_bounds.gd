@@ -44,7 +44,15 @@ static func scale_from_base() -> Vector2:
 
 ## Mag de speler naar het zuiden (een ring terug)? Zie de regel bovenaan.
 static func south_open() -> bool:
-	return Game.debug_is_invincible or bool(RunState.extra.get("south_unlocked", false))
+	return Game.debug_is_invincible or bool(RunState.extra.get("south_unlocked", false)) \
+			or RunState.backtrack_points() > 0
+
+
+## Omlaag-sprong: ging de speler naar het zuiden zonder God Mode of zuid-item, dan kost dat een sprongpunt.
+static func use_backtrack_if_needed() -> void:
+	if Game.debug_is_invincible or bool(RunState.extra.get("south_unlocked", false)):
+		return
+	RunState.use_backtrack_point()
 
 
 static func apply(body: CharacterBody2D, radius: float, enemies_alive: bool) -> void:

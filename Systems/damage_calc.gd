@@ -21,6 +21,27 @@ class_name DamageCalc
 ## TWEE TYPES (hybrides): base_damage_type mag twee types hebben, bijvoorbeeld "acid/magnetic". De schade
 ## gaat dan half om half: de factor is het gemiddelde van beide types (ook tegen schilden).
 ##
+## EIGEN ELEMENT (Daan, 5 dec): weerstand wint van zwakte. Een unit is altijd minstens zo resistent
+## tegen zijn eigen element(en) (base_damage_type, ook beide types van een hybride) als
+## world/own_element_resistance (0.5). Een Cyborg (acid/physical) die van Apex Frame een acid-zwakte
+## erft, is dus tóch resistent tegen acid. Staat er in de tabel een nog lagere factor, dan geldt die.
+##
+## PANTSER (Daan, 5 dec, Apex Frame): kolommen op de factie- of unit-rij (tabblad Units):
+##   armor_front_factor     schade op de voorkant (0.5 = de helft); leeg = geen pantser
+##   armor_back_factor      schade op de achterkant (1.5 = anderhalf keer)
+##   armor_front_angle      halve hoek van de voorkant in graden (60 = 120° breed); de achterkant is
+##                          dezelfde hoek rond de staart, de zijkanten tellen normaal (1)
+##   armor_ricochet_chance  kans (0..1) dat een kogel van de voorkant afketst: geen schade, kogel vliegt door
+## Alleen kogels hebben een richting; ontploffingen, wolkjes en de straal negeren het pantser.
+## Units zonder voorkant (faces_player uit, zoals spores) hebben geen pantser.
+##
+## DE HELE FORMULE (staat ook op het tabblad Units, voor Maik):
+##   schade = basis × typefactor × pantser
+##     typefactor = gemiddelde over de aanvalstypes van damage_type_modifier (1 = niet genoemd),
+##                  eigen element: hooguit own_element_resistance
+##     pantser    = armor_front_factor / armor_back_factor / 1 (zijkant), alleen bij kogels
+##   op het schild: × shield_damage_modifier van het type (world) × shield_break van het wapen
+##
 ## Ontwikkelaarsnotities:
 ## - "corrosive" is hetzelfde als "acid", "kinetic" als "physical" en "fission" als "radiation" (normalize). Physical = geen element.
 ## - Light (licht) is het element van Luminance (C) sinds 3 dec; radiation hoort bij Sievert (I).
@@ -36,6 +57,8 @@ const SHIELD_COLUMN := "shield_damage_modifier"
 const LAST_TYPE_META := "last_damage_type"
 const HIT_BY_META := "hit_by_faction"
 const MAX_TYPES := 4
+const SHIELD_BONUS_META := "shield_bonus"
+const DEFAULT_OWN_RESISTANCE := 0.5
 
 static var _cache: Dictionary = {}
 
@@ -79,7 +102,70 @@ static func _mean_factor(table: Dictionary, damage_type: String) -> float:
 static func factor(damage_type: String, target: Node) -> float:
 	if not is_instance_valid(target):
 		return 1.0
-	return _mean_factor(_parse(_text_for(target)), damage_type)
+	var table: Dictionary = _parse(_text_for(target))
+	var parts: PackedStringArray = types_of(damage_type)
+	var own: PackedStringArray = PackedStringArray()
+	if "faction" in target and str(target.faction) != "":
+		own = types_of(attack_type(target))
+	var own_resistance: float = clampf(Ssot.get_number("world", "own_element_resistance", DEFAULT_OWN_RESISTANCE), 0.0, MAX_FACTOR)
+	var total: float = 0.0
+	for part in parts:
+		var f: float = float(table.get(part, 1.0))
+		if own.has(part):
+			f = minf(f, own_resistance)  # weerstand wint van zwakte
+		total += f
+	return total / float(parts.size())
+
+
+## Pantser: schadefactor voor een kogel die in deze richting vliegt (1 = geen pantser of zijkant).
+static func armor_factor(target: Node, bullet_direction: Vector2) -> float:
+	match _armor_side(target, bullet_direction):
+		1:
+			return clampf(_armor_value(target, "armor_front_factor", 1.0), 0.0, MAX_FACTOR)
+		-1:
+			return clampf(_armor_value(target, "armor_back_factor", 1.0), 0.0, MAX_FACTOR)
+	return 1.0
+
+
+## Ketst deze kogel af? Alleen op de voorkant, met kans armor_ricochet_chance.
+static func ricochets(target: Node, bullet_direction: Vector2) -> bool:
+	if _armor_side(target, bullet_direction) != 1:
+		return false
+	var chance: float = clampf(_armor_value(target, "armor_ricochet_chance", 0.0), 0.0, 1.0)
+	return chance > 0.0 and randf() < chance
+
+
+## 1 = voorkant, -1 = achterkant, 0 = zijkant of geen pantser.
+static func _armor_side(target: Node, bullet_direction: Vector2) -> int:
+	if not is_instance_valid(target) or not target is Node2D or not "faction" in target:
+		return 0
+	if "faces_player" in target and not bool(target.faces_player):
+		return 0
+	if _armor_value(target, "armor_front_factor", -1.0) < 0.0 or bullet_direction == Vector2.ZERO:
+		return 0
+	var half: float = deg_to_rad(clampf(_armor_value(target, "armor_front_angle", 60.0), 0.0, 90.0))
+	var facing: Vector2 = Vector2.from_angle((target as Node2D).global_rotation)
+	# De kogel komt van voren als hij tegen de neus in vliegt.
+	if absf(facing.angle_to(-bullet_direction)) <= half:
+		return 1
+	if absf(facing.angle_to(bullet_direction)) <= half:
+		return -1
+	return 0
+
+
+static func _armor_value(target: Node, column: String, fallback: float) -> float:
+	var unit: String = str(target.unit_type) if "unit_type" in target else (str(target.building_type) if "building_type" in target else "")
+	# Eigen vijand-rij, dan factie, dan type (zelfde volgorde als de andere factie-kolommen).
+	var text: String = EnemyStats.text(str(target.faction), unit, column, "").strip_edges().replace(",", ".")
+	if text == "" or not text.is_valid_float():
+		return fallback
+	return text.to_float()
+
+
+## Extra factor tegen het schild voor de treffer die zo komt (sticky orb bomb = anti-schild).
+static func mark_shield_bonus(target: Node, bonus: float) -> void:
+	if is_instance_valid(target):
+		target.set_meta(SHIELD_BONUS_META, clampf(bonus, 0.0, MAX_FACTOR))
 
 
 ## Onthoudt het damage type van de treffer die zo komt (voor het schild).
@@ -99,7 +185,11 @@ static func shield_factor_for(target: Node) -> float:
 		return 1.0
 	var damage_type: String = str(target.get_meta(LAST_TYPE_META))
 	target.remove_meta(LAST_TYPE_META)
-	return shield_factor(damage_type)
+	var bonus: float = 1.0
+	if target.has_meta(SHIELD_BONUS_META):
+		bonus = float(target.get_meta(SHIELD_BONUS_META))
+		target.remove_meta(SHIELD_BONUS_META)
+	return shield_factor(damage_type) * bonus
 
 
 ## Het damage type waarmee een vijand of gebouw zelf aanvalt (rammen, aanraken, ontploffen):

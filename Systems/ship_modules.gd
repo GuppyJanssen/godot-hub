@@ -21,8 +21,8 @@ class_name ShipModules
 ## - De kansen worden opgeteld en het willekeurige getal valt in één van de stukjes. Samen meer dan
 ##   100% (bijvoorbeeld als de sheet hogere kansen krijgt) kan niet misgaan: dan wint gewoon altijd
 ##   een module, de eerste vakken iets vaker.
-## - Kolom module_proc_chance staat nog niet in de sheet: tot hij er is, geldt DEFAULT_CHANCE.
-##   Daarna wint de sheet (leeg = DEFAULT_CHANCE, 0 = deze module doet niets).
+## - Kans (Daan, 5 dec: modules zijn altijd 25%): één cel world/module_proc_chance voor alle modules.
+##   Leeg = DEFAULT_CHANCE (alleen als vangnet). Later kunnen module-buffs daar iets bij doen.
 ## - De kans wordt begrensd op 0..1, zodat een typfout (25 in plaats van 0.25) niet alles breekt.
 
 const ROW_PREFIX := "damage_"
@@ -31,7 +31,7 @@ const ROW_TYPE := "damage_type"
 ## Geen element: hier is geen module voor.
 const NO_ELEMENT := "physical"
 const CHANCE_COLUMN := "module_proc_chance"
-## Alleen zolang de kolom nog niet in de sheet staat (Daan, 4 dec: 25% per module per kogel).
+## Vangnet als world/module_proc_chance leeg is.
 const DEFAULT_CHANCE := 0.25
 
 
@@ -66,8 +66,8 @@ static func display_name(id: String) -> String:
 
 
 ## Kans per kogel voor één module (0..1).
-static func proc_chance(id: String) -> float:
-	return clampf(Ssot.get_number(id, CHANCE_COLUMN, DEFAULT_CHANCE), 0.0, 1.0)
+static func proc_chance(_id: String) -> float:
+	return clampf(Ssot.get_number("world", CHANCE_COLUMN, DEFAULT_CHANCE), 0.0, 1.0)
 
 
 ## Per kogel: het damage type van het wapen, of het element van een module die raak is.

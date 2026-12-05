@@ -9,6 +9,8 @@ class_name AltFire
 ##     charge_big        kort opladen, één hele grote kogel, lange cooldown (stuiterbal)
 ##     detonate          al je eigen kogels van dit wapen ontploffen nu (sticky orb bomb)
 ##     beam              vasthouden = doorlopende laserstraal tot het bereik (laserbeam)
+##     burst             een salvo van een paar snelle schoten (pistool, Daan 5 dec)
+##     push              golf die ook vijandkogels wegduwt (golfkanon, Daan 5 dec)
 ##   alt_fire_settings   getallen als "naam:waarde/naam:waarde", bijvoorbeeld "charge_time:1.5/damage:3"
 ##     charge_time       seconden tot helemaal opgeladen
 ##     damage, speed, range, size   vermenigvuldigers als hij helemaal is opgeladen (1 = gelijk)
@@ -19,6 +21,18 @@ class_name AltFire
 ##     tick              seconden tussen twee treffers (leeg = de vuursnelheid van het wapen)
 ##     duration          hoe lang je hooguit achter elkaar kunt stralen (leeg/0 = zolang je energie hebt)
 ##     cooldown          wachttijd na het loslaten (of als duration op is)
+##   Alleen voor burst:
+##     count             aantal schoten in het salvo
+##     interval          seconden tussen de schoten
+##     damage            vermenigvuldiger op de schade per schot (1 = gelijk)
+##     cooldown          wachttijd na het salvo
+##   Alleen voor push:
+##     bullet_push       hoe sterk vijandkogels weggeduwd worden (0..1); de mijlpaal-stat bullet_push
+##                       van de golfkanon telt als die hoger is
+##     cooldown          wachttijd; de mijlpaal-stat bullet_push_cooldown gaat voor als die er is
+##
+## Cooldown zichtbaar (Daan, 5 dec): cooldown_fraction() geeft 0..1; het mikkruis tekent er een
+## zeshoek mee die volloopt en verdwijnt als hij vol is (zie Crosshair).
 ##
 ## Beam (4 dec, Daan: even lang als je max range): de straal is altijd zo lang als het bereik van het
 ## wapen (met skills, range-vermenigvuldiger en F1 Range) en raakt ALLES op zijn pad (vijanden,
@@ -82,6 +96,11 @@ var _settings: Dictionary = {}
 var _charging: bool = false
 var _charge: float = 0.0
 var _cooldown_left: float = 0.0
+var _cooldown_total: float = 0.0
+## Salvo (burst): schoten die nog moeten komen, en de tijd tot het volgende.
+var _burst_left: int = 0
+var _burst_timer: float = 0.0
+const MAX_BURST := 12
 
 var _beaming: bool = false
 var _beam_tick_left: float = 0.0
@@ -101,7 +120,43 @@ func _ready() -> void:
 
 ## Laadt de speler nu op (of straalt hij)? Dan schiet het gewone vuren even niet.
 func is_charging() -> bool:
-	return _charging or _beaming
+	return _charging or _beaming or _burst_left > 0
+
+
+## 0 = net begonnen met afkoelen, 1 = klaar. Ook tijdens opladen: hoe vol hij is.
+func cooldown_fraction() -> float:
+	if _cooldown_left > 0.0 and _cooldown_total > 0.0:
+		return clampf(1.0 - _cooldown_left / _cooldown_total, 0.0, 1.0)
+	return 1.0
+
+
+func _start_cooldown(seconds: float) -> void:
+	_cooldown_total = clampf(seconds, 0.0, MAX_COOLDOWN)
+	_cooldown_left = _cooldown_total
+
+
+## Salvo: eerste schot meteen, daarna elke interval seconden een volgende.
+func _process_burst(delta: float) -> void:
+	if _burst_left > 0:
+		_burst_timer -= delta
+		if _burst_timer <= 0.0:
+			_burst_timer += maxf(0.02, float(_settings.get("interval", 0.08)))
+			_burst_left -= 1
+			player.fire_primary_weapon({"damage_mult": _multiplier("damage")})
+			if _burst_left <= 0:
+				_start_cooldown(float(_settings.get("cooldown", 0.0)))
+	elif Input.is_action_just_pressed(ACTION) and _cooldown_left <= 0.0 and player.can_fire:
+		_burst_left = clampi(roundi(float(_settings.get("count", 3.0))), 1, MAX_BURST)
+		_burst_timer = 0.0
+
+
+## Golfkanon: één golf die ook vijandkogels wegduwt.
+func _push() -> void:
+	var stats: Dictionary = player.current_weapon_stats
+	var strength: float = maxf(float(_settings.get("bullet_push", 0.0)), float(stats.get("bullet_push", 0.0)))
+	player.fire_primary_weapon({"bullet_push": clampf(strength, 0.0, 1.0)})
+	var milestone_cooldown: float = float(stats.get("bullet_push_cooldown", 0.0))
+	_start_cooldown(milestone_cooldown if milestone_cooldown > 0.0 else float(_settings.get("cooldown", 0.0)))
 
 
 func _physics_process(delta: float) -> void:
@@ -116,6 +171,11 @@ func _physics_process(delta: float) -> void:
 			_detonate()
 	elif _mode == "beam":
 		_process_beam(delta)
+	elif _mode == "burst":
+		_process_burst(delta)
+	elif _mode == "push":
+		if Input.is_action_just_pressed(ACTION) and _cooldown_left <= 0.0:
+			_push()
 
 
 ## Leest soort en instellingen opnieuw als het wapen of de SSOT veranderd is.
@@ -129,6 +189,7 @@ func _refresh_weapon() -> void:
 	_settings = parse_settings(Ssot.get_text(weapon, COLUMN_SETTINGS, ""))
 	_stop_charge()
 	_stop_beam(false)
+	_burst_left = 0
 
 
 func _process_charge(delta: float) -> void:
@@ -155,7 +216,7 @@ func _release() -> void:
 		"size_mult": lerpf(1.0, _multiplier("size"), amount),
 	}
 	player.fire_primary_weapon(overrides)
-	_cooldown_left = clampf(float(_settings.get("cooldown", 0.0)), 0.0, MAX_COOLDOWN)
+	_start_cooldown(float(_settings.get("cooldown", 0.0)))
 
 
 func _stop_charge() -> void:
@@ -176,7 +237,7 @@ func _detonate() -> void:
 		if node.detonate():
 			count += 1
 	if count > 0:
-		_cooldown_left = clampf(float(_settings.get("cooldown", 0.0)), 0.0, MAX_COOLDOWN)
+		_start_cooldown(float(_settings.get("cooldown", 0.0)))
 
 
 # ---------------------------------------------------------------- beam
@@ -287,7 +348,7 @@ func _stop_beam(start_cooldown: bool) -> void:
 		return
 	_beaming = false
 	if start_cooldown:
-		_cooldown_left = clampf(float(_settings.get("cooldown", 0.0)), 0.0, MAX_COOLDOWN)
+		_start_cooldown(float(_settings.get("cooldown", 0.0)))
 	queue_redraw()
 
 

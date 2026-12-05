@@ -44,8 +44,29 @@ var explosion_damage: float = 0.0
 var explosion_radius: float = 0.0
 ## Van welk wapen deze kogel komt (SSOT-rij), voor alt fire "detonate". Zet de schutter vóór add_child.
 var weapon_id: String = ""
+## Orb bomb (Daan, 5 dec): zoekt zelf het dichtstbijzijnde doel voor zich en draait er een beetje
+## naartoe (radialen per seconde; 0 = uit). Werkt naast de lock-on-homing (die gaat voor).
+var homing_turn: float = 0.0
+## Zoveel vijandkogels vangt deze kogel op voordat hij ontploft (mijlpaal orb bomb).
+var bullet_shield: int = 0
+## Vermenigvuldiger tegen schilden (sticky orb bomb = anti-schild). 1 = normaal.
+var shield_break: float = 1.0
+## Plakbom (wapens met alt fire "detonate"): plakt aan wat hij raakt, blijft aan het eind van zijn
+## bereik hangen en ontploft alleen via alt fire of als een eigen kogel hem raakt.
+var sticky: bool = false
 var _hit_ids: Dictionary = {}
 var _exploded: bool = false
+## Plakbom: waar hij aan vastzit (null = los) en waar op dat doel.
+var _stuck_to: Node2D = null
+var _stuck_offset: Vector2 = Vector2.ZERO
+var _resting: bool = false
+var _homing_search_left: float = 0.0
+## Kogels zijn klein: zo breed rekenen bij kogel-tegen-kogel (orb bomb en plakbom).
+const BULLET_TOUCH_RADIUS := 14.0
+## Zo vaak zoekt een orb bomb een nieuw doel (seconden; alleen rekenwerk, geen balans).
+const HOMING_SEARCH_INTERVAL := 0.25
+## Kijkhoek voor de orb-bomb-homing: alleen doelen binnen deze halve hoek voor de kogel.
+const HOMING_CONE := 0.7853982  # 45 graden
 
 # Bereik: komt uit de CSV via de wapenwaarden van de speler. Is het bereik op, dan verdwijnt de kogel.
 const FALLBACK_RANGE := 600.0
@@ -133,6 +154,31 @@ func _read_weapon_range() -> float:
 func _physics_process(delta: float) -> void:
 	if not is_inside_tree() or get_tree() == null or get_tree().paused: return
 
+	# Plakbom die vastzit of stilhangt: meebewegen met het doel en wachten op alt fire of een eigen kogel.
+	if _stuck_to != null or _resting:
+		if _stuck_to != null:
+			if is_instance_valid(_stuck_to) and not _stuck_to.is_queued_for_deletion():
+				global_position = _stuck_to.global_position + _stuck_offset.rotated(_stuck_to.global_rotation)
+			else:
+				_stuck_to = null
+				_resting = true  # doel dood: blijft op die plek hangen
+		_check_bullet_contacts()
+		return
+
+	# Orb bomb: zelf een doel zoeken (als de lock-on er geen gaf).
+	if homing_turn > 0.0 and homing_target == null:
+		_homing_search_left -= delta
+		if _homing_search_left <= 0.0:
+			_homing_search_left = HOMING_SEARCH_INTERVAL
+			var found: Node2D = _find_homing_target()
+			if found != null:
+				homing_target = found
+				homing_turn_speed = homing_turn
+	if not from_enemy and (sticky or (explosion_radius > 0.0 and explosion_damage > 0.0)):
+		_check_bullet_contacts()
+		if _exploded:
+			return
+
 	# GECORRIGEERD: Gebruikt de betrouwbare transform-richting van Godot 4.7
 	# Dit voorkomt dat de kogel bij een verkeerde rotatie-matrix naar (0,0) schiet!
 	# Homing: bijsturen naar het vastgezette doel, zo snel als de speler zelf kan draaien.
@@ -168,6 +214,9 @@ func _physics_process(delta: float) -> void:
 	# Bereik-controle: ruim de kogel op als zijn bereik op is (een explosieve kogel ontploft dan).
 	traveled_distance += move_amount
 	if traveled_distance >= weapon_range:
+		if sticky and not from_enemy:
+			_resting = true  # plakbom: blijft hangen tot alt fire
+			return
 		_explode()
 		queue_free()
 
@@ -188,7 +237,7 @@ func _on_area_entered(area: Area2D) -> void:
 
 
 func _on_body_entered(body: Node2D) -> void:
-	if not is_instance_valid(body): return
+	if not is_instance_valid(body) or _stuck_to != null or _resting: return
 	# Neutrals (asteroïden, kometen) worden door iedereen geraakt; ze vangen dus ook kogels op.
 	var neutral: bool = body.is_in_group("neutrals")
 	if from_enemy and not neutral and not TargetPicker.is_hostile_to(shooter_faction, body):
@@ -199,6 +248,18 @@ func _on_body_entered(body: Node2D) -> void:
 		_hit_ids[body.get_instance_id()] = true
 		# De vliegrichting van de kogel gaat mee, zodat de loot de goede kant op spat.
 		var impact_direction: Vector2 = transform.x.normalized()
+		# Plakbom: vastplakken, geen schade (die komt van de ontploffing).
+		if sticky and not from_enemy:
+			_stick_to(body)
+			return
+		# Pantser (Apex Frame, Daan 5 dec): voorkant dikker, achterkant zwak, en kans dat de kogel
+		# van de voorkant afketst (dan geen schade en vliegt hij verder).
+		var armor: float = DamageCalc.armor_factor(body, impact_direction)
+		if armor < 1.0 and DamageCalc.ricochets(body, impact_direction):
+			_ricochet_off(body)
+			return
+		if shield_break != 1.0:
+			DamageCalc.mark_shield_bonus(body, shield_break)
 		if body.has_method("take_damage"):
 			# Wie het wil weten (de testdummy), hoort eerst welk damage type deze treffer heeft.
 			if body.has_method("on_hit_info"):
@@ -206,7 +267,7 @@ func _on_body_entered(body: Node2D) -> void:
 			# Resistances en zwaktes van het doel tellen mee (DamageCalc).
 			if from_enemy:
 				DamageCalc.mark_attacker(body, shooter_faction)
-			body.take_damage(DamageCalc.scaled(damage, damage_type, body), true, impact_direction)
+			body.take_damage(DamageCalc.scaled(damage * armor, damage_type, body), true, impact_direction)
 		if knockback_force > 0.0:
 			if body.has_method("apply_knockback"):
 				body.apply_knockback(impact_direction * knockback_force)
@@ -270,7 +331,15 @@ func _explode() -> void:
 			victim.on_hit_info(explosion_damage, damage_type)
 		if from_enemy:
 			DamageCalc.mark_attacker(victim, shooter_faction)
+		if shield_break != 1.0:
+			DamageCalc.mark_shield_bonus(victim, shield_break)
 		victim.take_damage(DamageCalc.scaled(explosion_damage, damage_type, victim), true, push)
+		# Duw van de ontploffing (sticky orb bomb: veel knockback, Daan 5 dec).
+		if knockback_force > 0.0 and is_instance_valid(victim):
+			if victim.has_method("apply_knockback"):
+				victim.apply_knockback(push * knockback_force)
+			elif "velocity" in victim:
+				victim.velocity += push * knockback_force
 
 
 ## Sprite per damage type (Daan, 28 nov): groen = acid/corrosive, rood = heat, blauw = cold, geel =
@@ -341,6 +410,68 @@ func push_by_wave(direction: Vector2, strength: float) -> void:
 	global_rotation = pushed.angle()
 
 
+## Plakbom: vastplakken aan dit doel (of, als het een neutral is, ook gewoon daaraan).
+func _stick_to(body: Node2D) -> void:
+	_stuck_to = body
+	_stuck_offset = (global_position - body.global_position).rotated(-body.global_rotation)
+	homing_target = null
+
+
+## Kogel ketst af op een pantser: spiegelen tegen de voorkant, doel onthouden zodat hij het niet
+## meteen nog eens raakt.
+func _ricochet_off(body: Node2D) -> void:
+	_hit_ids = {body.get_instance_id(): true}
+	var normal: Vector2 = (global_position - body.global_position).normalized()
+	if normal == Vector2.ZERO:
+		normal = -transform.x.normalized()
+	global_rotation = transform.x.normalized().bounce(normal).angle()
+	homing_target = null
+
+
+## Orb bomb: dichtstbijzijnde vijand binnen het bereik dat nog over is, voor de kogel (HOMING_CONE).
+func _find_homing_target() -> Node2D:
+	var best: Node2D = null
+	var best_distance: float = maxf(0.0, weapon_range - traveled_distance)
+	var forward: Vector2 = transform.x.normalized()
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if not node is Node2D or not is_instance_valid(node) or node.is_queued_for_deletion():
+			continue
+		var to: Vector2 = (node as Node2D).global_position - global_position
+		var distance: float = to.length()
+		if distance <= 1.0 or distance > best_distance or absf(forward.angle_to(to)) > HOMING_CONE:
+			continue
+		best = node
+		best_distance = distance
+	return best
+
+
+## Kogel tegen kogel (Daan, 5 dec):
+## - Orb bomb (explosieve spelerkogel): raakt hij een vijandkogel, dan ontploft hij, tenzij hij nog
+##   een schildje heeft (mijlpaal bullet_shield): dan verdwijnt de vijandkogel.
+## - Plakbom: raakt een eigen (niet-plakkende) kogel hem, dan ontploft hij.
+## Alleen voor deze paar kogels, met een simpele afstandscheck (er zijn er nooit veel tegelijk).
+func _check_bullet_contacts() -> void:
+	for node in get_tree().get_nodes_in_group("projectiles"):
+		if node == self or not is_instance_valid(node) or not node is Node2D or node.is_queued_for_deletion():
+			continue
+		if global_position.distance_to((node as Node2D).global_position) > BULLET_TOUCH_RADIUS * maxf(scale.x, 1.0):
+			continue
+		var enemy_bullet: bool = node.get("from_enemy") == true
+		if sticky:
+			if not enemy_bullet and node.get("sticky") != true:
+				detonate()
+				node.queue_free()
+				return
+		elif enemy_bullet:
+			if bullet_shield > 0:
+				bullet_shield -= 1
+				node.queue_free()
+			else:
+				_explode()
+				queue_free()
+				return
+
+
 ## Alt fire "detonate": nu ontploffen. Alleen kogels met een explosie; geeft true als het lukte.
 func detonate() -> bool:
 	if _exploded or explosion_radius <= 0.0 or explosion_damage <= 0.0 or not is_inside_tree():
@@ -378,6 +509,11 @@ func get_run_state() -> Dictionary:
 		"explosion_damage": explosion_damage,
 		"explosion_radius": explosion_radius,
 		"weapon": weapon_id,
+		"homing_turn": homing_turn,
+		"bullet_shield": bullet_shield,
+		"shield_break": shield_break,
+		"sticky": sticky,
+		"resting": _resting or _stuck_to != null,
 	}
 
 
@@ -398,6 +534,12 @@ func apply_run_state(data: Dictionary) -> void:
 	knockback_force = maxf(0.0, SaveSystem._safe_float(data.get("knockback", 0.0)))
 	explosion_damage = maxf(0.0, SaveSystem._safe_float(data.get("explosion_damage", 0.0)))
 	explosion_radius = maxf(0.0, SaveSystem._safe_float(data.get("explosion_radius", 0.0)))
+	homing_turn = clampf(SaveSystem._safe_float(data.get("homing_turn", 0.0)), 0.0, 20.0)
+	bullet_shield = clampi(SaveSystem._safe_int(data.get("bullet_shield", 0)), 0, 99)
+	shield_break = clampf(SaveSystem._safe_float(data.get("shield_break", 1.0)), 0.0, 10.0)
+	sticky = bool(data.get("sticky", false))
+	# Een plakbom die vastzat, blijft na laden op die plek hangen (het doel wordt niet onthouden).
+	_resting = sticky and bool(data.get("resting", false))
 	# Factie en damage type: alleen korte, nette namen (een aangepaste save kan van alles bevatten).
 	var saved_faction: String = str(data.get("faction", ""))
 	if saved_faction.length() <= 2 and (saved_faction == "" or saved_faction.is_valid_identifier()):

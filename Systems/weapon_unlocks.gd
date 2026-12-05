@@ -4,7 +4,10 @@ class_name WeaponUnlocks
 ## Regels:
 ## - Een wapen met een wapen-skill (skill-rij met kolom weapon_id, bijvoorbeeld skill_weapon_shotgun)
 ##   mag mee zodra die skill in de skill tree is vrijgespeeld (of ontdekt, of geen vrijspeelprijs heeft).
-## - Een wapen zonder wapen-skill (het pistool) is altijd vrij.
+## - Een wapen zonder wapen-skill is altijd vrij.
+## - Het pistool (STARTER_WEAPON) is de root van de skill tree (skill_weapon_pistol, Daan 5 dec): altijd
+##   vrijgespeeld, je raakt hem nooit kwijt (alleen zijn levels lopen terug). Je mag hem wel thuislaten
+##   als je genoeg andere wapens hebt.
 ## - Een wapen dat je in een run vindt, verandert hier niets aan (Daan: "niets"); dat blijft alleen
 ##   in die run, zoals voorheen.
 ## - Loadout: 4 vakken (boven, rechts, onder, links), vrij te kiezen, leeg mag, maar minstens één
@@ -41,6 +44,8 @@ static func weapon_of_skill(skill_id: String) -> String:
 static func is_unlocked(weapon_id: String, meta: MetaProgress) -> bool:
 	if weapon_id == "" or not Ssot.has_row(weapon_id):
 		return false
+	if weapon_id == STARTER_WEAPON:
+		return true  # root van de skill tree: altijd vrij
 	var skills: Dictionary = weapon_skills()
 	if not skills.has(weapon_id):
 		return true  # geen wapen-skill: altijd vrij (pistool)

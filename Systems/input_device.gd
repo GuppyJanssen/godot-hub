@@ -64,6 +64,8 @@ const ALT_FIRE := "fire_secondary"
 const MODULE_MODIFIER := "module_modifier"
 ## Gekozen module droppen (alleen samen met MODULE_MODIFIER): G of vierkantje.
 const MODULE_DROP := "module_drop"
+## Ruilen met een wapen of module op de grond (Daan, 5 dec): F of driehoekje.
+const SWAP_ITEM := "swap_item"
 ## Na een eigen muisbeweging of -klik (PadMenu) zo lang muisinvoer niet als "muis" tellen.
 const SYNTHETIC_MOUSE_MS := 120
 
@@ -104,9 +106,11 @@ static func ensure_bindings() -> void:
 	_add_axis(ALT_FIRE, JOY_AXIS_TRIGGER_LEFT, 1.0, TRIGGER_THRESHOLD)
 	_add_mouse_button(ALT_FIRE, MOUSE_BUTTON_RIGHT)
 	# Scheepsmodules (zie ShipModules): Alt / L1 vasthouden, G / vierkantje = droppen.
-	for action in [MODULE_MODIFIER, MODULE_DROP]:
+	for action in [MODULE_MODIFIER, MODULE_DROP, SWAP_ITEM]:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
+	_add_key(SWAP_ITEM, KEY_F)
+	_add_button(SWAP_ITEM, JOY_BUTTON_Y)
 	_add_key(MODULE_MODIFIER, KEY_ALT)
 	_add_button(MODULE_MODIFIER, JOY_BUTTON_LEFT_SHOULDER)
 	_add_key(MODULE_DROP, KEY_G)

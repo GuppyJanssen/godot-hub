@@ -53,6 +53,10 @@ static func create(parent: Node) -> VisionFog:
 	fog._rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fog._rect.material = fog._material
 	fog.add_child(fog._rect)
+	# Radar (skill_radar): stipjes in het donker, boven het zwart.
+	var radar := RadarBlips.new()
+	radar.name = "RadarBlips"
+	fog.add_child(radar)
 	parent.add_child(fog)
 	return fog
 

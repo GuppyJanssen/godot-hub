@@ -47,6 +47,12 @@ const TARGET_RADIUS := 3.0
 const TARGET_SHOW_DISTANCE := 6.0
 
 const LOCK_COLOR := Color(1.0, 0.65, 0.2, 0.95)
+## Cooldown-zeshoek (Daan, 5 dec): rond het vizier, loopt vol en verdwijnt als hij klaar is.
+## Alleen uiterlijk, geen balans.
+const COOLDOWN_RADIUS := 18.0
+const COOLDOWN_WIDTH := 2.0
+const COOLDOWN_COLOR := Color(0.55, 0.9, 1.0, 0.75)
+const COOLDOWN_BACK_COLOR := Color(1.0, 1.0, 1.0, 0.12)
 ## Seconden tussen twee zoekrondes naar een lock-on-doel.
 const LOCK_SEARCH_INTERVAL := 0.12
 ## Straal van een doel zonder body_radius (gebouwen e.d.).
@@ -161,6 +167,26 @@ func _draw() -> void:
 	var target: Vector2 = target_point()
 	if target.distance_to(point) > TARGET_SHOW_DISTANCE * k:
 		draw_circle(target, TARGET_RADIUS * k, TARGET_COLOR)
+	if player.has_method("alt_fire_cooldown"):
+		_draw_cooldown_hexagon(point, float(player.call("alt_fire_cooldown")), k)
+
+
+## Zeshoek die met de klok mee volloopt (vanaf boven). Vol (1) = niets tekenen.
+func _draw_cooldown_hexagon(center: Vector2, fraction: float, k: float) -> void:
+	if fraction >= 1.0:
+		return
+	var corners: Array[Vector2] = []
+	for i in 7:
+		corners.append(center + Vector2.from_angle(-PI / 2.0 + TAU * float(i) / 6.0) * COOLDOWN_RADIUS * k)
+	for i in 6:
+		draw_line(corners[i], corners[i + 1], COOLDOWN_BACK_COLOR, COOLDOWN_WIDTH * k)
+	var filled: float = clampf(fraction, 0.0, 1.0) * 6.0
+	for i in 6:
+		if filled <= 0.0:
+			break
+		var part: float = minf(1.0, filled)
+		draw_line(corners[i], corners[i].lerp(corners[i + 1], part), COOLDOWN_COLOR, COOLDOWN_WIDTH * k)
+		filled -= 1.0
 
 
 # --- LOCK-ON ---

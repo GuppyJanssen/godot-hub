@@ -112,10 +112,19 @@ static func apply_all(levels: Dictionary) -> void:
 static func apply_one(skill_id: String, level: float) -> void:
 	var source: String = "skill:" + skill_id
 	Mods.remove_source(source)
+	var kind: String = str(Ssot.get_row(skill_id).get(SKILL_KIND_COLUMN, "")).to_lower()
+	var weapon_scope: String = Ssot.get_text(skill_id, WEAPON_SKILL_COLUMN, "").strip_edges()
+	var bonuses: Dictionary = stat_bonuses(skill_id, level)
+	for stat in bonuses:
+		var target_stat: String = stat if weapon_scope == "" else weapon_scope + WEAPON_SCOPE_SEPARATOR + stat
+		Mods.set_modifier(source, target_stat, float(bonuses[stat][0]), float(bonuses[stat][1]), kind)
 
+
+## Wat één skill op dit level doet, zonder iets in Mods te zetten: stat → [vaste bonus, procent].
+## Gebruikt door apply_one (de speler) en door de rangen van commando's (EnemyRank, Daan 5 dec:
+## een commando van rang 2 krijgt de wapen-skill alsof hij op level 50 staat, inclusief mijlpalen).
+static func stat_bonuses(skill_id: String, level: float) -> Dictionary:
 	var row: Dictionary = Ssot.get_row(skill_id)
-	var kind: String = str(row.get(SKILL_KIND_COLUMN, "")).to_lower()
-
 	# Eerst verzamelen per stat, zodat base_ en _modifier van dezelfde stat samen één regel worden.
 	var flat_per_stat: Dictionary = {}
 	var percent_per_stat: Dictionary = {}
@@ -134,28 +143,22 @@ static func apply_one(skill_id: String, level: float) -> void:
 	for milestone in _milestones(Ssot.get_text(skill_id, MILESTONE_COLUMN, ""), level):
 		flat_per_stat[milestone[0]] = milestone[1]
 
-	var stats: Dictionary = {}
-	for stat in flat_per_stat:
-		stats[stat] = true
-	for stat in percent_per_stat:
-		stats[stat] = true
-
 	# Speciaal effect op het maximale level, via de kolom weapon_type (geen eigen kolom nodig):
 	#   auto   → elk wapen full-auto (stat full_auto)
 	#   homing → kogels sturen bij naar het vastgezette doel (stat homing, zie Crosshair/lock-on)
 	var max_effect: String = str(row.get(WEAPON_TYPE_COLUMN, "")).strip_edges().to_lower()
 	if MAX_LEVEL_EFFECTS.has(max_effect) and level >= Ssot.get_number(skill_id, MAX_LEVEL_COLUMN, MAX_LEVEL):
-		var effect_stat: String = MAX_LEVEL_EFFECTS[max_effect]
-		flat_per_stat[effect_stat] = 1.0
-		stats[effect_stat] = true
+		flat_per_stat[MAX_LEVEL_EFFECTS[max_effect]] = 1.0
 
-	var weapon_scope: String = str(row.get(WEAPON_SKILL_COLUMN, "")).strip_edges()
-	for stat in stats:
-		var target_stat: String = stat if weapon_scope == "" else weapon_scope + WEAPON_SCOPE_SEPARATOR + stat
-		Mods.set_modifier(source, target_stat,
-				float(flat_per_stat.get(stat, 0.0)),
-				float(percent_per_stat.get(stat, 0.0)),
-				kind)
+	var out: Dictionary = {}
+	for stat in flat_per_stat:
+		out[stat] = [float(flat_per_stat[stat]), 0.0]
+	for stat in percent_per_stat:
+		if out.has(stat):
+			out[stat][1] = float(percent_per_stat[stat])
+		else:
+			out[stat] = [0.0, float(percent_per_stat[stat])]
+	return out
 
 
 ## Alle mijlpalen uit een cel: "stat:25=1/50=3;andere_stat:25=10" → [[stat, waarde], [andere_stat, waarde]].

@@ -154,7 +154,11 @@ func _ready() -> void:
 		# Fabrieken neerzetten: wie er zit komt uit de factie-oorlog, waar ze staan uit de seed.
 		# Eerst dit, dan pas terugzetten: bestaande fabrieken halen hun gegevens zelf op.
 		var factory_parent: Node = get_node_or_null("Body's/spawner")
-		RoomPopulator.populate(factory_parent if factory_parent != null else self, my_layer, my_room)
+		# Winkelkamer (Daan, 5 dec): geen facties, wel een aanbod (ShopRoom).
+		if ShopRoom.is_shop(my_layer, my_room):
+			ShopRoom.build(self, my_layer, my_room)
+		else:
+			RoomPopulator.populate(factory_parent if factory_parent != null else self, my_layer, my_room)
 		# Neutrals (asteroïden, kometen, zwarte gaten): ook vóór het terugzetten, zie NeutralPopulator.
 		NeutralPopulator.populate(self, my_layer, my_room)
 
@@ -196,6 +200,11 @@ func _ready() -> void:
 			"up": active_player.global_position = Vector2(exit_x, edge_margin)
 			"right": active_player.global_position = Vector2(screen_width - edge_margin, exit_y)
 			"left": active_player.global_position = Vector2(edge_margin, exit_y)
+		# Thuisplaneet (Daan, 5 dec): wie van boven terugkomt in de Zuidpool wordt helemaal gerepareerd
+		# en gehealed (HP, schild en energie vol).
+		if direction == "up" and LevelManager.current_layer == 0 and not LevelManager.in_test_room \
+				and active_player.has_method("full_repair"):
+			active_player.full_repair()
 		LevelManager.remove_meta("coming_from")
 		# Camera meteen naar de nieuwe plek, anders glijdt hij vanaf het midden en verschiet de achtergrond.
 		if "camera" in active_player and is_instance_valid(active_player.camera):
@@ -353,6 +362,8 @@ func _check_software_transitions() -> void:
 			get_tree().change_scene_to_file("res://World/Levels/game_room.tscn")
 			return
 		if current_layer > 0 and RoomBounds.south_open():
+			# Omlaag-sprong (Daan, 5 dec): was het zuiden alleen open door een sprongpunt, dan is dat nu op.
+			RoomBounds.use_backtrack_if_needed()
 			LevelManager.set_meta("coming_from", "up")
 			LevelManager.set_meta("player_exit_x", active_player.global_position.x)
 			LevelManager.current_layer -= 1

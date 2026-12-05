@@ -33,6 +33,8 @@ const ASTEROID_ROW := "neutral_asteroid"
 const COMET_ROW := "neutral_comet"
 const HOLE_ROW := "neutral_black_hole"
 const HOLE_SCENE := "res://Entities/Neutrals/black_hole.tscn"
+const WHITE_ROW := "neutral_white_hole"
+const SEED_WHITE := 7004
 const DONE_KEY := "neutrals_done"
 const SEED_ASTEROIDS := 7001
 const SEED_COMET := 7002
@@ -46,6 +48,7 @@ static func populate(parent: Node, ring: int, room: int) -> void:
 	if parent == null or LevelManager.in_test_room:
 		return
 	_place_black_holes(parent, ring, room)
+	_place_white_hole(parent, ring, room)
 	if RunState.get_room_change(ring, room, DONE_KEY, false):
 		return
 	RunState.set_room_change(ring, room, DONE_KEY, true)
@@ -309,6 +312,23 @@ static func _spawn_hole(parent: Node, at: Vector2, size: float, ghost: bool, fac
 		return
 	hole.setup(size, ghost, factor)
 	hole.position = at
+	parent.add_child(hole)
+
+
+# --- WITTE GATEN (Daan, 5 dec) ---
+
+## Komt elke keer uit de seed (zoals een zwart gat); hoe vaak hij al spuwde onthoudt RunState.
+static func _place_white_hole(parent: Node, ring: int, room: int) -> void:
+	if not Ssot.has_row(WHITE_ROW) or not allowed(WHITE_ROW, ring):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RunState.room_seed(ring, room, SEED_WHITE)
+	if rng.randf() >= Ssot.get_number(WHITE_ROW, "neutral_room_chance", 0.0):
+		return
+	var area: Rect2 = _area().grow(-200.0)
+	var hole := WhiteHole.new()
+	hole.setup(_size(rng, WHITE_ROW), ring, room)
+	hole.position = Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
 	parent.add_child(hole)
 
 

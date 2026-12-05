@@ -51,7 +51,6 @@ const NEUTRAL_LAYER := 2
 const MAX_DRIFT := 1500.0
 
 ## Golfkanon: tijd tot een golf weer kogels kan wegduwen (telt alleen als het spel loopt).
-var _bullet_push_cooldown_left: float = 0.0
 ## Tijd tot het schild weer mag laden (na een treffer).
 var _shield_delay_left: float = 0.0
 var _shield_accumulator: float = 0.0
@@ -198,6 +197,18 @@ func _restore_status() -> void:
 	stats.current_energy = clampi(SaveSystem._safe_int(source.get("energy", stats.max_energy)), 0, stats.max_energy)
 
 
+## Thuisplaneet: alles vol (game_room roept dit aan als je van boven in de Zuidpool aankomt).
+func full_repair() -> void:
+	if stats == null:
+		return
+	_refresh_max_stats()
+	stats.current_health = stats.max_health
+	stats.current_shield = stats.max_shield
+	stats.current_energy = stats.max_energy
+	_publish_status()
+	print("THUISPLANEET: schip gerepareerd en gehealed.")
+
+
 func _on_run_points_changed(_skill_id: String, _total: float) -> void:
 	SkillEffects.refresh_from_save()
 	_refresh_max_stats()
@@ -243,7 +254,6 @@ func _physics_process(delta: float) -> void:
 
 	# 3. Herstel: schild, levens en energie. En de cooldown van kogels wegduwen (golfkanon).
 	_regenerate(delta)
-	_bullet_push_cooldown_left = maxf(0.0, _bullet_push_cooldown_left - delta)
 
 	# 4. Kamergrenzen (Systems/room_bounds.gd).
 	if is_instance_valid(LevelManager):
@@ -450,6 +460,10 @@ func _load_weapon_stats(weapon_key: String) -> void:
 		"is_push": 1.0 if w.is_push else 0.0,
 		"bullet_push": w.bullet_push,
 		"bullet_push_cooldown": w.bullet_push_cooldown,
+		"homing_turn": w.homing_turn,
+		"bullet_shield": w.bullet_shield,
+		"shield_break": w.shield_break,
+		"sticky": 1.0 if w.sticky else 0.0,
 	}
 	# F1 Weapon Mode: 1 = altijd auto, 2 = altijd semi, 0 = wat het wapen in de SSOT heeft.
 	if Game.debug_weapon_mode == 1:
@@ -486,7 +500,7 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 	# Golfkanon (weapon_type "push"): één waaier van duwkracht in plaats van kogels.
 	var is_push: bool = float(current_weapon_stats.get("is_push", 0.0)) == 1.0
 	if is_push:
-		_fire_push_wave(dmg, speed_mult, range_mult, size_mult)
+		_fire_push_wave(dmg, speed_mult, range_mult, size_mult, float(overrides.get("bullet_push", 0.0)))
 		bullets_to_spawn = 0  # geen kogels; de rest (energie, wachttijd) gaat gewoon door
 
 	for shot in range(bullets_to_spawn * muzzles):
@@ -516,6 +530,10 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 		bullet.knockback_force = float(current_weapon_stats.get("knockback_force", 0.0))
 		bullet.explosion_damage = float(current_weapon_stats.get("explosion_damage", 0.0))
 		bullet.explosion_radius = float(current_weapon_stats.get("explosion_radius", 0.0))
+		bullet.homing_turn = float(current_weapon_stats.get("homing_turn", 0.0))
+		bullet.bullet_shield = int(current_weapon_stats.get("bullet_shield", 0))
+		bullet.shield_break = float(current_weapon_stats.get("shield_break", 1.0))
+		bullet.sticky = float(current_weapon_stats.get("sticky", 0.0)) == 1.0
 		bullet.global_position = global_position + muzzle_offset
 		bullet.global_rotation = global_rotation + final_spread
 		bullet.shooter_velocity = velocity
@@ -545,14 +563,11 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 ## Golfkanon: één PushWave vanaf het schip, in de kijkrichting. De scheepsmodules rollen één keer:
 ## de hele golf heeft één element. Waarden uit current_weapon_stats (SSOT + skills + milestones);
 ## de F1-vermenigvuldigers voor schade, bereik, snelheid en grootte gelden ook (net als bij kogels).
-func _fire_push_wave(dmg: float, speed_mult: float, range_mult: float, size_mult: float) -> void:
+## bullet_push > 0 alleen via de alt fire van de golfkanon (Daan, 5 dec): de gewone golf duwt vijanden,
+## de alt-fire-golf duwt ook kogels weg (met cooldown, die regelt AltFire).
+func _fire_push_wave(dmg: float, speed_mult: float, range_mult: float, size_mult: float, bullet_push: float = 0.0) -> void:
 	var wave: PushWave = PushWave.new()
-	# Kogels wegduwen (milestones van de golfkanon) gaat pas weer na de cooldown; de golf zelf
-	# (vijanden duwen) werkt altijd.
-	var bullet_push: float = clampf(float(current_weapon_stats.get("bullet_push", 0.0)), 0.0, 1.0)
-	if bullet_push > 0.0 and _bullet_push_cooldown_left <= 0.0:
-		wave.bullet_push = bullet_push
-		_bullet_push_cooldown_left = maxf(0.0, float(current_weapon_stats.get("bullet_push_cooldown", 0.0)))
+	wave.bullet_push = clampf(bullet_push, 0.0, 1.0)
 	var debug_damage: float = Game.debug_damage_multiplier if Game.debug_damage_multiplier > 0.0 else 1.0
 	var debug_range: float = Game.debug_range_multiplier if Game.debug_range_multiplier > 0.0 else 1.0
 	var debug_speed: float = Game.debug_bullet_speed_multiplier if Game.debug_bullet_speed_multiplier > 0.0 else 1.0
@@ -567,6 +582,11 @@ func _fire_push_wave(dmg: float, speed_mult: float, range_mult: float, size_mult
 	wave.global_position = global_position
 	wave.global_rotation = global_rotation
 	get_tree().current_scene.add_child(wave)
+
+
+## Voor het mikkruis (cooldown-zeshoek): 0..1, 1 = alt fire klaar (of dit wapen heeft er geen).
+func alt_fire_cooldown() -> float:
+	return _alt_fire.cooldown_fraction() if is_instance_valid(_alt_fire) else 1.0
 
 
 ## Wapen-energie afschrijven buiten een schot om (alt fire beam). amount mag een kommagetal zijn:

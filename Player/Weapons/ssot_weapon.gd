@@ -48,16 +48,29 @@ var energy_cost_per_dps: float = 0.0
 var damage_type: String = "physical"
 var damage_type_2: String = ""
 var size: float = 1.0
+## Orb bomb (Daan, 5 dec): een klein beetje homing. Radialen per seconde dat de kogel bijdraait naar
+## het dichtstbijzijnde doel voor hem (base_homing_turn op de wapenrij; leeg/0 = rechtdoor).
+var homing_turn: float = 0.0
+## Zoveel vijandkogels vangt de kogel op voordat hij ontploft (mijlpaal van de orb bomb, alleen via
+## skills: stat bullet_shield op skill_weapon_orb_bomb). 0 = de eerste vijandkogel laat hem ontploffen.
+var bullet_shield: int = 0
+## Vermenigvuldiger tegen schilden voor dit wapen (base_shield_break; leeg = 1). Sticky orb bomb = anti-schild.
+var shield_break: float = 1.0
+## Plakbom: kolom weapon_alt_fire = "detonate" (bestaande kolom, geen nieuwe). Plakt aan wat hij raakt,
+## blijft aan het eind van zijn bereik hangen en ontploft alleen via alt fire of als je eigen kogels hem raken.
+var sticky: bool = false
 
 
 ## Maakt een wapen uit een SSOT-rij.
 ## 'for_player' = true telt skills en items mee (Mods). Voor wapens van vijanden: false.
-static func from_ssot(weapon_id: String, for_player: bool = true) -> SsotWeapon:
+## 'rank_bonuses' (alleen vijanden): stat → [vaste bonus, procent] van hun rang (EnemyRank). Leeg = geen.
+static func from_ssot(weapon_id: String, for_player: bool = true, rank_bonuses: Dictionary = {}) -> SsotWeapon:
 	var w: SsotWeapon = SsotWeapon.new()
 	w.id = weapon_id
 	if not Ssot.has_row(weapon_id):
 		push_error("SsotWeapon: wapen '%s' staat niet in de SSOT." % weapon_id)
 		return w
+	_rank = rank_bonuses
 
 	w.ingame_name = Ssot.get_text(weapon_id, "ingame_name", weapon_id)
 	w.damage = _stat(weapon_id, "damage", 1.0, for_player)
@@ -85,6 +98,10 @@ static func from_ssot(weapon_id: String, for_player: bool = true) -> SsotWeapon:
 		w.muzzle_count = 1
 		w.bullet_push = clampf(_stat(weapon_id, "bullet_push", 0.0, for_player), 0.0, 1.0)
 		w.bullet_push_cooldown = maxf(0.0, _stat(weapon_id, "bullet_push_cooldown", 0.0, for_player))
+	w.homing_turn = clampf(_stat(weapon_id, "homing_turn", 0.0, for_player), 0.0, 20.0)
+	w.bullet_shield = clampi(roundi(_stat(weapon_id, "bullet_shield", 0.0, for_player)), 0, 99)
+	w.shield_break = clampf(_stat(weapon_id, "shield_break", 1.0, for_player), 0.0, 10.0)
+	w.sticky = Ssot.get_text(weapon_id, "weapon_alt_fire", "").strip_edges().to_lower() == "detonate"
 	w.damage_type = normalize_damage_type(Ssot.get_text(weapon_id, "base_damage_type", "physical"))
 	w.damage_type_2 = Ssot.get_text(weapon_id, "damage_type_2", "")
 
@@ -92,6 +109,7 @@ static func from_ssot(weapon_id: String, for_player: bool = true) -> SsotWeapon:
 	# zet daarvoor in Mods een vaste bonus van 1 op de stat "full_auto".
 	if for_player and Mods.flat_total("full_auto") >= 1.0:
 		w.full_auto = true
+	_rank = {}
 	return w
 
 
@@ -140,7 +158,20 @@ static func normalize_damage_type(type: String) -> String:
 	return clean
 
 
+## Rangbonus van de vijand die nu een wapen bouwt (alleen tijdens from_ssot gezet; zie EnemyRank).
+static var _rank: Dictionary = {}
+
+
 static func _stat(weapon_id: String, stat: String, fallback: float, for_player: bool) -> float:
 	if for_player:
 		return StatCalc.player_value(weapon_id, stat, fallback)
+	if _rank.has(stat):
+		# Zelfde formule als StatCalc: (basis + vast) × (1 + modifier + procent).
+		var base: float = fallback
+		if Ssot.has_value(weapon_id, "base_" + stat):
+			base = Ssot.get_number(weapon_id, "base_" + stat, fallback)
+		elif Ssot.has_value(weapon_id, stat):
+			base = Ssot.get_number(weapon_id, stat, fallback)
+		var bonus: Array = _rank[stat]
+		return (base + float(bonus[0])) * (1.0 + Ssot.get_number(weapon_id, stat + "_modifier", 0.0) + float(bonus[1]))
 	return StatCalc.value(weapon_id, stat, fallback)

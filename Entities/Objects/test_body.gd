@@ -45,6 +45,10 @@ const STAT_SPEED := "speed"
 
 ## De huidige draaisnelheid bij tollen (radialen per seconde, min = linksom).
 var spin: float = 0.0
+## Orbit: linksom (-1) of rechtsom (1), bij de geboorte gekozen.
+var _orbit_side: float = 1.0 if randf() < 0.5 else -1.0
+## Orbit zonder wapen: zoveel van de snelheid gaat opzij (de rest naar binnen). Gedrag, geen balans.
+const ORBIT_SPIRAL_SIDE := 0.6
 
 # --- GEDRAG (komt uit de SSOT, zie _load_behavior) ---
 ## Wat de vijand doet zolang hij de speler niet heeft opgemerkt (kolom behavior_searching):
@@ -55,6 +59,9 @@ var behavior_searching: String = "hunt"
 ##   "chase"         = op de speler af (standaard)
 ##   "kamikaze"      = snel op de speler af en ontploffen
 ##   "keep_distance" = op afstand blijven, met de speler in zicht (verkenner)
+##   "orbit"         = om het doel heen draaien met de neus ernaartoe (Apex Frame, Daan 5 dec: hun
+##                     pantser zit voorop en hun zwakte achterop). Met wapen: cirkelen op
+##                     behavior_keep_distance × wapenbereik. Zonder wapen: in een spiraal naar binnen.
 var behavior_agro: String = "chase"
 ## Hoe ver de vijand kan kijken, in pixels (kolom behavior_scan_radius). 0 of leeg = blind:
 ## ziet de speler en voorbijvliegende kogels niet.
@@ -145,6 +152,9 @@ var _loot_factor: float = 1.0
 # --- WAPEN (commando's, zie EnemyGun) ---
 ## Het wapen van deze vijand (entry_id uit de SSOT). Leeg = geen wapen.
 var weapon_id: String = ""
+## Rang van een commando (EnemyRank, Daan 5 dec): 0 = gewoon, 1-3 chevrons, 4 = elite. -1 = nog niet gekozen.
+var rank: int = -1
+var _rank_badge: RankBadge = null
 var _weapon: SsotWeapon = null
 var _fire_cooldown: float = 0.0
 var _weapon_label: Label = null
@@ -254,7 +264,7 @@ func _load_behavior() -> void:
 	if searching in ["hunt", "wander"]:
 		behavior_searching = searching
 	var agro: String = EnemyStats.text(faction, unit_type, "behavior_agro", "").to_lower()
-	if agro in ["chase", "kamikaze", "keep_distance"]:
+	if agro in ["chase", "kamikaze", "keep_distance", "orbit"]:
 		behavior_agro = agro
 	scan_radius = maxf(0.0, EnemyStats.value(faction, unit_type, "behavior_scan_radius", 0.0))
 	explosion_damage = EnemyStats.value(faction, unit_type, "explosion_damage", explosion_damage)
@@ -279,7 +289,10 @@ func _load_behavior() -> void:
 func _load_weapon() -> void:
 	if weapon_id == "" and EnemyGun.uses_weapon(faction, unit_type):
 		weapon_id = EnemyGun.pick_weapon(faction)
-	_weapon = SsotWeapon.from_ssot(weapon_id, false) if weapon_id != "" else null
+	if weapon_id != "" and rank < 0:
+		rank = EnemyRank.roll()
+	_weapon = SsotWeapon.from_ssot(weapon_id, false, EnemyRank.bonuses(weapon_id, rank)) if weapon_id != "" else null
+	_update_rank_badge()
 	if weapon_id == "":
 		return
 	# Met een wapen blaas je jezelf niet op: een gewapende vijand van een kamikaze-factie
@@ -298,7 +311,22 @@ func _load_weapon() -> void:
 		add_child(_weapon_label)
 		GameCamera.fit_world_label(_weapon_label)
 	if _weapon_label != null:
-		_weapon_label.text = Ssot.get_text(weapon_id, "ingame_name", weapon_id)
+		_weapon_label.text = Ssot.get_text(weapon_id, "ingame_name", weapon_id) + ("" if rank <= 0 else " (" + EnemyRank.label(rank) + ")")
+
+
+# Chevrons boven een commando met een rang (weg als hij geen wapen of rang heeft).
+func _update_rank_badge() -> void:
+	var show: bool = weapon_id != "" and rank > 0
+	if not show:
+		if _rank_badge != null:
+			_rank_badge.queue_free()
+			_rank_badge = null
+		return
+	if _rank_badge == null:
+		_rank_badge = RankBadge.new()
+		add_child(_rank_badge)
+	_rank_badge.rank = rank
+	_rank_badge.offset_y = body_radius + 16.0
 
 
 # Schiet op het doel (de speler of een unit van een andere factie) als hij een wapen heeft,
@@ -546,6 +574,7 @@ func get_run_state() -> Dictionary:
 		"spin": spin,
 		"alerted": alerted,
 		"weapon": weapon_id,
+		"rank": rank,
 		"shield": shield.current if shield != null else 0.0,
 		"order": factory_order,
 		"home": [home_position.x, home_position.y] if home_position.is_finite() else [],
@@ -575,6 +604,7 @@ func get_run_state() -> Dictionary:
 func apply_run_state(data: Dictionary) -> void:
 	# Eerst factie en type terug, zodat de juiste waarden (max HP, snelheid, kleur) geladen worden.
 	# Het wapen eerst, zodat _load_stats() geen nieuw wapen kiest.
+	rank = clampi(SaveSystem._safe_int(data.get("rank", rank)), -1, EnemyRank.MAX_RANK)
 	var saved_weapon: String = str(data.get("weapon", weapon_id))
 	# Alleen een wapen dat in de SSOT bestaat (een aangepaste save kan van alles bevatten).
 	if saved_weapon != "" and not Ssot.has_row(saved_weapon):
@@ -582,6 +612,8 @@ func apply_run_state(data: Dictionary) -> void:
 	if saved_weapon != weapon_id:
 		weapon_id = saved_weapon
 		_load_weapon()
+	elif weapon_id != "":
+		_load_weapon()  # zelfde wapen, maar de rang uit de save moet meetellen
 	var saved_faction: String = str(data.get("faction", faction))
 	var saved_type: String = str(data.get("unit_type", unit_type))
 	if saved_faction != faction or saved_type != unit_type:
@@ -755,6 +787,16 @@ func _physics_process(delta: float) -> void:
 				if distance <= kamikaze_trigger_distance and _try_explode():
 					return
 				_steer(direction * movement_speed * kamikaze_speed_factor, kamikaze_speed_factor, delta)
+			"orbit":
+				var side: Vector2 = direction.orthogonal() * _orbit_side
+				var orbit_velocity: Vector2
+				if _weapon != null:
+					var ring: float = _weapon.weapon_range * keep_distance_factor
+					var radial: float = clampf((distance - ring) / 80.0, -1.0, 1.0)
+					orbit_velocity = (direction * radial + side).normalized() * movement_speed
+				else:
+					orbit_velocity = (direction * (1.0 - ORBIT_SPIRAL_SIDE) + side * ORBIT_SPIRAL_SIDE).normalized() * movement_speed
+				_steer(orbit_velocity, 1.0, delta)
 			"keep_distance":
 				var keep: float = (scan_radius if scan_radius > 0.0 else 400.0) * keep_distance_factor
 				var target_velocity: Vector2 = Vector2.ZERO

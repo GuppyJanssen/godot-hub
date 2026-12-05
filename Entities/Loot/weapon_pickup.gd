@@ -21,6 +21,7 @@ class_name WeaponPickup
 
 const SCENE_PATH := "res://Entities/Loot/weapon_pickup.tscn"
 ## De gebruik-knop (voorlopig F).
+## Ruilen: actie InputDevice.SWAP_ITEM (F of driehoekje, Daan 5 dec).
 const SWAP_KEY := KEY_F
 ## Even wachten voordat je een net gevallen wapen kunt oppakken of ruilen.
 const PICKUP_DELAY := 0.6
@@ -31,6 +32,11 @@ var is_module: bool = false
 ## Testkamer: oneindige voorraad (zie boven). Zet dit vóór add_child.
 var endless: bool = false
 var drop_offset: Vector2 = Vector2.ZERO
+## WINKEL (Daan, 5 dec, zie ShopRoom): met een prijs pak je hem niet zomaar op; je koopt hem met F /
+## driehoekje, betaald uit de buit van deze run (RunState.loot). Leeg = gratis (gewoon oppakken).
+var price: Dictionary = {}
+## Een item in plaats van een wapen of module (nu alleen het chaos-item, ChaosItem.ROW).
+var is_item: bool = false
 ## Kleur van een module-blokje (alleen uiterlijk, geen balanswaarde).
 const MODULE_COLOR := Color(0.3, 0.85, 1.0, 1.0)
 var _player_inside: Node2D = null
@@ -42,12 +48,14 @@ var _swap_key_was_down: bool = true
 
 
 ## Maakt een wapen op de grond en zet het in 'parent'. Geeft het nieuwe wapen terug.
-static func spawn(parent: Node, id: String, at: Vector2) -> Node:
+static func spawn(parent: Node, id: String, at: Vector2, item: bool = false, cost: Dictionary = {}) -> Node:
 	var scene: PackedScene = load(SCENE_PATH)
 	if scene == null or not is_instance_valid(parent) or id == "":
 		return null
 	var pickup: Node = scene.instantiate()
 	pickup.weapon_id = id
+	pickup.is_item = item
+	pickup.price = cost
 	pickup.position = at
 	parent.add_child(pickup)
 	return pickup
@@ -93,17 +101,23 @@ func _process(delta: float) -> void:
 	if _delay > 0.0:
 		return
 	# Ruilen alleen bij een nieuwe druk op F (niet door hem ingedrukt te houden).
-	var swap_down: bool = Input.is_key_pressed(SWAP_KEY)
+	var swap_down: bool = _swap_down()
 	if swap_down and not _swap_key_was_down:
 		_try_pickup(true)
 	_swap_key_was_down = swap_down
+
+
+static func _swap_down() -> bool:
+	if InputMap.has_action(InputDevice.SWAP_ITEM):
+		return Input.is_action_pressed(InputDevice.SWAP_ITEM)
+	return Input.is_key_pressed(SWAP_KEY)
 
 
 func _on_body_entered(body: Node2D) -> void:
 	if not _is_player(body):
 		return
 	_player_inside = body
-	_swap_key_was_down = Input.is_key_pressed(SWAP_KEY)
+	_swap_key_was_down = _swap_down()
 	if _delay <= 0.0:
 		_try_pickup(false)
 	_refresh_labels()
@@ -131,9 +145,55 @@ func _is_player(body: Node) -> bool:
 	return is_instance_valid(body) and (body == Game.active_player or body.is_in_group("player"))
 
 
+## Winkel: prijs zetten (na spawn_module, of later).
+func set_price(cost: Dictionary) -> void:
+	price = cost
+	_refresh_labels()
+
+
+## Kan de speler dit betalen met de buit van deze run?
+func _can_pay() -> bool:
+	if price.is_empty():
+		return true
+	if CostText.is_invalid(price):
+		return false  # kapotte prijs in de sheet: nooit gratis
+	for id in price:
+		if RunState.get_loot(str(id)) < int(price[id]):
+			return false
+	return true
+
+
+func _pay() -> void:
+	for id in price:
+		RunState.add_loot(str(id), -int(price[id]))
+	price = {}
+
+
 func _try_pickup(swap: bool) -> void:
 	if weapon_id == "" or _already_have():
 		_refresh_labels()
+		return
+	# Winkel: alleen kopen met de knop, en alleen als je genoeg hebt.
+	if not price.is_empty():
+		if not swap:
+			_refresh_labels()
+			return
+		if not _can_pay():
+			_refresh_labels("Te duur")
+			return
+		if is_item:
+			_pay()
+			_use_item()
+			queue_free()
+			return
+		var free_slot: bool = RunState.module_slots.has("") if is_module else RunState.weapon_slots.has("")
+		_pay()
+		if free_slot:
+			swap = false  # er is plek: gewoon oppakken hieronder
+	if is_item:
+		if swap or price.is_empty():
+			_use_item()
+			queue_free()
 		return
 	# Een leeg vak? Dan meteen oppakken.
 	var slot: int = RunState.add_module(weapon_id) if is_module else RunState.add_weapon(weapon_id)
@@ -180,12 +240,20 @@ func _restock() -> void:
 	parent.add_child.call_deferred(copy)
 
 
+## Een item gebruiken (nu alleen het chaos-item).
+func _use_item() -> void:
+	if weapon_id == ChaosItem.ROW:
+		ChaosItem.use()
+
+
 func _already_have() -> bool:
 	# Modules mag je vaker hebben (4× dezelfde = 100%).
-	return false if is_module else RunState.has_weapon(weapon_id)
+	return false if (is_module or is_item) else RunState.has_weapon(weapon_id)
 
 
 func _display_name(id: String) -> String:
+	if is_item:
+		return Ssot.get_text(id, "ingame_name", id)
 	if is_module:
 		return ShipModules.display_name(id)
 	return Ssot.get_text(id, "ingame_name", id)
@@ -204,15 +272,21 @@ func _refresh_labels(message: String = "") -> void:
 		block.color = MODULE_COLOR
 	if is_instance_valid(name_label):
 		name_label.text = ("Module: " if is_module else "") + _display_name(weapon_id)
+		if not price.is_empty():
+			name_label.text += "\n" + CostText.describe(price)
 	if not is_instance_valid(hint_label):
 		return
 	var text: String = message
 	if text == "" and _player_inside != null:
 		if _already_have():
 			text = "Heb je al"
+		elif not price.is_empty():
+			text = "F / △: kopen" if _can_pay() else "Te duur"
+		elif is_item:
+			text = "F / △: gebruiken"
 		else:
 			var current: String = RunState.selected_module() if is_module else RunState.selected_weapon()
-			text = "F: ruil met " + _display_name(current)
+			text = "F / △: ruil met " + _display_name(current)
 	hint_label.text = text
 	hint_label.visible = text != ""
 
@@ -224,7 +298,8 @@ func get_run_id() -> String:
 
 
 func get_run_state() -> Dictionary:
-	return {"weapon_id": weapon_id, "module": is_module, "x": global_position.x, "y": global_position.y}
+	return {"weapon_id": weapon_id, "module": is_module, "item": is_item, "price": price,
+		"x": global_position.x, "y": global_position.y}
 
 
 func apply_run_state(data: Dictionary) -> void:
@@ -237,6 +312,13 @@ func apply_run_state(data: Dictionary) -> void:
 	if not saved_module and not Ssot.has_row(saved_id):
 		queue_free()
 		return
+	is_item = bool(data.get("item", false)) and saved_id == ChaosItem.ROW
+	# Prijs: alleen bekende grondstoffen en nette aantallen (een aangepaste save kan van alles bevatten).
+	price = {}
+	var saved_price: Dictionary = SaveSystem.dict_or_empty(data.get("price"))
+	for id in saved_price:
+		if LootResources.exists(str(id)):
+			price[str(id)] = clampi(SaveSystem._safe_int(saved_price[id]), 1, CostText.MAX_AMOUNT)
 	is_module = saved_module
 	weapon_id = saved_id
 	global_position = Vector2(float(data.get("x", 0.0)), float(data.get("y", 0.0)))

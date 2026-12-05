@@ -140,6 +140,9 @@ func _update_dashboard() -> void:
 	_add_dashboard_row("Zoomtest", "Kamer en camera", "Camera: [" + ("HELE KAMER" if Game.debug_zoom_overview else "NORMAAL") + "]", _toggle_classic_room)
 	_add_dashboard_row("Zuiden", "Terug naar het zuiden", "Toggle: " + ("OPEN" if RunState.extra.get("south_unlocked", false) else "DICHT"), _toggle_south)
 	_add_dashboard_row("Omkeer-item", "Stats omdraaien", "Gebruiken", _use_reverse_item)
+	_add_dashboard_row("Chaos-item", "Skill tree herschikken", "Herschikken", _use_chaos_item)
+	_add_dashboard_row("Winkel", "%d winkelkamer(s)" % ShopRoom.list().size(), "Ga naar winkel", _go_to_shop)
+	_add_dashboard_row("Omlaag-sprong", "Klaar: %d" % RunState.backtrack_points(), "+1 sprong", _add_backtrack)
 	_add_dashboard_row("Mirror Spawn", "Transitielogica", "Modus: [" + ("MIRROR" if Game.debug_use_mirror_spawn else "CENTER") + "]", _toggle_mirror_spawn)
 	
 	_add_dashboard_row("Max Speed", "Multiplier", "Mult: [" + str(Game.debug_max_speed_multiplier) + "x]", _cycle_max_speed)
@@ -289,6 +292,40 @@ func _cycle_view() -> void:
 
 
 ## Test voor het zuiden (RoomBounds.south_open): later zet een item of skill dit aan.
+## Chaos-item (Daan, 5 dec): plek van de skills opnieuw indelen, punten blijven.
+func _use_chaos_item() -> void:
+	ChaosItem.use()
+	_update_dashboard()
+
+
+## Testen: naar de eerstvolgende winkelkamer springen (de huidige kamer wordt eerst bewaard).
+func _go_to_shop() -> void:
+	var shops: Array = ShopRoom.list()
+	if shops.is_empty() or not RunState.active:
+		return
+	shops.sort()
+	var here := Vector2i(LevelManager.current_layer, LevelManager.current_room_index)
+	var target: Vector2i = shops[0]
+	for spot in shops:
+		if spot > here:
+			target = spot
+			break
+	var room: Node = get_tree().current_scene
+	if room != null and room.has_method("_save_before_transition"):
+		room.call("_save_before_transition")
+	LevelManager.in_test_room = false
+	LevelManager.in_arena = false
+	LevelManager.current_layer = target.x
+	LevelManager.current_room_index = target.y
+	print("F1: naar winkel in ring ", target.x, " kamer ", target.y)
+	get_tree().change_scene_to_file("res://World/Levels/game_room.tscn")
+
+
+func _add_backtrack() -> void:
+	RunState.extra["backtrack_points"] = RunState.backtrack_points() + 1
+	_update_dashboard()
+
+
 func _toggle_south() -> void:
 	RunState.extra["south_unlocked"] = not bool(RunState.extra.get("south_unlocked", false))
 	_update_dashboard()
