@@ -71,6 +71,8 @@ const LOW_HEALTH_FRACTION := 0.25
 
 
 func _ready() -> void:
+	# Uitgerekende schaduw onder het schip (DropShadow, world/shadow_*). Uitgesteld: de sprite moet er zijn.
+	(func() -> void: DropShadow.attach(self, 1.2)).call_deferred()
 	# Bovenaanzicht: "floating". In de standaardstand (grounded, voor platformspellen) ziet Godot wat
 	# eronder zit als vloer en neemt hij de snelheid van die "vloer" over, waardoor units naar beneden
 	# schoten (Daan, 26 nov). Zo is er geen boven/onder meer.

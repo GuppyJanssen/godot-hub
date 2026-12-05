@@ -9,7 +9,8 @@ extends Node2D
 ##   white_hole_spawn_table  gewichten per soort, bijv.
 ##                           "olrite:50/metal:15/asteroid:12/enemy:5/comet:3/faction_loot:10/keepium:1"
 ##                           soorten: elke grondstof-id (olrite, metal, keepium ...), asteroid, comet,
-##                           enemy (een unit van een factie uit deze driehoek), faction_loot
+##                           enemy (een unit van een factie uit deze driehoek), faction_loot,
+##                           wreck (wrakstuk van een unit uit deze driehoek)
 ##   white_hole_interval     seconden tussen twee keer spuwen
 ##   white_hole_max          hoe vaak hij per run (in deze kamer) hooguit spuwt; daarna is hij leeg
 ##   base_loot_drop / loot_drop_max   hoeveel blokjes per keer grondstof
@@ -20,13 +21,13 @@ extends Node2D
 ## Ontwikkelaarsnotities:
 ## - Niet saveable: komt elke keer uit de seed van de kamer (zoals het zwarte gat). Hoe vaak hij al
 ##   spuwde staat in RunState (room change "white_hole_spat"), zodat weggaan en terugkomen niets oplevert.
-## - Wrakken bestaan nog niet; zodra die er zijn kan "wreck" in de tabel (staat op de lijst).
+## - "wreck" = een los wrakstuk van een unit uit deze driehoek (Wreckage.spawn_random).
 ## - Uiterlijk (kleur, pulseren) is geen balans.
 
 const ROW := "neutral_white_hole"
 const SPAT_KEY := "white_hole_spat"
 const UNIT_SCENE := "res://Entities/Objects/test_body.tscn"
-const DEFAULT_TABLE := "olrite:50/metal:15/asteroid:12/enemy:5/comet:3/faction_loot:10/keepium:1"
+const DEFAULT_TABLE := "olrite:50/metal:15/asteroid:10/wreck:6/enemy:5/comet:3/faction_loot:10/keepium:1"
 const MAX_TABLE_PARTS := 16
 const FACTION_LETTERS := [["a", "b", "c", "ab", "bc", "ca"], ["d", "e", "f", "de", "ef", "fd"], ["g", "h", "i", "gh", "hi", "ig"]]
 ## Spuwsnelheid van wat eruit komt (pixels/s). Gedrag, geen balans.
@@ -148,6 +149,8 @@ func _spit(kind: String, origin_override: Vector2 = Vector2.INF, speed_factor: f
 			unit.name = "white_hole_unit_%d" % randi()
 			unit.position = origin
 			parent.add_child(unit)
+		"wreck":
+			Wreckage.spawn_random(parent, _random_faction(), origin, direction * SPIT_SPEED * speed_factor)
 		"faction_loot":
 			var faction: String = _random_faction()
 			if faction != "":
@@ -180,7 +183,7 @@ static func _parse_table(text: String) -> Dictionary:
 		var value: String = pair[1].strip_edges().replace(",", ".")
 		if not key.is_valid_identifier() or not value.is_valid_float() or value.to_float() <= 0.0:
 			continue
-		if key in ["asteroid", "comet", "enemy", "faction_loot"] or LootResources.exists(key):
+		if key in ["asteroid", "comet", "enemy", "faction_loot", "wreck"] or LootResources.exists(key):
 			out[key] = value.to_float()
 		else:
 			push_warning("WhiteHole: onbekende soort '%s' in white_hole_spawn_table." % key)

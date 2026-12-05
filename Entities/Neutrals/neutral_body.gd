@@ -1,7 +1,8 @@
 class_name NeutralBody
 extends CharacterBody2D
-## NeutralBody – asteroïden en kometen. Neutraal: geen factie, doet niet mee in de oorlog en telt
-## niet mee voor "kamer leeg". Eén script voor allebei; 'kind' is "asteroid" of "comet".
+## NeutralBody – asteroïden, kometen en wrakstukken. Neutraal: geen factie, doet niet mee in de oorlog
+## en telt niet mee voor "kamer leeg". Eén script voor alle drie; 'kind' is "asteroid", "comet" of
+## "wreck" (wrakstuk: een echt stuk van een kapotte unit of een kapot gebouw, zie Wreckage).
 ##
 ## Alles uit de SSOT-rij neutral_asteroid of neutral_comet (spawnen: NeutralPopulator):
 ##   max_health                health bij formaat 1 (groeit mee met het formaat)
@@ -43,7 +44,13 @@ extends CharacterBody2D
 ## - Alle waarden uit een save worden begrensd (_clean_*), zodat een aangepaste save niets kan breken.
 
 const SCENE_PATH := "res://Entities/Neutrals/neutral_body.tscn"
-const ROWS := {"asteroid": "neutral_asteroid", "comet": "neutral_comet"}
+const ROWS := {"asteroid": "neutral_asteroid", "comet": "neutral_comet", "wreck": "neutral_wreck"}
+## Wrakstuk: zo ver kan het stuk maximaal uit het plaatje komen (texture-pixels, tegen kapotte saves).
+const MAX_WRECK_REGION := 4096.0
+## Wrakstuk: kans op een wapen of eenmalig item zolang neutral_item_chance niet in de sheet staat.
+const DEFAULT_WRECK_ITEM_CHANCE := 0.15
+## Wrakstuk: remt langzaam af (pixels/s²), zodat de stukken na een ontploffing tot rust komen.
+const WRECK_DRAG := 30.0
 ## Straal in pixels bij formaat 1.
 const BASE_RADIUS := 22.0
 ## Technische grenzen (geen gameplay-waarden): veiligheid en prestaties.
@@ -90,6 +97,29 @@ const PUSH_BOUNCE := 0.3
 const PUSH_CONTACT_WINDOW := 0.6
 ## Laatste moment (seconden) waarop een schip deze steen raakte: instance_id -> tijd.
 var _push_contacts: Dictionary = {}
+
+## Wrakstuk: welk plaatje, welk deel ervan (texture-pixels), hoe groot in de wereld (pixels per
+## texture-pixel), welke kleur (factie) en van welke factie (voor de factie-loot).
+var wreck_texture_path: String = ""
+var wreck_region: Rect2 = Rect2()
+var wreck_scale: float = 1.0
+var wreck_tint: Color = Color.WHITE
+var wreck_faction: String = ""
+var _wreck_texture: Texture2D = null
+var _wreck_shape: PackedVector2Array = PackedVector2Array()
+var _wreck_uvs: PackedVector2Array = PackedVector2Array()
+
+
+## Wrakstuk klaarzetten vóór add_child (Wreckage doet dit).
+func setup_wreck(path: String, region: Rect2, world_scale: float, tint: Color, faction: String, new_shape_seed: int, angle: float) -> void:
+	wreck_texture_path = path
+	wreck_region = _clean_region(region)
+	wreck_scale = clampf(world_scale, 0.01, 20.0)
+	wreck_tint = tint
+	wreck_faction = faction
+	var diameter: float = maxf(wreck_region.size.x, wreck_region.size.y) * wreck_scale
+	setup("wreck", diameter * 0.5 / BASE_RADIUS, new_shape_seed)
+	_angle = angle
 
 func setup(new_kind: String, new_size: float, new_shape_seed: int) -> void:
 	kind = new_kind if ROWS.has(new_kind) else "asteroid"
@@ -147,8 +177,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if kind == "comet":
 		_follow_orbit(delta)
-	else:
+	elif kind == "asteroid":
 		_cohesion(delta)
+	elif kind == "wreck":
+		velocity = velocity.move_toward(Vector2.ZERO, WRECK_DRAG * delta)
 	velocity = velocity.limit_length(MAX_SPEED)
 	var before: Vector2 = velocity
 	move_and_slide()
@@ -362,6 +394,8 @@ func _break_apart(hit_dir: Vector2) -> void:
 	if kind == "asteroid":
 		_split(parent)
 	_drop_loot(parent, hit_dir)
+	if kind == "wreck":
+		_drop_wreck_item(parent)
 	queue_free()
 
 
@@ -411,11 +445,30 @@ func _drop_loot(parent: Node, hit_dir: Vector2) -> void:
 	var metal: String = Ssot.get_text(ROWS[kind], "loot_drop_type", "metal")
 	LootDrops.spawn(parent, global_position, dir, total - faction_count, metal, settings)
 	if faction_count > 0:
-		var faction_loot: String = Ssot.get_text(EnemyStats.faction_row(["a", "b", "c"].pick_random()), "faction_loot_type", "")
+		var loot_faction: String = wreck_faction if (kind == "wreck" and wreck_faction != "") else str(["a", "b", "c"].pick_random())
+		var faction_loot: String = Ssot.get_text(EnemyStats.faction_row(loot_faction), "faction_loot_type", "")
 		faction_loot = faction_loot.get_slice("/", 0).strip_edges()
 		if faction_loot == "" or not Ssot.has_row(faction_loot):
 			faction_loot = metal
 		LootDrops.spawn(parent, global_position, dir, faction_count, faction_loot, settings)
+
+
+## Wrakstuk: soms ligt er een wapen of eenmalig item tussen (neutral_item_chance). Wapens uit de
+## pool van tier 1 (zoals de winkel), items uit ItemSlots.SINGLE_USE.
+func _drop_wreck_item(parent: Node) -> void:
+	if randf() >= clampf(_num("neutral_item_chance", DEFAULT_WRECK_ITEM_CHANCE), 0.0, 1.0):
+		return
+	var options: Array = []
+	for offer in ShopRoom._candidates(1, 1):
+		if not bool(offer[1]):  # geen modules
+			options.append([str(offer[0]), false])
+	for id in ItemSlots.SINGLE_USE:
+		if Ssot.has_row(id):
+			options.append([id, true])
+	if options.is_empty():
+		return
+	var pick: Array = options.pick_random()
+	WeaponPickup.spawn(parent, str(pick[0]), global_position, bool(pick[1]))
 
 
 # --- BINNEN DE KAMER BLIJVEN ---
@@ -454,6 +507,10 @@ func get_run_state() -> Dictionary:
 	}
 	if kind == "comet":
 		data["orbit"] = orbit.duplicate()
+	if kind == "wreck":
+		data["wreck"] = {"path": wreck_texture_path, "rx": wreck_region.position.x, "ry": wreck_region.position.y,
+			"rw": wreck_region.size.x, "rh": wreck_region.size.y, "scale": wreck_scale, "angle": _angle,
+			"tint": wreck_tint.to_html(), "faction": wreck_faction}
 	return data
 
 
@@ -473,6 +530,20 @@ func apply_run_state(data: Dictionary) -> void:
 		orbit = _clean_orbit(data.get("orbit"))
 		if orbit.is_empty():
 			kind = "asteroid"  # kapotte baan: dan maar een gewone rots
+	if kind == "wreck":
+		var w: Dictionary = SaveSystem.dict_or_empty(data.get("wreck"))
+		var path: String = str(w.get("path", ""))
+		if not Wreckage._safe_path(path):
+			path = Wreckage.WRECK_FALLBACK
+		wreck_texture_path = path
+		wreck_region = _clean_region(Rect2(_clean(w.get("rx"), 0.0), _clean(w.get("ry"), 0.0), _clean(w.get("rw"), 32.0), _clean(w.get("rh"), 32.0)))
+		wreck_scale = clampf(_clean(w.get("scale"), 1.0), 0.01, 20.0)
+		var tint_text: String = str(w.get("tint", "ffffffff"))
+		wreck_tint = Color.from_string(tint_text, Color.WHITE) if Color.html_is_valid(tint_text) else Color.WHITE
+		var faction_text: String = str(w.get("faction", ""))
+		wreck_faction = faction_text if (faction_text == "" or Ssot.has_row(EnemyStats.faction_row(faction_text))) else ""
+		_angle = _clean(w.get("angle"), 0.0)
+		_wreck_texture = null
 	if is_inside_tree():
 		for child in get_children():
 			if child is CollisionShape2D and child.shape is CircleShape2D:
@@ -485,6 +556,12 @@ static func _clean(value: Variant, fallback: float) -> float:
 		return fallback
 	var n: float = SaveSystem._safe_float(value)
 	return n if is_finite(n) else fallback
+
+
+static func _clean_region(r: Rect2) -> Rect2:
+	var pos := Vector2(clampf(r.position.x, 0.0, MAX_WRECK_REGION), clampf(r.position.y, 0.0, MAX_WRECK_REGION))
+	var size_ := Vector2(clampf(r.size.x, 1.0, MAX_WRECK_REGION), clampf(r.size.y, 1.0, MAX_WRECK_REGION))
+	return Rect2(pos, size_)
 
 
 static func _clean_orbit(value: Variant) -> Dictionary:
@@ -519,14 +596,40 @@ static func _load_sprite() -> void:
 func _build_outline() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = shape_seed
-	_angle = rng.randf() * TAU
+	if kind != "wreck":
+		_angle = rng.randf() * TAU  # een wrakstuk houdt de draaiing van de unit waar het uit komt
 	_spin = rng.randf_range(-0.5, 0.5)
+	if kind == "wreck":
+		_build_wreck_shape(rng)
 	var points: int = 9 + rng.randi_range(0, 4)
 	_outline = PackedVector2Array()
 	for i in points:
 		var r: float = radius() * rng.randf_range(0.78, 1.08)
 		_outline.append(Vector2.RIGHT.rotated(TAU * i / points) * r)
 	queue_redraw()
+
+
+## Wrakstuk: een onregelmatige scherf binnen het stuk van het plaatje (geen nette rechthoek).
+## Punten in texture-pixels rond het midden van de regio; UV's genormaliseerd op het hele plaatje.
+func _build_wreck_shape(rng: RandomNumberGenerator) -> void:
+	_wreck_shape = PackedVector2Array()
+	_wreck_uvs = PackedVector2Array()
+	if _wreck_texture == null and Wreckage._safe_path(wreck_texture_path):
+		_wreck_texture = load(wreck_texture_path) as Texture2D
+	if _wreck_texture == null:
+		return
+	var tex_size: Vector2 = Vector2(_wreck_texture.get_size())
+	var center: Vector2 = wreck_region.get_center()
+	var half: Vector2 = wreck_region.size * 0.5
+	var points: int = 6 + rng.randi_range(0, 3)
+	for i in points:
+		var dir: Vector2 = Vector2.from_angle(TAU * (i + rng.randf_range(-0.25, 0.25)) / points)
+		# Een punt op de rand van de regio in die richting, dan iets naar binnen (gekarteld).
+		var t: float = minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
+		var p: Vector2 = center + dir * t * rng.randf_range(0.7, 1.0)
+		p = p.clamp(Vector2.ZERO, tex_size)
+		_wreck_shape.append(p - center)
+		_wreck_uvs.append(p / tex_size)
 
 
 ## Komeetstaart: een gloeiende, taps toelopende staart achter de komeet (tegen de vliegrichting in),
@@ -549,6 +652,9 @@ func _draw_tail() -> void:
 
 
 func _draw() -> void:
+	if kind == "wreck":
+		_draw_wreck()
+		return
 	if _outline.size() < 3:
 		return
 	if kind == "comet":
@@ -558,6 +664,12 @@ func _draw() -> void:
 		var k: float = radius() * 2.0 / maxf(1.0, maxf(_sprite_used.size.x, _sprite_used.size.y))
 		draw_set_transform(Vector2.ZERO, _angle, Vector2(k, k))
 		var offset: Vector2 = -(_sprite_used.position + _sprite_used.size * 0.5)
+		# Uitgerekende schaduw (zelfde instellingen als DropShadow), vóór de steen zelf.
+		var shadow: Vector2 = _shadow_offset()
+		if shadow != Vector2.ZERO:
+			draw_set_transform(shadow, _angle, Vector2(k, k))
+			draw_texture(_sprite, offset, _shadow_color())
+			draw_set_transform(Vector2.ZERO, _angle, Vector2(k, k))
 		draw_texture(_sprite, offset, COMET_TINT if kind == "comet" else Color.WHITE)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
@@ -567,3 +679,39 @@ func _draw() -> void:
 	else:
 		draw_colored_polygon(_outline, Color(0.36, 0.34, 0.33))
 		draw_polyline(_outline + PackedVector2Array([_outline[0]]), Color(0.2, 0.19, 0.18), 2.0)
+
+
+func _draw_wreck() -> void:
+	if _wreck_texture == null or _wreck_shape.size() < 3:
+		if _outline.size() >= 3:
+			draw_colored_polygon(_outline, Color(0.4, 0.42, 0.45))
+		return
+	var colors := PackedColorArray()
+	colors.resize(_wreck_shape.size())
+	var shadow: Vector2 = _shadow_offset()
+	if shadow != Vector2.ZERO:
+		draw_set_transform(shadow, _angle, Vector2(wreck_scale, wreck_scale))
+		colors.fill(_shadow_color())
+		draw_polygon(_wreck_shape, colors, _wreck_uvs, _wreck_texture)
+	draw_set_transform(Vector2.ZERO, _angle, Vector2(wreck_scale, wreck_scale))
+	colors.fill(wreck_tint)
+	draw_polygon(_wreck_shape, colors, _wreck_uvs, _wreck_texture)
+	# Gloeiende breukrand: het stuk is net afgebroken.
+	var edge: PackedVector2Array = _wreck_shape.duplicate()
+	edge.append(_wreck_shape[0])
+	draw_polyline(edge, Color(1.0, 0.55, 0.2, 0.35), 1.5 / maxf(wreck_scale, 0.01))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Schaduw van stenen en wrakstukken: ze zweven laag (hoogte 0,6). Komeet: geen (hij gloeit).
+func _shadow_offset() -> Vector2:
+	if kind == "comet":
+		return Vector2.ZERO
+	var distance: float = DropShadow.offset_distance() * 0.6
+	if distance <= 0.0:
+		return Vector2.ZERO
+	return Vector2.from_angle(deg_to_rad(Ssot.get_number("world", "shadow_angle", DropShadow.DEFAULT_ANGLE))) * distance
+
+
+func _shadow_color() -> Color:
+	return Color(0.0, 0.0, 0.02, clampf(Ssot.get_number("world", "shadow_alpha", DropShadow.DEFAULT_ALPHA), 0.0, 1.0))

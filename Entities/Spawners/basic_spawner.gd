@@ -80,6 +80,8 @@ const BUILDING_RADIUS := 62.0
 
 
 func _ready() -> void:
+	# Uitgerekende schaduw (DropShadow): gebouwen staan laag, dus een korte schaduw.
+	(func() -> void: DropShadow.attach(self, 0.4)).call_deferred()
 	# 1. DOELWIT REGISTRATIE
 	add_to_group("targets")
 	if not passive:
@@ -488,6 +490,8 @@ func _deferred_destruction() -> void:
 		LootDrops.spawn_faction_loot(active_scene, global_position, last_hit_dir, faction, building_type, LootDrops.splatter_settings(faction, building_type))
 		LootDrops.spawn_bonus_loot(active_scene, global_position, last_hit_dir, faction, building_type, LootDrops.splatter_settings(faction, building_type))
 		print("SPAWNER: ", my_id, " laat ", count, " blokjes vallen.")
+		# Wrakstukken: echte stukken van dit gebouw (Wreckage, world/wreck_pieces "building").
+		Wreckage.shatter(self, active_scene, faction, "building", last_hit_dir)
 		
 	# Wis de node nu veilig aan de start van het volgende frame
 	queue_free()

@@ -176,6 +176,8 @@ func _ready() -> void:
 	
 	# Eigen sprite per factie/type (SSOT: animation_idle), vóór het passend maken van de hitbox.
 	_apply_unit_sprite()
+	# Uitgerekende schaduw (DropShadow, world/shadow_*). Heavies zweven wat hoger.
+	DropShadow.attach(self, 1.3 if unit_type == "heavy" else 1.0)
 	# Hitboxen passend bij de sprite (vóór de grootte uit de SSOT); body_radius volgt mee.
 	var fitted: float = SpriteFit.fit(self)
 	if fitted > 0.0:
@@ -1161,6 +1163,8 @@ func _deferred_death(hit_dir: Vector2) -> void:
 	print("VIJAND: Overlijden van ", name, " onthouden in RunState.")
 
 	_drop_specific_loot(hit_dir)
+	# Wrakstukken: echte stukken van deze unit (Wreckage, world/wreck_pieces per unit_type).
+	Wreckage.shatter(self, get_parent(), faction, unit_type, hit_dir)
 	queue_free()
 
 
