@@ -107,14 +107,13 @@ static func use(index: int = -1) -> bool:
 
 ## Het effect zelf (ook gebruikt door de winkel als je iets koopt zonder itemvak, en door F1).
 static func apply_effect(id: String) -> void:
-	match id:
-		ChaosItem.ROW:
-			ChaosItem.use()
-		ReverseItem.ROW:
-			ReverseItem.use()
-		_:
-			push_warning("ItemSlots: onbekend item '%s', niets gedaan." % id)
-			return
+	if id == ChaosItem.ROW:
+		ChaosItem.use()
+	elif id == ReverseItem.ROW:
+		ReverseItem.use()
+	else:
+		push_warning("ItemSlots: onbekend item '%s', niets gedaan." % id)
+		return
 	print("ITEM: ", id, " gebruikt.")
 
 

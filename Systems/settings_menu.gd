@@ -106,10 +106,13 @@ func _resolution_picker() -> OptionButton:
 	for res in GameSettings.RESOLUTIONS:
 		pick.add_item(str(res).replace("x", " × "))
 	pick.selected = maxi(0, GameSettings.RESOLUTIONS.find(current))
-	pick.item_selected.connect(func(i: int) -> void:
-		if i >= 0 and i < GameSettings.RESOLUTIONS.size():
-			GameSettings.set_value("resolution", GameSettings.RESOLUTIONS[i]))
+	pick.item_selected.connect(_on_resolution)
 	return pick
+
+
+func _on_resolution(index: int) -> void:
+	if index >= 0 and index < GameSettings.RESOLUTIONS.size():
+		GameSettings.set_value("resolution", GameSettings.RESOLUTIONS[index])
 
 
 ## Pagina 2: alle toetsen, met scrollen (past niet altijd op het scherm).
@@ -147,12 +150,15 @@ func _build_keys() -> void:
 	hint.text = "Controllerknoppen liggen vast."
 	hint.modulate = Color(1, 1, 1, 0.6)
 	_box.add_child(hint)
-	_box.add_child(MenuUi.button("Standaard", func() -> void:
-		KeyBindings.reset_all()
-		_build.call_deferred()))
+	_box.add_child(MenuUi.button("Standaard", _on_reset_keys))
 	_box.add_child(MenuUi.button("Terug", func() -> void: _show_page("main")))
 	if first != null:
 		first.call_deferred("grab_focus")
+
+
+func _on_reset_keys() -> void:
+	KeyBindings.reset_all()
+	_build.call_deferred()
 
 
 func _start_listening(action: String, button: Button) -> void:

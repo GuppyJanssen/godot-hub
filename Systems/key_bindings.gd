@@ -185,11 +185,11 @@ static func _event_from(raw: Variant) -> InputEvent:
 	var code: int = SaveSystem._safe_int(raw.get("code", 0))
 	if kind == "key" and code > 0 and not BLOCKED_KEYS.has(code):
 		var key := InputEventKey.new()
-		key.physical_keycode = code
+		key.physical_keycode = code as Key
 		return key
 	if kind == "mouse" and code > 0 and code <= 9:
 		var mouse := InputEventMouseButton.new()
-		mouse.button_index = code
+		mouse.button_index = code as MouseButton
 		return mouse
 	return null
 
