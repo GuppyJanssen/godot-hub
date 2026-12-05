@@ -31,7 +31,9 @@ const MAX_PIECES := 8
 const MAX_WRECKS := 40
 const WRECK_FALLBACK := "res://Sprites Models/Placeholders/Neutral/wreck.png"
 ## Vaart van de stukken bij het uiteenvallen (pixels/s); bij kleine stukken wat meer.
-const BURST_SPEED := Vector2(60.0, 160.0)
+const BURST_SPEED := Vector2(15.0, 55.0)
+## Hoe sterk de richting van het schot/de splatter meetelt (0 = helemaal rondom, 1 = alleen die kant).
+const HIT_BIAS := 0.35
 
 static var _used_rects: Dictionary = {}
 
@@ -72,13 +74,12 @@ static func shatter(source: Node2D, parent: Node, faction: String, kind: String,
 		if sprite.centered == false:
 			local = region.get_center() * world_scale
 		var at: Vector2 = sprite.global_position + local.rotated(sprite.global_rotation)
-		var out: Vector2 = (at - source.global_position).normalized()
-		if out == Vector2.ZERO:
-			out = Vector2.from_angle(randf() * TAU)
-		var push: Vector2 = (out + hit_dir.normalized() * 0.5).normalized()
+		# Rondom (Daan, 5 dec), met een kleine voorkeur voor de richting van het laatste schot.
+		var around: Vector2 = Vector2.from_angle(randf() * TAU)
+		var push: Vector2 = (around + hit_dir.normalized() * HIT_BIAS).normalized()
+		if push == Vector2.ZERO:
+			push = around
 		var velocity: Vector2 = push * randf_range(BURST_SPEED.x, BURST_SPEED.y)
-		if "velocity" in source and source.velocity is Vector2:
-			velocity += (source.velocity as Vector2) * 0.5
 		_spawn_piece(parent, path, region, world_scale, tint, faction, at, velocity, sprite.global_rotation)
 
 

@@ -51,6 +51,9 @@ const MAX_WRECK_REGION := 4096.0
 const DEFAULT_WRECK_ITEM_CHANCE := 0.15
 ## Wrakstuk: remt langzaam af (pixels/s²), zodat de stukken na een ontploffing tot rust komen.
 const WRECK_DRAG := 30.0
+## Wrakstuk: zo lang na het ontstaan botst het niet met andere neutrals. De stukken beginnen op
+## elkaar; zonder deze pauze duwt de botsing ze met een klap uit elkaar (Daan: vlogen te hard weg).
+const WRECK_SPAWN_GRACE := 0.8
 ## Straal in pixels bij formaat 1.
 const BASE_RADIUS := 22.0
 ## Technische grenzen (geen gameplay-waarden): veiligheid en prestaties.
@@ -109,6 +112,7 @@ var wreck_faction: String = ""
 var _wreck_texture: Texture2D = null
 var _wreck_shape: PackedVector2Array = PackedVector2Array()
 var _wreck_uvs: PackedVector2Array = PackedVector2Array()
+var _wreck_grace_left: float = 0.0
 
 
 ## Wrakstuk klaarzetten vóór add_child (Wreckage doet dit).
@@ -124,6 +128,7 @@ func setup_wreck(path: String, region: Rect2, world_scale: float, tint: Color, f
 	wreck_scale = clampf(wanted * BASE_RADIUS * 2.0 / maxf(1.0, maxf(wreck_region.size.x, wreck_region.size.y)), 0.01, 20.0)
 	setup("wreck", wanted, new_shape_seed)
 	_angle = angle
+	_wreck_grace_left = WRECK_SPAWN_GRACE
 
 
 ## Wrakstukken hebben dezelfde maten als asteroïden (Daan, 5 dec): nooit kleiner dan een kleine
@@ -201,6 +206,9 @@ func _physics_process(delta: float) -> void:
 		_cohesion(delta)
 	elif kind == "wreck":
 		velocity = velocity.move_toward(Vector2.ZERO, WRECK_DRAG * delta)
+		if _wreck_grace_left > 0.0:
+			_wreck_grace_left -= delta
+			collision_mask = (1 | 4) if _wreck_grace_left > 0.0 else (1 | 2 | 4)
 	velocity = velocity.limit_length(MAX_SPEED)
 	var before: Vector2 = velocity
 	move_and_slide()

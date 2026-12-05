@@ -92,7 +92,10 @@ func _ready() -> void:
 	# Placeholder-gebouw (Claude, 5 dec) zolang de scene nog het Godot-icoon heeft. Vóór SpriteFit,
 	# zodat de hitbox bij het nieuwe plaatje past; de grootte blijft gelijk.
 	if is_instance_valid(sprite) and sprite.texture != null and sprite.texture.resource_path == PlaceholderArt.ICON_PATH:
-		var building_path: String = PlaceholderArt.placeholder_path("Buildings", building_type.to_lower())
+		# Eerst per factie (Buildings/<factie>_factory.png, elke factie een eigen vorm), anders algemeen.
+		var building_path: String = PlaceholderArt.placeholder_path("Buildings", faction.to_lower() + "_" + building_type.to_lower())
+		if building_path == "":
+			building_path = PlaceholderArt.placeholder_path("Buildings", building_type.to_lower())
 		if building_path != "":
 			PlaceholderArt.swap_keep_size(sprite, load(building_path) as Texture2D)
 	# Hitbox passend bij de sprite (vóór de grootte uit de SSOT).

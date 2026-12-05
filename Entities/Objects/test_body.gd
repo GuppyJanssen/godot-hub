@@ -510,7 +510,15 @@ func _update_unit_target(player: Node2D) -> void:
 			and global_position.distance_to(_unit_target.global_position) <= _fight_radius() * 1.5:
 		return
 	if is_instance_valid(player) and _chases_player():
-		_unit_target = null
+		# Jaagt op de speler (Daan, 5 dec): facties werken niet samen tegen de speler. Komt er een unit
+		# of gebouw van een andere factie dichterbij dan de speler (er vliegt er een tussen), dan valt hij
+		# die aan. Zit de speler ertussen (dichterbij), dan blijft de speler het doel.
+		var rival: Node2D = TargetPicker.pick(self, faction, _attack_damage_type(), _rival_radius())
+		var to_player: float = global_position.distance_to(player.global_position)
+		if rival != null and global_position.distance_to(rival.global_position) < to_player:
+			_unit_target = rival
+		else:
+			_unit_target = null
 		return
 	var seen: Node2D = TargetPicker.pick(self, faction, _attack_damage_type(), _rival_radius())
 	if seen != null:
@@ -856,7 +864,9 @@ func _physics_process(delta: float) -> void:
 		facing = velocity
 	
 	# Draai de neus van de vijand mee (alleen als hij een voorkant heeft).
-	if faces_player and facing.length() > 1.0:
+	# (Een richting is lengte 1; snelheid is groter. Alleen een nulvector telt niet. Eerst stond hier
+	# > 1.0, waardoor een vijand die aanviel zijn neus nooit naar het doel draaide.)
+	if faces_player and facing.length_squared() > 0.0001:
 		global_rotation = rotate_toward(global_rotation, facing.angle(), rotation_speed * delta)
 	
 	# Terugstoot (kogels, rammen) bovenop de eigen beweging, zodat de besturing hem niet meteen opeet.
