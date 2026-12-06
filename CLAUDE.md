@@ -247,7 +247,7 @@ Basisopzet van Thomas, nog niet in gebruik: `Quirk/BaseQuirk.gd`, `Entities/Obje
 ## Toegevoegd op 3 december 2026
 
 - **Tabblad "Units"** in de sheet: alle unit-stats (unit_*, faction_*, enemy_*), gegroepeerd en gekleurd.
-  SSoT rij 85-131 verwijst daarheen (`=IF(ISBLANK(Units!..),"",Units!..)`, ook kolom A en B). Units-rij = SSoT-rij min 82.
+  SSoT rij 85-131 verwijst daarheen (`=IF(ISBLANK(Units!..),"",Units!..)`, ook kolom A en B). Units-rij en SSoT-rij lopen sinds 6 dec (10) niet meer gelijk op: zoek op entry_id.
   Daar tweaken, niet op SSoT. Nieuwe unit-rij of -kolom: op beide tabbladen zetten en koppelen.
 - **Kleuren SSoT/Units:** per onderwerp een groepskleur (rij 1 = groepsnaam); `_modifier`-kolommen
   (en `loot_drop_multiplier`) een lichtere tint; rij 1-3 houden de basiskleur.
@@ -459,3 +459,33 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   het lokdoel tekent zichzelf.
 - **SSoT:** 356 kolommen, 182 regels (rij 182-185: skill_decoy, skill_bow_wave, item_love_potion, item_boss_jump).
 
+
+## Toegevoegd op 6 december 2026 (10) (1fc60d2, 7f63cc3)
+
+- **Gebouwen:** speler raakt een gebouw = alarm (`basic_spawner._alarm_from_player_hit`). Fabriek gaat maar één keer kapot
+  (`_destruction_done`, geen stapel wrakstukken meer bij de shotgun). Pantser/ricochet van gebouwen werkt rondom
+  (`DamageCalc._armor_side` = 1 voor gebouwen).
+- **Wapens:** `weapon_type` "spray" (zuursproeier: druppels met willekeurige snelheid, bereik en grootte, SPRAY_*_RANGE in
+  Player.gd). Kolom `bounce_damage_multiplier` (KK; stuiterbal 1.75 = elke stuit ×1,75). Raket heeft eigen plaatje
+  (`Placeholders/Bullets/<wapen>.png`) en een healthbalk die niet meedraait.
+- **Verval:** wapen met skill-level 0 is niet meer bruikbaar (`WeaponUnlocks.skill_level`). Skills buiten je zicht
+  worden weer "?" (`skill_tree.gd`, `in_view`); voorouders van wat je bezit blijven zichtbaar.
+- **Skill tree:** `SkillTreeLayout.build_tree` legt de boom ring voor ring: deuren zijn armen, tier 2/3 per arm-sector,
+  parent = dichtstbijzijnde vrije lijn, nooit kruisend (30 pogingen, steeds iets ruimer). Bestaande saves krijgen een
+  andere indeling. Placeholder-deuren skill_door_t1_b/c/d, skill_door_t2_b/c (skill_is_door 1).
+- **Vijanden:** units met een wapen kijken altijd naar hun doel (geen tollen). Wapen per type: Units-kolom `weapon_pool`
+  (`EnemyGun.pick_weapon(faction, unit_type)`), zie tabel in Open punten sectie 7. Sluier: `_chases_player` stopt;
+  alleen units met ogen vergeten het alarm. Verkenner houdt afstand binnen zijn wapenbereik.
+- **HUD:** `Systems/alarm_bar.gd` (AlarmBar) bovenaan: rood ALARM / oranje ZOEKEN... Wapenwiel linksonder, modulewiel
+  rechtsonder (`weapon_wheel._wheel_center`).
+- **Neutrals:** ionenwolk tekent alleen het gebruikte deel van het plaatje (rij grootte 4/4,5). Zwart/wit gat veel sterker
+  in het midden (`BlackHole.INNER_BOOST`) en maken een donkere zone voor schaduwen (`DropShadow.add_dark_zone`).
+- **Overig:** winkel 5 vakken (RING_RADIUS 390), Instellingen: Toepassen onderaan, resolutie uit in volledig scherm.
+  Waarschuwingen weg (Debug_Overlay, skill_info_panel, death_screen). Zuurwolk flitst wit i.p.v. getallen.
+- **Sheet:** SSoT 357 kolommen, 187 regels, elk rijtype in zijn eigen blok (items rij 20-32, skills/deuren na
+  skill_grabber, neutrals na black_hole), kleuren gecontroleerd. CSV-hash 996e0369. Nieuw tabblad **Open punten**
+  (gid 1478569054) per onderwerp: 1 testen (73-96 nieuw), 2 geluid, 3 sprites, 4 lore, 5 items, 6 skills, 7 vijanden,
+  8 wapens (ideeën D-IG), 9 vragen, 10 balancing, 11 bouwen. Het oude staat als "Open punten (oud)".
+- **Valkuilen sheet:** nooit twee bewerk-wachtrijen tegelijk (cellen schuiven door elkaar); rijen verplaatsen met
+  Kopiëren + Plakken speciaal → Alleen waarden (gewoon Plakken/Ctrl+V werkt niet in de ingebouwde browser); hele rijen
+  selecteren als "SSoT!172:175" (laatste kolom is MS, niet LT); tekst die met = begint wordt een formule.
