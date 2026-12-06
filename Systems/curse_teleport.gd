@@ -7,8 +7,12 @@ class_name CurseTeleport
 ## (standaard 5) piept het elke seconde als waarschuwing. Het item gaat niet in het itemvak: de vloek
 ## begint meteen (ItemSlots.add).
 ##
-## Willekeurige kamer = elke kamer van de huidige wereld, behalve de thuisplaneet en de boss room.
-## Je komt binnen aan een willekeurige rand.
+## Willekeurige kamer = echt willekeurig (Daan, 6 dec): elke kamer van de huidige wereld, ook de
+## thuisplaneet en de boss room. Je komt binnen aan een willekeurige rand. (De boss begint later elke
+## keer dat je de boss room binnenkomt opnieuw met volle levens; zie open punten.)
+##
+## Opheffen: het item Zuivering (item_cleanse) of de fontein op de Engelenplaneet (SanctuaryRoom).
+## Beide roepen clear_all() aan.
 ##
 ## Opslaan: RunState.extra["curse_drift"] = true (weg bij een nieuwe run). De klok begint in elke
 ## kamer opnieuw en loopt alleen als het spel niet op pauze staat. Niet in de testkamer of arena.
@@ -16,7 +20,6 @@ class_name CurseTeleport
 ## Ontwikkelaarsnotities:
 ## - game_room roept attach() aan in _ready; de node hangt aan de kamer en verdwijnt met de kamer.
 ## - Teleporteren zoals F1 en de rode laarzen: eerst de kamer bewaren (_save_before_transition).
-## - Er is (nog) geen manier om de vloek op te heffen: open vraag in open-punten.
 
 const ROW := "item_curse_drift"
 const EXTRA_KEY := "curse_drift"
@@ -31,8 +34,34 @@ var _next_beep: int = -1
 var _done: bool = false
 
 
+## Alle vloeken (nu alleen Onrust; nieuwe vloeken komen in CURSE_KEYS).
+const CURSE_KEYS := ["curse_drift"]
+
+
 static func is_active() -> bool:
 	return bool(RunState.extra.get(EXTRA_KEY, false))
+
+
+static func any_curse() -> bool:
+	for key in CURSE_KEYS:
+		if bool(RunState.extra.get(key, false)):
+			return true
+	return false
+
+
+## Alle vloeken weg (Zuivering, fontein op de Engelenplaneet). De klok in deze kamer stopt ook.
+static func clear_all() -> bool:
+	if not any_curse():
+		return false
+	for key in CURSE_KEYS:
+		RunState.extra.erase(key)
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	if tree != null and tree.current_scene != null:
+		var clock: Node = tree.current_scene.get_node_or_null("CurseTeleport")
+		if clock != null:
+			clock.queue_free()
+	print("VLOEK: opgeheven.")
+	return true
 
 
 ## Item opgepakt: de vloek gaat in (en de klok begint in deze kamer).
@@ -81,13 +110,13 @@ func _process(delta: float) -> void:
 
 func _teleport() -> void:
 	var widths: Array = LevelManager.LAYER_WIDTHS
-	if widths.size() < 3 or not is_instance_valid(Game.active_player):
+	if widths.is_empty() or not is_instance_valid(Game.active_player):
 		return
 	var tree: SceneTree = get_tree()
 	var current: Node = tree.current_scene
 	if current != null and current.has_method("_save_before_transition"):
 		current.call("_save_before_transition")
-	var ring: int = randi_range(1, widths.size() - 2)  # geen thuisplaneet (0) en geen boss room (laatste)
+	var ring: int = randi_range(0, widths.size() - 1)  # echt willekeurig, ook thuisplaneet en boss room
 	var room: int = randi_range(0, maxi(0, int(widths[ring]) - 1))
 	LevelManager.current_layer = ring
 	LevelManager.current_room_index = room

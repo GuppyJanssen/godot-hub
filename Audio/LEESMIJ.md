@@ -84,6 +84,8 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 | item_use | Item gebruiken (Q / R1) | P | ja |
 | teleport_home | Rode laarzen en de vloek Onrust: teleport | P | ja |
 | curse_beep | Vloek Onrust: piep elke seconde vlak voor de teleport | P | ja |
+| flashbang | Flitsgranaat | P | ja |
+| cleanse | Vloek opgeheven (Zuivering, fontein Engelenplaneet) | P | ja |
 | grabber_grab / grabber_throw | Grijper | – | nee |
 | dash | Dash/boost (later) | – | nee |
 

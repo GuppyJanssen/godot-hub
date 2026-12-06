@@ -130,6 +130,8 @@ func _process(_delta: float) -> void:
 					location_label.text = tr("LOCATIE: Boss room")
 				elif ShopRoom.is_shop(LevelManager.current_layer, LevelManager.current_room_index):
 					location_label.text = tr("LOCATIE: Winkelplaneet")
+				elif SanctuaryRoom.is_sanctuary(LevelManager.current_layer, LevelManager.current_room_index):
+					location_label.text = tr("LOCATIE: Engelenplaneet")
 				else:
 					location_label.text = tr("LOCATIE: Ring %d - Kamer %d") % [LevelManager.current_layer, LevelManager.current_room_index]
 			

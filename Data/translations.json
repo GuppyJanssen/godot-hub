@@ -175,6 +175,14 @@
   "nl": "Backspace / vierkantje = nooit meer tekstvakken",
   "en": "Backspace / square = never show text boxes again"
  },
+ "LOCATIE: Engelenplaneet": {
+  "nl": "LOCATIE: Engelenplaneet",
+  "en": "LOCATION: Angel planet"
+ },
+ "ENGELENPLANEET": {
+  "nl": "ENGELENPLANEET",
+  "en": "ANGEL PLANET"
+ },
  "LOCATIE: Thuisplaneet": {
   "nl": "LOCATIE: Thuisplaneet",
   "en": "LOCATION: Home planet"

@@ -19,6 +19,13 @@ class_name SingleUseItems
 ##                       thuisplaneet, dan brengen ze je naar de boss room (Daan, 6 dec: ze zijn zeldzaam).
 ##                       Niet in de testkamer/arena (dan blijft het item in het vak).
 ##
+##   item_invisibility   Sluier: item_duration (8) s onzichtbaar; vijanden en torens zien je niet
+##                       (Player.make_hidden). Het schip is half doorzichtig.
+##   item_flashbang      Flitsgranaat: alle vijanden binnen base_explosion_radius (450) zien je
+##                       item_duration (4) s niet (test_body.blind). Witte flits.
+##   item_cleanse        Zuivering: haalt alle vloeken weg (CurseTeleport.clear_all). Zonder vloek
+##                       blijft hij in het vak.
+##
 ## Nieuw item toevoegen: id in HANDLED en ItemSlots.SINGLE_USE, een tak in use() (en zo nodig in
 ## can_use()), een rij in de SSoT (data_type player_item, ingame_name, description, eventueel
 ## cost_unlock = te koop in de winkel), een placeholder in Sprites Models/Placeholders/Items/<id>.png
@@ -32,7 +39,11 @@ class_name SingleUseItems
 ## - can_use() wordt gevraagd VOORDAT het item uit het vak gaat (ItemSlots.use), zodat een item dat
 ##   nu niets kan doen niet verloren gaat.
 
-const HANDLED := ["item_star", "item_repair", "item_shield_charge", "item_energy_cell", "item_event_horizon", "item_home"]
+const HANDLED := ["item_star", "item_repair", "item_shield_charge", "item_energy_cell", "item_event_horizon", "item_home",
+	"item_invisibility", "item_flashbang", "item_cleanse"]
+const DEFAULT_HIDE_SECONDS := 8.0
+const DEFAULT_FLASH_SECONDS := 4.0
+const DEFAULT_FLASH_RADIUS := 450.0
 const DEFAULT_STAR_SECONDS := 8.0
 const DEFAULT_HORIZON_SECONDS := 6.0
 const DEFAULT_HORIZON_SIZE := 0.5
@@ -52,6 +63,8 @@ static func handles(id: String) -> bool:
 static func can_use(id: String) -> bool:
 	if id == "item_home":
 		return RunState.active and not LevelManager.in_test_room and is_instance_valid(Game.active_player)
+	if id == "item_cleanse":
+		return CurseTeleport.any_curse()
 	return true
 
 
@@ -78,6 +91,14 @@ static func use(id: String) -> bool:
 			_spawn_event_horizon(player)
 		"item_home":
 			_go_home(player)
+		"item_invisibility":
+			if player.has_method("make_hidden"):
+				player.make_hidden(_duration(id, DEFAULT_HIDE_SECONDS))
+		"item_flashbang":
+			_flashbang(player)
+		"item_cleanse":
+			CurseTeleport.clear_all()
+			Sfx.play_ui("cleanse")
 		_:
 			return false
 	return true
@@ -121,6 +142,25 @@ static func _spawn_event_horizon(player: Node2D) -> void:
 	tween.tween_interval(seconds)
 	tween.tween_property(hole, "modulate:a", 0.0, 0.5)
 	tween.tween_callback(hole.queue_free)
+
+
+## Flitsgranaat: witte flits rond het schip; vijanden in de straal zien je even niet.
+static func _flashbang(player: Node2D) -> void:
+	var radius: float = clampf(Ssot.get_number("item_flashbang", "base_explosion_radius", DEFAULT_FLASH_RADIUS), 50.0, 2000.0)
+	var seconds: float = _duration("item_flashbang", DEFAULT_FLASH_SECONDS)
+	Sfx.play("flashbang", player.global_position)
+	var flash_script: Script = load("res://Entities/Effects/explosion_flash.gd")
+	var scene: Node = player.get_tree().current_scene
+	if flash_script != null and scene != null:
+		var flash := Node2D.new()
+		flash.set_script(flash_script)
+		flash.set("radius", radius)
+		scene.add_child(flash)
+		flash.global_position = player.global_position
+	for enemy in player.get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(enemy) and enemy is Node2D and enemy.has_method("blind") \
+				and (enemy as Node2D).global_position.distance_to(player.global_position) <= radius:
+			enemy.blind(seconds)
 
 
 ## Rode laarzen: huidige kamer bewaren en naar de thuisplaneet (ring 0, kamer 0). We komen binnen

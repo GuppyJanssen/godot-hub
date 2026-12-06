@@ -224,6 +224,26 @@ func _restore_status() -> void:
 ## Nova-ster: zo lang onkwetsbaar. Het schip knippert in regenboogkleuren (zie _update_invulnerable).
 var _invulnerable_left: float = 0.0
 
+## Onzichtbaarheid (item): vijanden en torens zien je niet. Het schip is dan half doorzichtig.
+var _hidden_left: float = 0.0
+
+func make_hidden(seconds: float) -> void:
+	_hidden_left = maxf(_hidden_left, clampf(seconds, 0.0, 60.0))
+
+
+func is_hidden() -> bool:
+	return _hidden_left > 0.0
+
+
+func _update_hidden(delta: float) -> void:
+	if _hidden_left <= 0.0:
+		return
+	_hidden_left = maxf(0.0, _hidden_left - delta)
+	var vis: CanvasItem = _visual as CanvasItem
+	if vis != null:
+		vis.modulate.a = 0.35 if _hidden_left > 0.0 else 1.0
+
+
 func make_invulnerable(seconds: float) -> void:
 	_invulnerable_left = maxf(_invulnerable_left, clampf(seconds, 0.0, 60.0))
 
@@ -284,6 +304,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_shield_blocked_left = maxf(0.0, _shield_blocked_left - delta)
 	_update_invulnerable(delta)
+	_update_hidden(delta)
 
 	# 1. Draaien naar de muis, met de draaisnelheid uit de SSOT.
 	var turn_speed: float = _stat("rotation_speed", 10.0)

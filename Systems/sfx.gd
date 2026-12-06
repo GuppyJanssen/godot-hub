@@ -83,6 +83,8 @@ const CATALOG := {
 	"module_swap": {"vol": -8.0, "voices": 1, "fallback": "ui_click"},
 	"item_use": {"voices": 2},
 	"teleport_home": {"voices": 1, "pitch": 0.0},  # rode laarzen en de vloek: teleport
+	"flashbang": {"voices": 1, "pitch": 0.0},  # flitsgranaat
+	"cleanse": {"voices": 1, "pitch": 0.0},  # vloek opgeheven (Zuivering, fontein Engelenplaneet)
 	"curse_beep": {"vol": -4.0, "voices": 1, "gap": 0.3, "pitch": 0.0},  # vloek Onrust: laatste seconden
 	"grabber_grab": {"voices": 2},
 	"grabber_throw": {"voices": 2},

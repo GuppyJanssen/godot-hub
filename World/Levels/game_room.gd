@@ -105,6 +105,9 @@ func _ready() -> void:
 		elif ShopRoom.is_shop(active_layer, LevelManager.current_room_index):
 			# Winkelplaneet (Claude, 5 dec; placeholder in pixel-art).
 			target_tex_path = "res://Sprites Models/Backgrounds/shop.png"
+		elif SanctuaryRoom.is_sanctuary(active_layer, LevelManager.current_room_index):
+			# Engelenplaneet (Daan, 6 dec): veilige kamer met de fontein die vloeken opheft.
+			target_tex_path = SanctuaryRoom.BACKGROUND
 			
 		if target_tex_path != "":
 			if not ResourceLoader.exists(target_tex_path):
@@ -173,6 +176,9 @@ func _ready() -> void:
 		if ShopRoom.is_shop(my_layer, my_room):
 			ShopRoom.build(self, my_layer, my_room)
 			Sfx.play_music("shop")  # nog geen eigen track: valt terug op ambient_space
+		elif SanctuaryRoom.is_sanctuary(my_layer, my_room):
+			SanctuaryRoom.build(self, my_layer, my_room)
+			Sfx.play_music("safe_room")  # nog geen eigen track: valt terug op ambient_space
 		else:
 			Sfx.play_music("ambient_space")
 			RoomPopulator.populate(factory_parent if factory_parent != null else self, my_layer, my_room)
@@ -200,6 +206,8 @@ func _ready() -> void:
 	# Vloek "Onrust" (CurseTeleport): klok voor deze kamer (alleen als de vloek actief is).
 	if not LevelManager.in_test_room:
 		CurseTeleport.attach(self)
+		# Zeldzame knipoog op de achtergrond (Roadster, Laika, Spoetnik).
+		EasterEggFlyby.maybe_spawn(self, my_layer, my_room)
 	# Winkelplaneet en boss room: eigen tekst, alleen de eerste keer in deze save (Daan, 6 dec).
 	if is_instance_valid(active_player) and not LevelManager.in_test_room:
 		var planet_kind: String = ""

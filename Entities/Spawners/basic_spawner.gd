@@ -402,6 +402,13 @@ func _on_spawn_timer_timeout() -> void:
 			return  # wacht tot er weer plek is; de klok loopt gewoon door
 	for _i in spawn_per_wave:
 		spawn_single_enemy()
+		# Tweeling (Daan, 6 dec): kleine kans (world/factory_twin_chance, 1,5%) dat er meteen nog één
+		# komt. Telt bij een eindige fabriek extra (de voorraad wordt één groter), zodat namen en
+		# dodenlijst blijven kloppen.
+		if randf() < clampf(Ssot.get_number("world", "factory_twin_chance", DEFAULT_TWIN_CHANCE), 0.0, 1.0):
+			if total_enemies_to_spawn != -1:
+				total_enemies_to_spawn += 1
+			spawn_single_enemy()
 
 
 ## Staat er nog een (niet kapotte) fabriek van een andere factie in de kamer?
@@ -567,6 +574,7 @@ func _apply_size(size: float) -> void:
 #   (alarm_instant_from).
 # - Het alarm onthoudt de kamer in RunState ("alarm_<factie>"), net als bij een scout.
 const WATCH_SECONDS := 0.5
+const DEFAULT_TWIN_CHANCE := 0.015
 var _watch_left: float = 0.0
 var _tower_alarmed: bool = false
 
@@ -581,6 +589,7 @@ func _watch(delta: float) -> void:
 		return
 	var player: Node2D = Game.active_player
 	if is_instance_valid(player) and not Game.debug_is_invincible \
+			and not (player.has_method("is_hidden") and player.is_hidden()) \
 			and global_position.distance_to(player.global_position) <= radius and _sees(player.global_position):
 		if not _tower_alarmed:
 			_tower_alarmed = true

@@ -421,3 +421,18 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   `rarity_tier` (FU, vanaf welke driehoek; leeg = 1). Gebruikt door wrakstukken (wapens tellen als gewicht 10) en de winkel.
 - **SSoT:** 352 kolommen (cost_unlock nu LH), 175 regels (rij 178 = item_curse_drift).
 
+## Toegevoegd op 6 december 2026 (8)
+
+- **Vloek Onrust:** echt willekeurige kamer (ook thuisplaneet en boss room). Opheffen: item **Zuivering** (item_cleanse) of de
+  fontein op de **Engelenplaneet** (`Systems/sanctuary_room.gd` SanctuaryRoom + `sanctuary_fountain.gd`): veilige kamer, 1 per
+  driehoek (world/sanctuary_rooms_per_triangle), nooit op een winkelplek, achtergrond `Backgrounds/safe_angel.png`. `CurseTeleport.clear_all`.
+- **Items:** Sluier (item_invisibility, `Player.make_hidden`/`is_hidden`: test_body._can_see en torens zien je niet) en
+  Flitsgranaat (item_flashbang, `test_body.blind`, straal base_explosion_radius).
+- **Alarm vergeten:** test_body `_unseen` loopt op zolang een gealarmeerde unit de speler niet ziet; bij world/alarm_forget_time
+  (20 s) `_forget_alarm` (ook de kamer-vlag alarm_<factie> uit). Nieuwe doorgegeven plek of on_alarm zet de teller op 0.
+- **Tweelingen:** fabriek maakt met kans world/factory_twin_chance (0.015) meteen een tweede unit (eindige voorraad +1).
+- **Easter eggs** (`Systems/easter_egg_flyby.gd`): Roadster, Laika, Spoetnik drijven soms (world/easter_egg_chance 0.03) over de
+  achtergrond van een gewone kamer. Plaatjes in `Placeholders/EasterEggs/`.
+- **SSoT:** 356 kolommen (factory_twin_chance BM, sanctuary_rooms_per_triangle BT, alarm_forget_time DL, easter_egg_chance EW;
+  cost_unlock nu LL), 178 regels (rij 179-181: item_invisibility, item_flashbang, item_cleanse).
+

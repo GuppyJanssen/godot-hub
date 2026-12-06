@@ -86,6 +86,13 @@ var explosion_radius: float = 120.0
 
 ## Heeft deze vijand de speler opgemerkt (zelf gezien, of via het alarm)?
 var alerted: bool = false
+## Alarm vergeten (Daan, 6 dec): zolang een gealarmeerde unit de speler niet ziet (en niemand hem een
+## nieuwe plek doorgeeft), loopt deze teller op. Bij world/alarm_forget_time (standaard 20 s) is het
+## alarm weg en gaat hij terug naar zijn gewone gedrag.
+const DEFAULT_ALARM_FORGET := 20.0
+var _unseen: float = 0.0
+## Flashbang (SingleUseItems): zolang dit > 0 is, ziet deze unit de speler niet.
+var _blind_left: float = 0.0
 
 ## Ongeveer hoe groot de vijand is, voor de kamergrenzen. Groeit mee met base_size.
 var body_radius: float = 30.0
@@ -400,6 +407,7 @@ func _chases_player() -> bool:
 # Deze vijand ziet de speler: onthouden en (hooguit eens per SHARE_INTERVAL) doorgeven aan de eigen
 # factie, met de communicatievertraging (alarm_communication_delay; alarm_instant_from = meteen).
 func _remember_player(pos: Vector2) -> void:
+	_unseen = 0.0
 	_leads = [_reachable(pos)]  # zelf gezien: dit is de nieuwste en beste plek
 	_share_left -= SIGHT_CHECK_SECONDS
 	if _share_left > 0.0:
@@ -450,6 +458,7 @@ func _tick_messages(delta: float) -> void:
 # Een bericht is binnen. Wie in gevecht is met een andere factie, negeert berichten over de speler.
 func _receive(message: Variant) -> void:
 	if message is Vector2:
+		_unseen = 0.0  # een factiegenoot zag de speler net: alarm blijft
 		if is_instance_valid(_unit_target):
 			return
 		for lead in _leads:
@@ -791,6 +800,7 @@ func _update_ai_label() -> void:
 func _physics_process(delta: float) -> void:
 	if _exploding:
 		return
+	_blind_left = maxf(0.0, _blind_left - delta)
 	if _pending_alarm >= 0.0:
 		_pending_alarm -= delta
 		if _pending_alarm < 0.0 and not alerted and current_health > 0:
@@ -833,6 +843,10 @@ func _physics_process(delta: float) -> void:
 		_player_in_sight = behavior_searching == "hunt" and _can_see(player)
 		if _player_in_sight:
 			_remember_player(player.global_position)
+		elif alerted:
+			_unseen += SIGHT_CHECK_SECONDS
+			if _unseen >= maxf(1.0, Ssot.get_number("world", "alarm_forget_time", DEFAULT_ALARM_FORGET)):
+				_forget_alarm()
 		_update_unit_target(player)
 	
 	var to_player: Vector2 = player.global_position - global_position
@@ -1181,8 +1195,10 @@ func _look_around(player: Node2D) -> void:
 
 # Ziet de vijand de speler? Binnen kijkafstand, en niets ertussen.
 func _can_see(player: Node2D) -> bool:
-	if scan_radius <= 0.0:
+	if scan_radius <= 0.0 or _blind_left > 0.0:
 		return false
+	if player.has_method("is_hidden") and player.is_hidden():
+		return false  # onzichtbaar (item)
 	if global_position.distance_to(player.global_position) > scan_radius:
 		return false
 	return _has_line_of_sight(player.global_position, player)
@@ -1258,6 +1274,22 @@ func on_alarm_delayed(delay: float) -> void:
 func on_alarm() -> void:
 	alerted = true
 	_investigating = false
+	_unseen = 0.0
+
+
+## Alarm vergeten: de speler is al te lang niet gezien. Ook de kamer onthoudt het alarm dan niet meer,
+## zodat nieuwe units van deze factie weer gewoon zwerven.
+func _forget_alarm() -> void:
+	alerted = false
+	_unseen = 0.0
+	_leads.clear()
+	if faction != "":
+		RunState.set_room_change(LevelManager.current_layer, LevelManager.current_room_index, "alarm_" + faction, false)
+
+
+## Flashbang: een paar seconden de speler niet zien.
+func blind(seconds: float) -> void:
+	_blind_left = maxf(_blind_left, clampf(seconds, 0.0, 60.0))
 
 
 # Kamikaze: ontploffen. Raakt alles binnen de straal: de speler, andere vijanden en fabrieken.
