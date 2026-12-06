@@ -41,6 +41,8 @@ var _exit_blockers: int = -1
 ## Zwart beeld bij het binnenkomen van een kamer (zie _ready en _fade_in).
 var _cover: CanvasLayer = null
 const ROOM_FADE_SECONDS := 0.15
+## Geluid "kamer leeg" (Claude, 6 dec): -1 = nog niet bekeken, 1 = er waren vijanden, 0 = leeg.
+var _had_enemies: int = -1
 
 func _ready() -> void:
 	print("GAMEROOM: Universele kamer online. Start initialisatie...")
@@ -156,6 +158,7 @@ func _ready() -> void:
 	if LevelManager.in_test_room:
 		# Testkamer: schietschijf en testvijanden. Niets terugzetten en niets bewaren
 		# (room_ready blijft false, dus snapshot_room doet niets).
+		Sfx.play_music("ambient_space")
 		if LevelManager.in_arena:
 			ImperialArena.build(self)
 		else:
@@ -169,7 +172,9 @@ func _ready() -> void:
 		# Winkelkamer (Daan, 5 dec): geen facties, wel een aanbod (ShopRoom).
 		if ShopRoom.is_shop(my_layer, my_room):
 			ShopRoom.build(self, my_layer, my_room)
+			Sfx.play_music("shop")  # nog geen eigen track: valt terug op ambient_space
 		else:
+			Sfx.play_music("ambient_space")
 			RoomPopulator.populate(factory_parent if factory_parent != null else self, my_layer, my_room)
 		# Neutrals (asteroïden, kometen, zwarte gaten): ook vóór het terugzetten, zie NeutralPopulator.
 		NeutralPopulator.populate(self, my_layer, my_room)
@@ -273,6 +278,10 @@ func _check_barriers() -> void:
 	# Units tellen altijd; gebouwen alleen als het een fabriek is die nog produceert.
 	var enemies: int = _exit_blockers if _exit_blockers >= 0 else EnemySpawner.exit_blockers(get_tree())
 	var enemies_alive: bool = enemies > 0
+	# Net leeggeschoten: geluid (alleen de overgang van vijanden naar leeg, niet bij binnenkomen).
+	if _had_enemies == 1 and not enemies_alive and not LevelManager.in_test_room:
+		Sfx.play_ui("room_cleared")
+	_had_enemies = 1 if enemies_alive else 0
 	
 	if LevelManager.in_test_room:
 		# Testkamer: boven open (terug naar de zuidpool), de rest dicht. Onder de testkamer ligt de

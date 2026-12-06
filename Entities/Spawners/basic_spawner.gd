@@ -487,6 +487,7 @@ func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZER
 	if shield != null:
 		through = shield.absorb(through, DamageCalc.shield_factor_for(self))
 	spawner_current_health = max(0, spawner_current_health - through)
+	Sfx.play("hit_shield" if through <= 0.0 and amount > 0 else "hit_enemy", global_position)
 	
 	# Arcade flits-effect op de fabriek zelf
 	if flash and sprite:
@@ -506,6 +507,7 @@ func _deferred_death(_hit_dir: Vector2) -> void:
 
 # GECORRIGEERD: Smijt de spawner direct uit de groepen zodat de barrières direct openvliegen!
 func _deferred_destruction() -> void:
+	Sfx.play("factory_destroyed", global_position)
 	print("SPAWNER: ", my_id, " is volledig BESCHOTEN en VERNIETIGD!")
 	
 	# BINGO: Haal de node direct administratief uit de groepen. 

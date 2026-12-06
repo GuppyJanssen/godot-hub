@@ -2,6 +2,7 @@ extends Control
 
 # --- GECORRIGEERD: Main Menu Opstart-as ---
 func _ready() -> void:
+	Sfx.play_music("menu")
 	# Bewegende ruimte (MenuSpace), of een plaatje uit SSOT world/menu_background.
 	MenuBackground.create(self)
 	# Titelscherm (Daan, 29 nov): "Last Sojourner" bovenin, "Lemmers en Janssen productions" onderin.

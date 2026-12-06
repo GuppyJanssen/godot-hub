@@ -1,7 +1,7 @@
 # CLAUDE.md – godot-hub (2D space rogue-lite)
 
 Claude Code leest dit bestand aan het begin van elke sessie in deze map.
-Houd het kort en actueel. Bijgewerkt: 17 november 2026 (avond).
+Houd het kort en actueel. Bijgewerkt: 6 december 2026 (geluid).
 
 - Ontwerp: https://claude.ai/artifact/JjvwFyx6Jtb8dEDUjxFCj9
 - Ideeën, planning en takenlijst: https://claude.ai/artifact/Cvi6x9PXQSMgAGeYU4JHJB
@@ -26,6 +26,10 @@ Houd het kort en actueel. Bijgewerkt: 17 november 2026 (avond).
 - **Bestanden verplaatsen of hernoemen** gebeurt in Godot (FileSystem-paneel), niet in de Verkenner,
   anders breken de verwijzingen in de scenes. Verplaats je iets vanuit hier, werk dan ook de paden in `.tscn` bij.
 - **Maak een commit** voor en na elke ronde wijzigingen, zodat alles terug te draaien is.
+- **Geluid bij alles wat nieuw is** (Daan, 6 dec): nieuw wapen, vijand, object, knop of gebeurtenis = meteen een
+  geluid-id in `Sfx.CATALOG` (of `Sfx.MUSIC`), een aanroep `Sfx.play(id, positie)` / `Sfx.play_ui(id)`, en een
+  placeholder in `Audio/Placeholders/SFX/<id>.wav` (of een fallback naar een bestaand geluid). Daarna de lijst in
+  `Audio/LEESMIJ.md` bijwerken. Formaat: SFX = WAV 16-bit 44,1 kHz mono; muziek = Ogg Vorbis 44,1 kHz stereo, naadloze loop.
 
 ## SSOT (Single Source of Truth)
 
@@ -49,6 +53,8 @@ Houd het kort en actueel. Bijgewerkt: 17 november 2026 (avond).
 | `RunState` | `Systems/run_state.gd` | De lopende run: dodenlijst, gehaalde kamers, kamer-momentopnames, speeltijd. Start/stopt/bewaart ook de factie-oorlog |
 | `FactionWar` | `Systems/faction_war.gd` | Factie-oorlog op de achtergrond: per kamer eigenaar en sterkte, tikt elke seconde speeltijd |
 | `FactionWarMap` | `Systems/faction_war_map.gd` | Debugkaart van de oorlog (F2, F3 = versnellen). Alleen in debug-builds |
+| `PadMenu` | `Systems/pad_menu.gd` | Controllerbediening van menu's |
+| `Sfx` | `Systems/sfx.gd` | Alle geluidseffecten en muziek (zie "Geluid" hieronder en `Audio/LEESMIJ.md`) |
 
 `Systems/SaveSystem.gd` is geen autoload en wordt op veel plekken los aangemaakt met `load(...).new()`.
 Het regelt nog de kluis (`meta_data.json`) en een deel van `current_run.json`.
@@ -359,3 +365,12 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   na bullet_spread_modifier; player_base 0.25, skill_precision 0.0075 per level). Mis = willekeurig binnen de
   spreiding. Winkel: gewone vakken in een veelhoek (RING_RADIUS 340), zeldzame in het midden. Energy per wapen
   veel lager (energy_cost_per_dps). Let op: SSoT-kolommen vanaf JL schuiven één letter op (tabel A4:LS131, CSV 347 kolommen).
+- **6 dec (4), geluid:** autoload `Sfx` (`Systems/sfx.gd`) met een vaste pool (32 wereld- en 8 UI-spelers),
+  per id maximum tegelijk (`voices`), tussentijd (`gap`), toonhoogte-variatie en `fallback`. Echte bestanden in
+  `Audio/SFX` en `Audio/Music` gaan voor de placeholders in `Audio/Placeholders/`. Varianten `<id>_1` t/m `_8`.
+  Muziek met crossfade (`play_music` loopt door als dezelfde track al speelt). Alle knoppen krijgen vanzelf
+  `ui_click`/`ui_hover` (`node_added`; uitzetten met meta `no_sfx`). Aangesloten: schieten (speler per wapen,
+  vijanden lager/zachter in `enemy_gun.gd`), energy leeg, treffers (romp/schild) op vijanden, fabrieken en speler,
+  dood per unit-zwaarte, kamikaze, fabriek kapot, speler dood, loot/wapen/module/item oppakken, skill kopen of
+  te weinig loot, kamer leeggeschoten, muziek menu/kamer/winkel/testkamer. Volumes staan nog in de code
+  (`CATALOG`); later een tabblad "Geluid" in de sheet.

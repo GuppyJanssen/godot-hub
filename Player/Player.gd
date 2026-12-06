@@ -515,6 +515,7 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 	var energy_cost: float = float(current_weapon_stats.get("energy_per_shot", 0.0)) * damage_mult
 	var god: bool = Game.debug_is_invincible
 	if energy_cost > 0.0 and stats.current_energy <= 0 and not god:
+		Sfx.play("energy_empty", global_position)  # max 1x per 0,25 s (gap in Sfx.CATALOG)
 		return
 
 	can_fire = false
@@ -582,6 +583,9 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 			bullet.homing_target = crosshair.locked_target
 			bullet.homing_turn_speed = maxf(0.0, _stat("rotation_speed", 10.0))
 		get_tree().current_scene.add_child(bullet)
+
+	# Geluid (Claude, 6 dec): één per schot, per wapen "shoot_<wapen>" (zonder eigen bestand: shoot_default).
+	Sfx.play("shoot_" + str(Game.active_weapon_key).trim_prefix("weapon_"), global_position)
 
 	if energy_cost > 0.0 and not god:
 		_shot_energy_debt += energy_cost
@@ -726,6 +730,9 @@ func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2
 	incoming_damage = maxi(0, incoming_damage - roundi(shield_hit / shield_factor))
 	if incoming_damage > 0:
 		stats.current_health = maxi(0, stats.current_health - incoming_damage)
+		Sfx.play("player_hurt", global_position)
+	elif shield_hit > 0:
+		Sfx.play("player_shield_hit", global_position)
 	_publish_status()
 
 	if stats.current_health <= 0:
@@ -736,6 +743,7 @@ func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2
 
 func _die() -> void:
 	_dead = true
+	Sfx.play("player_death", global_position)
 	print("PLAYER: overleden. De buit gaat naar de kluis, de run wordt afgesloten.")
 	# Samenvatting voor het game-over-scherm (vóór end_run, dat de buit en de tijd wist).
 	Game.set_meta("last_run_summary", {

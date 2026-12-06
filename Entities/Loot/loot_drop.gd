@@ -448,6 +448,7 @@ func _execute_pickup(player_node: Node2D) -> void:
 	if not is_instance_valid(player_node) or is_queued_for_deletion():
 		return
 	RunState.add_loot(resource_id, amount)
+	Sfx.play("loot_pickup", global_position)
 	queue_free()
 
 

@@ -26,6 +26,7 @@ RunState="*uid://bk6pjalermsg5"
 FactionWar="*uid://dkha0l42lv1xj"
 FactionWarMap="*uid://dkwix6ds1n3il"
 PadMenu="*res://Systems/pad_menu.gd"
+Sfx="*res://Systems/sfx.gd"
 
 [display]
 

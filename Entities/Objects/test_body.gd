@@ -1264,6 +1264,7 @@ func _explode() -> void:
 		return
 	_exploding = true
 	var center: Vector2 = global_position
+	Sfx.play("explosion_small", center)
 	
 	var flash_script: Script = load("res://Entities/Effects/explosion_flash.gd")
 	if flash_script != null:
@@ -1322,6 +1323,8 @@ func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZER
 	if shield != null:
 		through = roundi(shield.absorb(amount, DamageCalc.shield_factor_for(self)))
 	current_health = max(0, current_health - through)
+	# Geluid: helemaal door het schild opgevangen = schildtik, anders een treffer.
+	Sfx.play("hit_shield" if through <= 0 and amount > 0 else "hit_enemy", global_position)
 	
 	# Geraakt worden is een duidelijk teken: een vijand die kan kijken, weet zo dat de speler er is.
 	# Hij slaat pas alarm na hit_alarm_delay seconden, zodat je hem nog stil kunt uitschakelen.
@@ -1357,6 +1360,9 @@ func _deferred_death(hit_dir: Vector2) -> void:
 	# Dit voorkomt dat queue_free() de deurenteller in game_room.gd een frame lang gijzelt!
 	if is_in_group("targets"): remove_from_group("targets")
 	if is_in_group("enemies"): remove_from_group("enemies")
+	# Geluid per zwaarte (enemy_death_light/medium/heavy; zonder eigen bestand een ontploffing).
+	var death_sound: String = "enemy_death_" + unit_type.trim_prefix("unit_")
+	Sfx.play(death_sound if Sfx.CATALOG.has(death_sound) else "explosion_small", global_position)
 	
 	# Testvijand: niets onthouden en geen oorlog, wel loot (om loot en samenklonteren te testen).
 	if passive:

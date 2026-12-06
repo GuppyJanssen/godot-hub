@@ -270,6 +270,7 @@ func _convert_duplicate() -> void:
 func _take_item(swap: bool) -> void:
 	if ItemSlots.add(weapon_id):
 		print("ITEM: ", weapon_id, " in het itemvak.")
+		Sfx.play("item_pickup", global_position)
 		_restock()
 		queue_free()
 		return
@@ -279,6 +280,7 @@ func _take_item(swap: bool) -> void:
 	var dropped: String = ItemSlots.swap_in(weapon_id)
 	if dropped != "":
 		print("ITEM: ", dropped, " geruild voor ", weapon_id, ".")
+		Sfx.play("item_pickup", global_position)
 		var new_pickup: Node = spawn(get_parent(), dropped, position + (drop_offset if endless else Vector2.ZERO), true)
 		if new_pickup != null:
 			new_pickup._delay = PICKUP_DELAY
@@ -300,6 +302,8 @@ func _display_name(id: String) -> String:
 
 
 func _tell_player() -> void:
+	# Wordt aangeroepen zodra een wapen of module echt is opgepakt of geruild: dan ook het geluid.
+	Sfx.play("module_pickup" if is_module else "weapon_pickup", global_position)
 	var player: Node = Game.active_player
 	var method: String = "on_modules_changed" if is_module else "on_weapons_changed"
 	if is_instance_valid(player) and player.has_method(method):

@@ -583,6 +583,7 @@ func _try_buy(skill_id: String) -> void:
 			_keepium_message = "Prijs klopt niet in de sheet." if CostText.is_invalid(plan["cost"]) \
 					else "Niet genoeg %s." % LootResources.display_name(missing)
 			_update_popup()
+			Sfx.play_ui("ui_error")
 		return
 	if not CostText.spend(current_meta, plan["cost"]):
 		return  # kan niet: _buy_plan heeft het al gecontroleerd; voor de zekerheid toch niets doen
@@ -608,6 +609,7 @@ func _try_buy(skill_id: String) -> void:
 	_save_meta()
 	update_skill_tree_visuals()
 	_update_popup()
+	Sfx.play_ui("skill_buy")
 
 
 ## Wat een klik nu zou kopen: {"qty": aantal levels, "cost": totaalprijs, "missing": grondstof die

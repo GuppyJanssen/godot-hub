@@ -52,6 +52,8 @@ static func fire(shooter: Node2D, weapon: SsotWeapon, target_pos: Vector2, muzzl
 	if scene == null or parent == null:
 		return
 	var aim: float = (target_pos - shooter.global_position).angle()
+	# Geluid (Claude, 6 dec): hetzelfde wapengeluid als de speler, maar lager (0.85x) en 4 dB zachter.
+	Sfx.play("shoot_" + weapon.id.trim_prefix("weapon_"), shooter.global_position, -4.0, 0.85)
 	# Golfkanon (weapon_type "push"): één duwgolf in plaats van kogels (PushWave).
 	if weapon.is_push:
 		var wave: PushWave = PushWave.new()
