@@ -2,6 +2,9 @@
 
 Afspraken en de volledige lijst van geluiden (Claude, 6 dec 2026). Zelfde inhoud als het projectdocument `claude/plan-geluid.md`.
 
+**Karel** maakt of zoekt de echte muziek en geluiden (Daan, 6 dec). De placeholders van Claude blijven tot zijn versies er zijn.
+Bijhouden wat nog moet: tabel "Geluiden die nog moeten" op het tabblad **Open punten** van de SSOT-sheet ("VOOR KAREL", rij 389; tabel vanaf rij 397). Zet in kolom C "klaar" zodra je bestand erin staat. Dezelfde tabel staat in het projectdocument `open-punten.md`.
+
 ## Bestandsformaat
 
 ### Geluidseffecten (SFX)

@@ -29,7 +29,8 @@ Houd het kort en actueel. Bijgewerkt: 6 december 2026 (geluid).
 - **Geluid bij alles wat nieuw is** (Daan, 6 dec): nieuw wapen, vijand, object, knop of gebeurtenis = meteen een
   geluid-id in `Sfx.CATALOG` (of `Sfx.MUSIC`), een aanroep `Sfx.play(id, positie)` / `Sfx.play_ui(id)`, en een
   placeholder in `Audio/Placeholders/SFX/<id>.wav` (of een fallback naar een bestaand geluid). Daarna de lijst in
-  `Audio/LEESMIJ.md` bijwerken. Formaat: SFX = WAV 16-bit 44,1 kHz mono; muziek = Ogg Vorbis 44,1 kHz stereo, naadloze loop.
+  `Audio/LEESMIJ.md` bijwerken en een rij toevoegen aan de tabel "Geluiden die nog moeten" (sheet Open punten, VOOR KAREL).
+  Karel maakt de echte geluiden en muziek. Formaat: SFX = WAV 16-bit 44,1 kHz mono; muziek = Ogg Vorbis 44,1 kHz stereo, naadloze loop.
 
 ## SSOT (Single Source of Truth)
 
