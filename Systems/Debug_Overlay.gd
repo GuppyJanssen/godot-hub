@@ -141,7 +141,6 @@ func _update_dashboard() -> void:
 	_add_dashboard_row("Zuiden", "Terug naar het zuiden", "Toggle: " + ("OPEN" if RunState.extra.get("south_unlocked", false) else "DICHT"), _toggle_south)
 	_add_dashboard_row("Omkeer-item", "Stats omdraaien", "Gebruiken", _use_reverse_item)
 	_add_dashboard_row("Chaos-item", "Skill tree herschikken", "Herschikken", _use_chaos_item)
-	_add_dashboard_row("Itemvak", "Omkeer-item in het itemvak", "Erin", _give_slot_item)
 	_add_dashboard_row("Omlaag-sprong", "Klaar: %d" % RunState.backtrack_points(), "+1 sprong", _add_backtrack)
 	_add_dashboard_row("Mirror Spawn", "Transitielogica", "Modus: [" + ("MIRROR" if Game.debug_use_mirror_spawn else "CENTER") + "]", _toggle_mirror_spawn)
 	
@@ -157,6 +156,8 @@ func _update_dashboard() -> void:
 
 	# Speciale kamers (Daan, 6 dec): met één klik erheen om ze te testen.
 	_add_special_rooms()
+	# Eenmalige items: elk item als knop; het komt in het itemvak (vol = het oudste eruit).
+	_add_item_buttons()
 
 	# Wapens: elk wapen uit de SSOT als knop. Het wapen komt naast de speler op de grond te liggen,
 	# zodat je het oppakken en ruilen (alle vier de vakken vol = E) kunt testen.
@@ -294,11 +295,27 @@ func _cycle_view() -> void:
 	_update_dashboard()
 
 
-## Test voor het zuiden (RoomBounds.south_open): later zet een item of skill dit aan.
-## Itemvak testen (Daan, 5 dec): omkeer-item in het vak (vol = het oudste eruit, niet gedropt).
-func _give_slot_item() -> void:
-	if not ItemSlots.add(ReverseItem.ROW):
-		ItemSlots.swap_in(ReverseItem.ROW)
+## Eenmalige items testen (Daan, 6 dec): één knop per item uit ItemSlots.SINGLE_USE.
+func _add_item_buttons() -> void:
+	var header := Label.new()
+	header.text = "--- EENMALIGE ITEMS (in het itemvak, Q / R1) ---"
+	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(header)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	vbox.add_child(grid)
+	for item_id in ItemSlots.SINGLE_USE:
+		var button := Button.new()
+		button.text = ItemSlots.display_name(str(item_id))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(_give_slot_item.bind(str(item_id)))
+		grid.add_child(button)
+
+
+## Item in het itemvak (vol = het oudste eruit, niet gedropt).
+func _give_slot_item(item_id: String) -> void:
+	if not ItemSlots.add(item_id):
+		ItemSlots.swap_in(item_id)
 
 
 ## Chaos-item (Daan, 5 dec): plek van de skills opnieuw indelen, punten blijven.
@@ -390,6 +407,7 @@ func _add_backtrack() -> void:
 	_update_dashboard()
 
 
+## Test voor het zuiden (RoomBounds.south_open): later zet een item of skill dit aan.
 func _toggle_south() -> void:
 	RunState.extra["south_unlocked"] = not bool(RunState.extra.get("south_unlocked", false))
 	_update_dashboard()
