@@ -93,6 +93,9 @@ const DEFAULT_ALARM_FORGET := 20.0
 var _unseen: float = 0.0
 ## Flashbang (SingleUseItems): zolang dit > 0 is, ziet deze unit de speler niet.
 var _blind_left: float = 0.0
+## Liefdesdrankje (Daan, 6 dec): deze vijand helpt de speler tot hij dood is (zie charm()).
+var _charmed: bool = false
+const CHARM_FOLLOW_DISTANCE := 220.0
 
 ## Ongeveer hoe groot de vijand is, voor de kamergrenzen. Groeit mee met base_size.
 var body_radius: float = 30.0
@@ -399,6 +402,8 @@ func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 
 # Jaagt deze vijand nu op de speler? Jagers alleen als ze hem zien; de rest na het alarm.
 func _chases_player() -> bool:
+	if _charmed or _lure_active():
+		return false  # verliefd, of er ligt een lokdoel: de speler is even vergeten
 	if behavior_searching == "hunt":
 		return _player_in_sight
 	return alerted
@@ -553,6 +558,16 @@ func _update_unit_target(player: Node2D) -> void:
 	if faction == "" or passive:
 		_unit_target = null
 		return
+	# Flitsgranaat (Daan, 6 dec): verblind = ziet ook geen andere units, en valt dus niemand aan.
+	if _blind_left > 0.0:
+		_unit_target = null
+		return
+	# Lokdoel: alle vijanden (niet de verliefde) gaan op het dichtstbijzijnde lokdoel af.
+	if not _charmed:
+		var lure: Node2D = Decoy.nearest_lure(get_tree(), global_position)
+		if lure != null:
+			_unit_target = lure
+			return
 	if is_instance_valid(_unit_target) and TargetPicker.is_hostile_to(faction, _unit_target) \
 			and TargetPicker.should_finish(_unit_target) \
 			and global_position.distance_to(_unit_target.global_position) <= _fight_radius() * 1.5:
@@ -856,7 +871,7 @@ func _physics_process(delta: float) -> void:
 	
 	# Een kamikaze (spore) ontploft altijd als de speler hem aanraakt, ook als hij nog geen
 	# alarm heeft (dan merkt hij de speler pas op het laatste moment op).
-	if behavior_agro == "kamikaze" and current_health > 0 \
+	if behavior_agro == "kamikaze" and current_health > 0 and not _charmed \
 			and distance <= maxf(kamikaze_trigger_distance, body_radius + _player_radius(player) + CONTACT_SLACK):
 		if _try_explode():
 			return
@@ -907,6 +922,12 @@ func _physics_process(delta: float) -> void:
 				_steer(direction * movement_speed, 1.0, delta)
 		if behavior_agro != "kamikaze":
 			_try_shoot(target, distance, delta)
+	elif _charmed:
+		# Verliefd en niemand om aan te vallen: in de buurt van de speler blijven.
+		var to_friend: Vector2 = player.global_position - global_position
+		_ai_state = "volgt de speler"
+		_steer(to_friend.normalized() * movement_speed if to_friend.length() > CHARM_FOLLOW_DISTANCE else Vector2.ZERO, 1.0, delta)
+		facing = velocity
 	elif not _leads.is_empty():
 		# Plek waar de speler gezien is (zelf of doorgekregen): eerst de dichtstbijzijnde.
 		var lead: int = _nearest_lead()
@@ -946,7 +967,7 @@ func _physics_process(delta: float) -> void:
 	if behavior_agro == "kamikaze":
 		for i in get_slide_collision_count():
 			var other: Object = get_slide_collision(i).get_collider()
-			if other == player or (other is Node and TargetPicker.is_hostile_to(faction, other)):
+			if (other == player and not _charmed) or (other is Node and TargetPicker.is_hostile_to(faction, other)):
 				_explode()
 				return
 	# Dezelfde bewegingsruimte als de speler (Systems/room_bounds.gd).
@@ -956,7 +977,7 @@ func _physics_process(delta: float) -> void:
 ## Terugtrekken en escorte maken (zie de uitleg bij _escort_unit). Geeft true als dit de beweging
 ## deze frame regelt; anders doet de unit gewoon wat hij altijd doet.
 func _update_escort(player: Node2D, delta: float) -> bool:
-	if _escort_unit == "" or faction == "":
+	if _escort_unit == "" or faction == "" or _charmed:
 		return false
 	_escort_check_left -= delta
 	if _escort_check_left <= 0.0:
@@ -1197,8 +1218,10 @@ func _look_around(player: Node2D) -> void:
 func _can_see(player: Node2D) -> bool:
 	if scan_radius <= 0.0 or _blind_left > 0.0:
 		return false
-	if player.has_method("is_hidden") and player.is_hidden():
-		return false  # onzichtbaar (item)
+	if player.has_method("is_hidden_from") and player.is_hidden_from(global_position):
+		return false  # sluier: alleen te zien van dichtbij of net na een schot
+	if _charmed or _lure_active():
+		return false
 	if global_position.distance_to(player.global_position) > scan_radius:
 		return false
 	return _has_line_of_sight(player.global_position, player)
@@ -1287,9 +1310,43 @@ func _forget_alarm() -> void:
 		RunState.set_room_change(LevelManager.current_layer, LevelManager.current_room_index, "alarm_" + faction, false)
 
 
-## Flashbang: een paar seconden de speler niet zien.
+## Flashbang: een paar seconden de speler én andere units niet zien (zie _update_unit_target).
 func blind(seconds: float) -> void:
 	_blind_left = maxf(_blind_left, clampf(seconds, 0.0, 60.0))
+	_unit_target = null
+
+
+## Ligt er een lokdoel in de kamer? (Goedkoop: alleen de groep tellen.)
+func _lure_active() -> bool:
+	return is_inside_tree() and get_tree().get_node_count_in_group("decoys") > 0
+
+
+## Liefdesdrankje (Daan, 6 dec): vanaf nu hoort deze vijand bij de speler tot hij dood is.
+## - Faction wordt "player" (Decoy.ALLY_SIDE): hij valt alle facties aan, zij vallen hem aan,
+##   zijn kogels raken de speler niet en jouw kogels gaan door hem heen (weapon_output).
+## - Uit de groep "enemies" (houdt de uitgang niet dicht, telt niet als vijand) en uit "saveable":
+##   verlaat je de kamer, dan is hij weg (hij komt ook niet terug als vijand).
+## - Roze getint, zodat je ziet wie er aan jouw kant staat.
+## Let op: zijn stats komen nu van factie "player"; EnemyStats valt dan terug op zijn type.
+func charm() -> bool:
+	if _charmed or passive or current_health <= 0 or is_queued_for_deletion():
+		return false
+	_charmed = true
+	faction = Decoy.ALLY_SIDE
+	alerted = false
+	_leads.clear()
+	_unit_target = null
+	_escort_unit = ""
+	remove_from_group("enemies")
+	remove_from_group("saveable")
+	remove_from_group("save_only_on_quit")
+	add_to_group("player_allies")
+	modulate = Color(1.0, 0.55, 0.85)
+	return true
+
+
+func is_charmed() -> bool:
+	return _charmed
 
 
 # Kamikaze: ontploffen. Raakt alles binnen de straal: de speler, andere vijanden en fabrieken.
@@ -1315,7 +1372,7 @@ func _explode() -> void:
 		if node.global_position.distance_to(center) <= explosion_radius:
 			victims.append(node)
 	var player = Game.active_player
-	if is_instance_valid(player) and player.has_method("take_damage"):
+	if is_instance_valid(player) and player.has_method("take_damage") and not _charmed:
 		if player.global_position.distance_to(center) <= explosion_radius:
 			victims.append(player)
 	

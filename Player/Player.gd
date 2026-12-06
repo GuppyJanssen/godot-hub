@@ -235,13 +235,29 @@ func is_hidden() -> bool:
 	return _hidden_left > 0.0
 
 
+## Sluier (Daan, 6 dec): ben je vanaf 'from' te zien? Ook onzichtbaar word je gespot als een vijand
+## dichterbij komt dan item_power van item_invisibility (pixels, standaard 150), of kort nadat je
+## geschoten hebt (HIDDEN_SHOT_REVEAL seconden; nog geen kolom). Niet onzichtbaar = altijd te zien.
+const HIDDEN_REVEAL_DISTANCE := 150.0
+const HIDDEN_SHOT_REVEAL := 1.0
+var _reveal_left: float = 0.0
+
+func is_hidden_from(from: Vector2) -> bool:
+	if _hidden_left <= 0.0 or _reveal_left > 0.0:
+		return false
+	var reveal: float = clampf(Ssot.get_number("item_invisibility", "item_power", HIDDEN_REVEAL_DISTANCE), 0.0, 1000.0)
+	return global_position.distance_to(from) > reveal
+
+
 func _update_hidden(delta: float) -> void:
 	if _hidden_left <= 0.0:
 		return
 	_hidden_left = maxf(0.0, _hidden_left - delta)
+	_reveal_left = maxf(0.0, _reveal_left - delta)
 	var vis: CanvasItem = _visual as CanvasItem
 	if vis != null:
-		vis.modulate.a = 0.35 if _hidden_left > 0.0 else 1.0
+		# Net geschoten: iets minder doorzichtig, zodat je ziet dat je even te spotten bent.
+		vis.modulate.a = 1.0 if _hidden_left <= 0.0 else (0.6 if _reveal_left > 0.0 else 0.35)
 
 
 func make_invulnerable(seconds: float) -> void:
@@ -305,6 +321,8 @@ func _physics_process(delta: float) -> void:
 	_shield_blocked_left = maxf(0.0, _shield_blocked_left - delta)
 	_update_invulnerable(delta)
 	_update_hidden(delta)
+	_decoy_cooldown_left = maxf(0.0, _decoy_cooldown_left - delta)
+	_update_bow_wave(delta)
 
 	# 1. Draaien naar de muis, met de draaisnelheid uit de SSOT.
 	var turn_speed: float = _stat("rotation_speed", 10.0)
@@ -581,6 +599,8 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 		return
 
 	can_fire = false
+	if _hidden_left > 0.0:
+		_reveal_left = HIDDEN_SHOT_REVEAL  # schieten verraadt je, ook met de sluier
 
 	var bullets_to_spawn: int = 1 if single else maxi(1, int(current_weapon_stats.get("bullet_per_shot", 1)))
 	var spread_rad: float = 0.0 if single else deg_to_rad(maxf(0.0, float(current_weapon_stats.get("bullet_spread", 0.0))))
@@ -721,6 +741,8 @@ func _on_player_hitbox_body_entered(body: Node2D) -> void:
 		return
 	if not (body.is_in_group("enemies") or body.is_in_group("targets")):
 		return
+	if body.is_in_group("player_allies"):
+		return  # lokdoel of verliefde vijand: hoort bij jou, geen botsschade
 	# Een kamikaze (spore) ontploft meteen bij aanraking; dan geen botsing of ramschade.
 	if body.has_method("explode_on_contact") and body.explode_on_contact():
 		return
@@ -795,6 +817,7 @@ func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2
 		Sfx.play("player_hurt", global_position)
 	elif shield_hit > 0:
 		Sfx.play("player_shield_hit", global_position)
+	_try_drop_decoy()
 	# Schild net leeg geraakt (was er nog iets, nu 0): eigen waarschuwingsgeluid.
 	if shield_hit > 0 and stats.current_shield <= 0:
 		Sfx.play_ui("shield_down")
@@ -907,3 +930,62 @@ func save_live_run_state_to_disk() -> void:
 	run_data["player_vy"] = velocity.y
 	run_data["player_rot"] = global_rotation
 	SaveSystem.write_json(full_path, run_data)
+
+
+# ---------------------------------------------------------------- lokdoel en boeggolf (Daan, 6 dec)
+
+## Lokdoel (skill_decoy): word je geraakt en is de cooldown voorbij, dan valt er een lokdoel.
+## Zonder de skill is decoy_health 0 en gebeurt er niets. Waarden uit de mijlpalen (zie decoy.gd).
+var _decoy_cooldown_left: float = 0.0
+
+func _try_drop_decoy() -> void:
+	if _decoy_cooldown_left > 0.0 or _stat("decoy_health", 0.0) <= 0.0:
+		return
+	_decoy_cooldown_left = clampf(_stat("decoy_cooldown", 0.0), 1.0, 120.0) if _stat("decoy_cooldown", 0.0) > 0.0 else Decoy.DEFAULT_COOLDOWN
+	Decoy.spawn(self, Callable(self, "_stat"))
+
+
+## Boeggolf (skill_bow_wave, passief): vlieg je snel genoeg, dan duw je vijanden voor je neus opzij
+## (bow_wave_push = kracht); op hogere levels doet dat ook schade (bow_wave_damage, hooguit eens per
+## BOW_HIT_INTERVAL per vijand). Kijkt BOW_TICK keer per seconde, niet elk frame (rekenwerk).
+## Alleen vijanden in de groep "enemies" (dus geen verliefde vijanden of lokdoelen).
+const BOW_TICK := 0.1
+const BOW_MIN_SPEED := 150.0
+const BOW_REACH := 130.0
+const BOW_CONE_DOT := 0.5   # cos 60°: alles binnen 60° van je vliegrichting
+const BOW_HIT_INTERVAL := 0.5
+var _bow_tick_left: float = 0.0
+var _bow_hit_at: Dictionary = {}
+
+func _update_bow_wave(delta: float) -> void:
+	_bow_tick_left -= delta
+	if _bow_tick_left > 0.0:
+		return
+	_bow_tick_left = BOW_TICK
+	var push: float = clampf(_stat("bow_wave_push", 0.0), 0.0, 5000.0)
+	var speed: float = velocity.length()
+	if push <= 0.0 or speed < BOW_MIN_SPEED:
+		return
+	var direction: Vector2 = velocity / speed
+	var damage: float = clampf(_stat("bow_wave_damage", 0.0), 0.0, 10000.0)
+	var now: float = Time.get_ticks_msec() / 1000.0
+	var hit_any: bool = false
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(node) or not node is Node2D or node.is_queued_for_deletion():
+			continue
+		var offset: Vector2 = (node as Node2D).global_position - global_position
+		var distance: float = offset.length()
+		if distance > BOW_REACH or distance < 1.0 or offset.dot(direction) < distance * BOW_CONE_DOT:
+			continue
+		if node.has_method("apply_knockback"):
+			node.apply_knockback(offset / distance * push)
+			hit_any = true
+		var id: int = node.get_instance_id()
+		if damage > 0.0 and node.has_method("take_damage") and now - float(_bow_hit_at.get(id, -99.0)) >= BOW_HIT_INTERVAL:
+			_bow_hit_at[id] = now
+			node.take_damage(roundi(damage), true, offset / distance)
+	if hit_any:
+		Sfx.play("bow_wave", global_position)
+	if _bow_hit_at.size() > 64:
+		_bow_hit_at.clear()  # oude vijanden niet eeuwig onthouden
+

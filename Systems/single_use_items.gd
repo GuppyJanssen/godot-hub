@@ -20,9 +20,16 @@ class_name SingleUseItems
 ##                       Niet in de testkamer/arena (dan blijft het item in het vak).
 ##
 ##   item_invisibility   Sluier: item_duration (8) s onzichtbaar; vijanden en torens zien je niet
-##                       (Player.make_hidden). Het schip is half doorzichtig.
-##   item_flashbang      Flitsgranaat: alle vijanden binnen base_explosion_radius (450) zien je
-##                       item_duration (4) s niet (test_body.blind). Witte flits.
+##                       (Player.make_hidden). Het schip is half doorzichtig. Toch te spotten als een
+##                       vijand dichterbij komt dan item_power (150 px) of vlak nadat je schoot
+##                       (Player.is_hidden_from, Daan 6 dec).
+##   item_flashbang      Flitsgranaat: alle vijanden binnen base_explosion_radius (450) zien
+##                       item_duration (4) s niemand: jou niet en ook andere units niet (test_body.blind).
+##                       Jij ziet zelf even een wit scherm (FLASH_SCREEN_SECONDS, Daan 6 dec).
+##   item_love_potion    Liefdesdrankje: vijanden binnen base_explosion_radius (350) helpen je tot ze
+##                       dood zijn (test_body.charm). Roze flits. Geen gebouwen.
+##   item_boss_jump      Sprongpoort: meteen naar de boss room (Daan, 6 dec). Niet in de testkamer en
+##                       niet als je er al bent. De boss begint altijd weer met volle levens.
 ##   item_cleanse        Zuivering: haalt alle vloeken weg (CurseTeleport.clear_all). Zonder vloek
 ##                       blijft hij in het vak.
 ##
@@ -40,7 +47,10 @@ class_name SingleUseItems
 ##   nu niets kan doen niet verloren gaat.
 
 const HANDLED := ["item_star", "item_repair", "item_shield_charge", "item_energy_cell", "item_event_horizon", "item_home",
-	"item_invisibility", "item_flashbang", "item_cleanse"]
+	"item_invisibility", "item_flashbang", "item_cleanse", "item_love_potion", "item_boss_jump"]
+const DEFAULT_LOVE_RADIUS := 350.0
+## Hoe lang jouw eigen scherm wit is na een flitsgranaat (kort, je moet nog kunnen spelen).
+const FLASH_SCREEN_SECONDS := 1.2
 const DEFAULT_HIDE_SECONDS := 8.0
 const DEFAULT_FLASH_SECONDS := 4.0
 const DEFAULT_FLASH_RADIUS := 450.0
@@ -65,6 +75,9 @@ static func can_use(id: String) -> bool:
 		return RunState.active and not LevelManager.in_test_room and is_instance_valid(Game.active_player)
 	if id == "item_cleanse":
 		return CurseTeleport.any_curse()
+	if id == "item_boss_jump":
+		return RunState.active and not LevelManager.in_test_room and is_instance_valid(Game.active_player) \
+				and LevelManager.current_layer != LevelManager.LAYER_WIDTHS.size() - 1
 	return true
 
 
@@ -91,6 +104,10 @@ static func use(id: String) -> bool:
 			_spawn_event_horizon(player)
 		"item_home":
 			_go_home(player)
+		"item_boss_jump":
+			_travel(player, true)
+		"item_love_potion":
+			_love_potion(player)
 		"item_invisibility":
 			if player.has_method("make_hidden"):
 				player.make_hidden(_duration(id, DEFAULT_HIDE_SECONDS))
@@ -161,13 +178,58 @@ static func _flashbang(player: Node2D) -> void:
 		if is_instance_valid(enemy) and enemy is Node2D and enemy.has_method("blind") \
 				and (enemy as Node2D).global_position.distance_to(player.global_position) <= radius:
 			enemy.blind(seconds)
+	_white_screen(player)
+
+
+## Een wit scherm dat snel wegtrekt (alleen beeld; pauzeert niet).
+static func _white_screen(player: Node2D) -> void:
+	var scene: Node = player.get_tree().current_scene
+	if scene == null:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 90
+	var rect := ColorRect.new()
+	rect.color = Color(1, 1, 1, 0.9)
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(rect)
+	scene.add_child(layer)
+	var tween: Tween = rect.create_tween()
+	tween.tween_property(rect, "color:a", 0.0, FLASH_SCREEN_SECONDS).set_ease(Tween.EASE_IN)
+	tween.tween_callback(layer.queue_free)
+
+
+## Liefdesdrankje: roze flits; vijanden (units, geen gebouwen) in de straal worden je bondgenoot.
+static func _love_potion(player: Node2D) -> void:
+	var radius: float = clampf(Ssot.get_number("item_love_potion", "base_explosion_radius", DEFAULT_LOVE_RADIUS), 50.0, 2000.0)
+	Sfx.play("love_potion", player.global_position)
+	var flash_script: Script = load("res://Entities/Effects/explosion_flash.gd")
+	var scene: Node = player.get_tree().current_scene
+	if flash_script != null and scene != null:
+		var flash := Node2D.new()
+		flash.set_script(flash_script)
+		flash.set("radius", radius)
+		flash.modulate = Color(1.0, 0.45, 0.8)
+		scene.add_child(flash)
+		flash.global_position = player.global_position
+	var count: int = 0
+	for enemy in player.get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(enemy) and enemy is Node2D and enemy.has_method("charm") \
+				and (enemy as Node2D).global_position.distance_to(player.global_position) <= radius:
+			if enemy.charm():
+				count += 1
+	print("ITEM: liefdesdrankje, ", count, " vijanden helpen je nu.")
 
 
 ## Rode laarzen: huidige kamer bewaren en naar de thuisplaneet (ring 0, kamer 0). We komen binnen
 ## als "van boven" (coming_from = up): game_room zet je dan aan de bovenrand en repareert het schip.
 ## Al op de thuisplaneet: naar de boss room (laatste ring), binnenkomen aan de onderrand.
 static func _go_home(player: Node2D) -> void:
-	var to_boss: bool = LevelManager.current_layer == 0
+	_travel(player, LevelManager.current_layer == 0)
+
+
+## Naar de thuisplaneet (to_boss = false) of de boss room (true). Gedeeld door rode laarzen en sprongpoort.
+static func _travel(player: Node2D, to_boss: bool) -> void:
 	var tree: SceneTree = player.get_tree()
 	var current: Node = tree.current_scene
 	if current != null and current.has_method("_save_before_transition"):
@@ -179,5 +241,5 @@ static func _go_home(player: Node2D) -> void:
 	LevelManager.current_room_index = 0
 	LevelManager.set_meta("coming_from", "down" if to_boss else "up")
 	LevelManager.set_meta("player_exit_x", RoomBounds.center().x)
-	print("ITEM: rode laarzen, naar ", "de boss room." if to_boss else "de thuisplaneet.")
+	print("ITEM: teleport naar ", "de boss room." if to_boss else "de thuisplaneet.")
 	tree.call_deferred("change_scene_to_file", ROOM_SCENE)

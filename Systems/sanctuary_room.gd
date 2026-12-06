@@ -1,8 +1,9 @@
 class_name SanctuaryRoom
 ## SanctuaryRoom – de Engelenplaneet: een veilige kamer met een fontein die vloeken opheft (Daan, 6 dec).
 ##
-## - Per driehoek sanctuary_rooms_per_triangle (world, standaard 1) Engelenplaneet. Welke kamer dat
-##   is, komt uit de seed van de run (zelfde seed = zelfde plek). Nooit dezelfde kamer als een winkel.
+## - Per RUN sanctuary_rooms_per_run (world, standaard 1) Engelenplaneet (Daan, 6 dec: één per driehoek
+##   was veel te vaak). Ring en kamer komen uit de seed van de run (zelfde seed = zelfde plek), ergens
+##   tussen de polen. Nooit dezelfde kamer als een winkel.
 ## - Geen facties, geen zwarte/witte gaten of mijnen (NeutralPopulator.is_safe_room), telt als leeg.
 ## - In het midden staat een sci-fi fontein: een lichtzuil boven een zeshoekig platform. Vlieg erdoorheen
 ##   en al je vloeken zijn weg (CurseTeleport.clear_all). Zonder vloek gebeurt er niets.
@@ -13,7 +14,7 @@ class_name SanctuaryRoom
 ##   speler kijkt (area_entered, de speler heeft een Area2D in groep "player").
 ## - Later meer soorten safe rooms (thema's): dan een eigen lijst per thema.
 
-const DEFAULT_PER_TRIANGLE := 1.0
+const DEFAULT_PER_RUN := 1.0
 const BACKGROUND := "res://Sprites Models/Backgrounds/safe_angel.png"
 const FOUNTAIN_RADIUS := 90.0
 
@@ -56,19 +57,18 @@ static func _rooms() -> Dictionary:
 	_cache_seed = RunState.run_seed
 	_cache_triangles = LevelManager.world_triangles
 	_cache = {}
-	var per_triangle: int = clampi(roundi(Ssot.get_number("world", "sanctuary_rooms_per_triangle", DEFAULT_PER_TRIANGLE)), 0, 20)
+	var per_run: int = clampi(roundi(Ssot.get_number("world", "sanctuary_rooms_per_run", DEFAULT_PER_RUN)), 0, 20)
+	var last_ring: int = LevelManager.LAYER_WIDTHS.size() - 1
+	if last_ring < 2:
+		return _cache  # alleen polen: geen plek
 	var shops: Array = ShopRoom.list()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([RunState.run_seed, "sanctuary"])
-	for t in LevelManager.world_triangles:
-		var first_ring: int = t * LevelManager.RINGS_PER_TRIANGLE + 1
-		for n in per_triangle:
-			for attempt in 30:
-				var ring: int = first_ring + rng.randi_range(0, LevelManager.RINGS_PER_TRIANGLE - 1)
-				if ring <= 0 or ring >= LevelManager.LAYER_WIDTHS.size() - 1:
-					continue
-				var spot := Vector2i(ring, rng.randi_range(0, LevelManager.LAYER_WIDTHS[ring] - 1))
-				if not _cache.has(spot) and not shops.has(spot):
-					_cache[spot] = true
-					break
+	for n in per_run:
+		for attempt in 50:
+			var ring: int = rng.randi_range(1, last_ring - 1)
+			var spot := Vector2i(ring, rng.randi_range(0, LevelManager.LAYER_WIDTHS[ring] - 1))
+			if not _cache.has(spot) and not shops.has(spot):
+				_cache[spot] = true
+				break
 	return _cache

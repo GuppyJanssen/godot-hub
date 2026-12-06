@@ -589,7 +589,7 @@ func _watch(delta: float) -> void:
 		return
 	var player: Node2D = Game.active_player
 	if is_instance_valid(player) and not Game.debug_is_invincible \
-			and not (player.has_method("is_hidden") and player.is_hidden()) \
+			and not (player.has_method("is_hidden_from") and player.is_hidden_from(global_position)) \
 			and global_position.distance_to(player.global_position) <= radius and _sees(player.global_position):
 		if not _tower_alarmed:
 			_tower_alarmed = true

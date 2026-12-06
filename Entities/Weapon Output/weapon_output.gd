@@ -269,6 +269,8 @@ func _physics_process(delta: float) -> void:
 func _on_area_entered(area: Area2D) -> void:
 	if not from_enemy or not is_instance_valid(area) or not area.is_in_group("player"):
 		return
+	if shooter_faction == Decoy.ALLY_SIDE:
+		return  # kogel van een lokdoel of verliefde vijand: raakt de speler niet
 	var player: Node = area.get_parent()
 	if not is_instance_valid(player) or _hit_ids.has(player.get_instance_id()):
 		return
@@ -284,6 +286,8 @@ func _on_body_entered(body: Node2D) -> void:
 	if not is_instance_valid(body) or _stuck_to != null or _resting: return
 	# Neutrals (asteroïden, kometen) worden door iedereen geraakt; ze vangen dus ook kogels op.
 	var neutral: bool = body.is_in_group("neutrals")
+	if not from_enemy and body.is_in_group("player_allies"):
+		return  # jouw kogels gaan door je lokdoel en verliefde vijanden heen
 	if from_enemy and not neutral and not TargetPicker.is_hostile_to(shooter_faction, body):
 		return  # vijandkogels gaan door de eigen factie heen (en raken niets zonder factie)
 	if neutral or body.is_in_group("targets") or body.is_in_group("Enemies") or body.is_in_group("enemies"):

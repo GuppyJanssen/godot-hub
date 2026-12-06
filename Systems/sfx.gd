@@ -86,6 +86,9 @@ const CATALOG := {
 	"flashbang": {"voices": 1, "pitch": 0.0},  # flitsgranaat
 	"cleanse": {"voices": 1, "pitch": 0.0},  # vloek opgeheven (Zuivering, fontein Engelenplaneet)
 	"curse_beep": {"vol": -4.0, "voices": 1, "gap": 0.3, "pitch": 0.0},  # vloek Onrust: laatste seconden
+	"decoy_drop": {"voices": 2, "gap": 0.2},  # lokdoel valt uit het schip (skill Lokdoel)
+	"love_potion": {"voices": 1, "pitch": 0.0},  # liefdesdrankje: roze flits
+	"bow_wave": {"vol": -6.0, "voices": 1, "gap": 0.25},  # boeggolf duwt vijanden opzij
 	"grabber_grab": {"voices": 2},
 	"grabber_throw": {"voices": 2},
 	"dash": {"voices": 1},
