@@ -108,6 +108,7 @@ func _build() -> void:
 	_row("Effecten", _slider("sfx_volume"))
 	_row("Schermschudden", _slider("screen_shake"))
 	_row("FPS tonen", _check("show_fps"))
+	_row("Tekstvakken op planeten", _check("show_planet_texts"))
 	_box.add_child(MenuUi.button("Toetsen", func() -> void: _show_page("keys")))
 	_box.add_child(MenuUi.spacer(8))
 	var back: Button = MenuUi.button("Terug", close)

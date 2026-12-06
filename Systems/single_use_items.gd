@@ -5,39 +5,57 @@ class_name SingleUseItems
 ## Chaos en Omkeer hebben hun eigen script (ChaosItem, ReverseItem); de rest staat hier.
 ##
 ## Items (rij-id = SSoT-rij met data_type player_item):
-##   item_star           Nova-ster: tijdelijk onkwetsbaar (zoals de ster van Mario). Het schip
-##                       knippert in regenboogkleuren. Duur: item_duration (standaard 8 s).
-##   item_repair         Reparatiekit: romp (HP) helemaal vol.
-##   item_shield_charge  Schildlading: schild meteen helemaal vol.
-##   item_energy_cell    Energiecel: energy helemaal vol.
+##   item_star           Nova: tijdelijk onkwetsbaar (zoals de ster van Mario). Het schip knippert
+##                       in regenboogkleuren. Duur: item_duration (standaard 8 s).
+##   item_repair         Reparatiekit: item_power deel van je romp (HP) terug (standaard 0.25 = 25%).
+##   item_shield_charge  Schildlading: item_power deel van je schild terug (0.25).
+##   item_energy_cell    Energiecel: item_power deel van je energy terug (0.25).
 ##   item_event_horizon  Event horizon: een klein zwart gat op de plek van het vizier, dat na
 ##                       item_duration (standaard 6 s) weer verdwijnt. Formaat: base_size (0.5).
 ##                       Trekt alles naar binnen, ook jou: niet te dichtbij neerzetten.
+##   item_home           Rode laarzen ("no place like home"): meteen terug naar de thuisplaneet.
+##                       Je komt binnen alsof je van boven terugvliegt, dus het schip wordt daar
+##                       helemaal gerepareerd (zoals altijd op de thuisplaneet). Werkt niet op de
+##                       thuisplaneet zelf en niet in de testkamer/arena (dan blijft het item in het vak).
 ##
-## Nieuw item toevoegen: id in HANDLED en ItemSlots.SINGLE_USE, een tak in use(), een rij in de SSoT
-## (data_type player_item, ingame_name, description, eventueel cost_unlock = te koop in de winkel),
-## een placeholder in Sprites Models/Placeholders/Items/<id>.png en zo nodig een geluid.
+## Nieuw item toevoegen: id in HANDLED en ItemSlots.SINGLE_USE, een tak in use() (en zo nodig in
+## can_use()), een rij in de SSoT (data_type player_item, ingame_name, description, eventueel
+## cost_unlock = te koop in de winkel), een placeholder in Sprites Models/Placeholders/Items/<id>.png
+## en zo nodig een geluid.
 ##
 ## Ontwikkelaarsnotities:
 ## - Alles static, geen autoload. use() doet niets als er geen speler is (bijv. in de skill tree).
 ## - Getallen uit de SSoT met een veilige grens (clampf), zodat een typfout in de sheet niets kapot maakt.
 ## - Het tijdelijke zwarte gat is NIET saveable: verlaat je de kamer, dan is het weg (net als bij
 ##   pauze + Continue). Dat is bewust: het is een effect, geen deel van de kamer.
+## - can_use() wordt gevraagd VOORDAT het item uit het vak gaat (ItemSlots.use), zodat een item dat
+##   nu niets kan doen niet verloren gaat.
 
-const HANDLED := ["item_star", "item_repair", "item_shield_charge", "item_energy_cell", "item_event_horizon"]
+const HANDLED := ["item_star", "item_repair", "item_shield_charge", "item_energy_cell", "item_event_horizon", "item_home"]
 const DEFAULT_STAR_SECONDS := 8.0
 const DEFAULT_HORIZON_SECONDS := 6.0
 const DEFAULT_HORIZON_SIZE := 0.5
+## Reparatiekit, schildlading, energiecel: standaard 25% van de balk (Daan, 6 dec).
+const DEFAULT_RESTORE_FRACTION := 0.25
 ## Het zwarte gat komt minstens zo ver van het schip (pixels), anders zit je er meteen in.
 const HORIZON_MIN_DISTANCE := 320.0
 const BLACK_HOLE_SCENE := "res://Entities/Neutrals/black_hole.tscn"
+const ROOM_SCENE := "res://World/Levels/game_room.tscn"
 
 
 static func handles(id: String) -> bool:
 	return HANDLED.has(id)
 
 
-## Zet het effect in. false = kon niet (geen speler); het item is dan al wel uit het vak.
+## Kan dit item nu iets doen? false = het blijft in het vak (met een foutgeluidje).
+static func can_use(id: String) -> bool:
+	if id == "item_home":
+		return RunState.active and not LevelManager.in_test_room and LevelManager.current_layer != 0 \
+				and is_instance_valid(Game.active_player)
+	return true
+
+
+## Zet het effect in. false = kon niet (geen speler).
 static func use(id: String) -> bool:
 	var player: Node2D = Game.active_player
 	if not is_instance_valid(player):
@@ -48,16 +66,18 @@ static func use(id: String) -> bool:
 			if player.has_method("make_invulnerable"):
 				player.make_invulnerable(_duration(id, DEFAULT_STAR_SECONDS))
 		"item_repair":
-			if player.has_method("refill"):
-				player.refill(true, false, false)
+			if player.has_method("restore"):
+				player.restore(_power(id), 0.0, 0.0)
 		"item_shield_charge":
-			if player.has_method("refill"):
-				player.refill(false, true, false)
+			if player.has_method("restore"):
+				player.restore(0.0, _power(id), 0.0)
 		"item_energy_cell":
-			if player.has_method("refill"):
-				player.refill(false, false, true)
+			if player.has_method("restore"):
+				player.restore(0.0, 0.0, _power(id))
 		"item_event_horizon":
 			_spawn_event_horizon(player)
+		"item_home":
+			_go_home(player)
 		_:
 			return false
 	return true
@@ -65,6 +85,11 @@ static func use(id: String) -> bool:
 
 static func _duration(id: String, fallback: float) -> float:
 	return clampf(Ssot.get_number(id, "item_duration", fallback), 0.5, 60.0)
+
+
+## Hoeveel van de balk terugkomt (0..1). Kolom item_power, leeg = 25%.
+static func _power(id: String) -> float:
+	return clampf(Ssot.get_number(id, "item_power", DEFAULT_RESTORE_FRACTION), 0.0, 1.0)
 
 
 static func _spawn_event_horizon(player: Node2D) -> void:
@@ -96,3 +121,21 @@ static func _spawn_event_horizon(player: Node2D) -> void:
 	tween.tween_interval(seconds)
 	tween.tween_property(hole, "modulate:a", 0.0, 0.5)
 	tween.tween_callback(hole.queue_free)
+
+
+## Rode laarzen: huidige kamer bewaren en naar de thuisplaneet (ring 0, kamer 0). We komen binnen
+## als "van boven" (coming_from = up): game_room zet je dan aan de bovenrand en repareert het schip.
+static func _go_home(player: Node2D) -> void:
+	var tree: SceneTree = player.get_tree()
+	var current: Node = tree.current_scene
+	if current != null and current.has_method("_save_before_transition"):
+		current.call("_save_before_transition")
+	Sfx.play_ui("teleport_home")
+	LevelManager.in_test_room = false
+	LevelManager.in_arena = false
+	LevelManager.current_layer = 0
+	LevelManager.current_room_index = 0
+	LevelManager.set_meta("coming_from", "up")
+	LevelManager.set_meta("player_exit_x", RoomBounds.center().x)
+	print("ITEM: rode laarzen, terug naar de thuisplaneet.")
+	tree.call_deferred("change_scene_to_file", ROOM_SCENE)

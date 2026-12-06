@@ -232,17 +232,15 @@ func is_invulnerable() -> bool:
 	return _invulnerable_left > 0.0
 
 
-## Reparatiekit / schildlading / energiecel: één of meer balken helemaal vol.
-func refill(health: bool, shield: bool, energy: bool) -> void:
+## Reparatiekit / schildlading / energiecel: een deel (0..1) van de balk erbij, nooit boven het maximum.
+## Daan 6 dec: 25% per item (SSoT item_power).
+func restore(health_fraction: float, shield_fraction: float, energy_fraction: float) -> void:
 	if stats == null or _dead:
 		return
 	_refresh_max_stats()
-	if health:
-		stats.current_health = stats.max_health
-	if shield:
-		stats.current_shield = stats.max_shield
-	if energy:
-		stats.current_energy = stats.max_energy
+	stats.current_health = mini(stats.max_health, stats.current_health + roundi(stats.max_health * clampf(health_fraction, 0.0, 1.0)))
+	stats.current_shield = mini(stats.max_shield, stats.current_shield + roundi(stats.max_shield * clampf(shield_fraction, 0.0, 1.0)))
+	stats.current_energy = mini(stats.max_energy, stats.current_energy + roundi(stats.max_energy * clampf(energy_fraction, 0.0, 1.0)))
 	_publish_status()
 
 

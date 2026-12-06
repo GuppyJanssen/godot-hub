@@ -156,8 +156,8 @@ func _update_dashboard() -> void:
 
 	# Speciale kamers (Daan, 6 dec): met één klik erheen om ze te testen.
 	_add_special_rooms()
-	# Eenmalige items: elk item als knop; het komt in het itemvak (vol = het oudste eruit).
-	_add_item_buttons()
+	# Eenmalige items: één knop; elke klik legt het volgende item (alfabetisch) in het itemvak.
+	_add_dashboard_row("Eenmalig item", "In het itemvak (Q / R1)", "Geef: " + ItemSlots.display_name(_next_item_id()), _give_next_item)
 
 	# Wapens: elk wapen uit de SSOT als knop. Het wapen komt naast de speler op de grond te liggen,
 	# zodat je het oppakken en ruilen (alle vier de vakken vol = E) kunt testen.
@@ -295,21 +295,34 @@ func _cycle_view() -> void:
 	_update_dashboard()
 
 
-## Eenmalige items testen (Daan, 6 dec): één knop per item uit ItemSlots.SINGLE_USE.
-func _add_item_buttons() -> void:
-	var header := Label.new()
-	header.text = "--- EENMALIGE ITEMS (in het itemvak, Q / R1) ---"
-	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(header)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	vbox.add_child(grid)
+## Eenmalige items testen (Daan, 6 dec): één knop. Elke klik geeft het item dat op de knop staat en
+## schuift door naar het volgende, alfabetisch op naam (na het laatste weer het eerste).
+var _item_cycle: int = 0
+
+func _sorted_item_ids() -> Array:
+	var ids: Array = []
 	for item_id in ItemSlots.SINGLE_USE:
-		var button := Button.new()
-		button.text = ItemSlots.display_name(str(item_id))
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(_give_slot_item.bind(str(item_id)))
-		grid.add_child(button)
+		if Ssot.has_row(str(item_id)):
+			ids.append(str(item_id))
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		return ItemSlots.display_name(a).naturalnocasecmp_to(ItemSlots.display_name(b)) < 0)
+	return ids
+
+
+func _next_item_id() -> String:
+	var ids: Array = _sorted_item_ids()
+	if ids.is_empty():
+		return ""
+	return str(ids[posmod(_item_cycle, ids.size())])
+
+
+func _give_next_item() -> void:
+	var item_id: String = _next_item_id()
+	if item_id == "":
+		return
+	_give_slot_item(item_id)
+	_item_cycle += 1
+	_update_dashboard()
 
 
 ## Item in het itemvak (vol = het oudste eruit, niet gedropt).
@@ -376,6 +389,7 @@ func _jump_to(layer: int, room: int, test_room: bool, arena: bool) -> void:
 ## Thuisplaneet-, winkel- en boss-tekst weer laten zien (thuis: bij de volgende run of nu terugvliegen).
 func _reset_planet_texts() -> void:
 	StartMessage.reset_seen()
+	GameSettings.set_value("show_planet_texts", true)  # ook als de speler ze permanent had weggeklikt
 	print("F1: planeetteksten worden weer getoond.")
 
 

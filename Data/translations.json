@@ -167,6 +167,14 @@
   "nl": "LOCATIE: Testkamer (terug: omhoog vliegen)",
   "en": "LOCATION: Test room (back: fly up)"
  },
+ "Tekstvakken op planeten": {
+  "nl": "Tekstvakken op planeten",
+  "en": "Text boxes on planets"
+ },
+ "Backspace / vierkantje = nooit meer tekstvakken": {
+  "nl": "Backspace / vierkantje = nooit meer tekstvakken",
+  "en": "Backspace / square = never show text boxes again"
+ },
  "LOCATIE: Thuisplaneet": {
   "nl": "LOCATIE: Thuisplaneet",
   "en": "LOCATION: Home planet"

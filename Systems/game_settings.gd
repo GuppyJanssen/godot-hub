@@ -8,6 +8,8 @@ class_name GameSettings
 ##   master_volume, music_volume, sfx_volume   0..1
 ##   screen_shake   0..1: sterkte van het schermschudden (0 = uit; zie GameCamera)
 ##   show_fps       true/false (FPS linksboven)
+##   show_planet_texts  true/false: tekstvakken op de planeten (thuisplaneet, winkel, boss room).
+##                  false = de speler heeft ze permanent weggeklikt (Daan, 6 dec); terug aan in Instellingen.
 ##   resolution     vensterformaat als "1600x900" (alleen in een venster; "" = zoals het project)
 ##   max_fps        maximum aantal beelden per seconde (0 = onbeperkt; Daan, 6 dec: soms 2000 fps)
 ##   bindings       eigen toetsen, zie KeyBindings
@@ -36,6 +38,7 @@ const DEFAULTS := {
 	"sfx_volume": 0.8,
 	"screen_shake": 1.0,
 	"show_fps": false,
+	"show_planet_texts": true,
 	"resolution": "",
 	"max_fps": 144,
 }

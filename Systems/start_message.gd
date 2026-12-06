@@ -8,6 +8,10 @@ class_name StartMessage
 ## de eerste keer ziet (per save, MetaProgress.planet_texts_seen). Kolommen: PLANET_COLUMNS.
 ## Leeg in de sheet = geen tekstvak voor die planeet.
 ##
+## Permanent wegklikken (Daan, 6 dec): Backspace / Delete of vierkantje op de controller sluit het vak
+## en zet GameSettings "show_planet_texts" uit, voor alle saves. Terug aan: Instellingen >
+## "Tekstvakken op planeten" (of F1 > Planeetteksten opnieuw).
+##
 ## Wegklikken: elke toets, muisknop, controllerknop of tik op het scherm. NIET met Esc/pauze
 ## (ui_cancel: Esc en Start op de controller) en niet met de F-toetsen (F1-menu en debugkaart).
 ##
@@ -47,6 +51,8 @@ const GAP_ABOVE_SHIP := 220.0
 ## Bescherming tegen een hele lap tekst in de sheet.
 const MAX_TEXT_LENGTH := 2000
 const FADE_SECONDS := 0.2
+## Regel onder elk vak: hoe je de tekstvakken voorgoed uitzet (vertaald via Data/translations.json).
+const HIDE_FOREVER_HINT := "Backspace / vierkantje = nooit meer tekstvakken"
 
 ## Welke planeet (sleutel uit PLANET_COLUMNS).
 var planet: String = "home"
@@ -61,7 +67,7 @@ var _hint_label: Label = null
 
 ## Zet het tekstvak boven 'at', als het deze run nog niet getoond is.
 static func show_once(parent: Node, at: Vector2) -> void:
-	if parent == null or bool(RunState.extra.get(SEEN_KEY, false)):
+	if parent == null or bool(RunState.extra.get(SEEN_KEY, false)) or not texts_enabled():
 		return
 	if Ssot.get_number(SETTINGS_ROW, "start_text_first_run_only", 0.0) >= 1.0 and _load_meta().start_text_seen:
 		return
@@ -71,11 +77,16 @@ static func show_once(parent: Node, at: Vector2) -> void:
 
 ## Tekstvak van de winkelplaneet of de boss room: alleen de eerste keer in deze save.
 static func show_for_planet(parent: Node, at: Vector2, which: String) -> void:
-	if parent == null or which == "home" or not PLANET_COLUMNS.has(which):
+	if parent == null or which == "home" or not PLANET_COLUMNS.has(which) or not texts_enabled():
 		return
 	if _load_meta().planet_texts_seen.has(which) or parent.get_node_or_null("StartMessage") != null:
 		return
 	_spawn(parent, at, which)
+
+
+## Staan de tekstvakken aan? (Instellingen; uit = permanent weggeklikt.)
+static func texts_enabled() -> bool:
+	return bool(GameSettings.get_value("show_planet_texts"))
 
 
 static func _spawn(parent: Node, at: Vector2, which: String) -> void:
@@ -124,11 +135,11 @@ func _ready() -> void:
 	box.add_child(_text_label)
 
 	_hint = _read_text("start_text_hint", DEFAULT_HINT)
-	if _hint != "" or _pages.size() > 1:
-		_hint_label = Label.new()
-		_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_hint_label.modulate = Color(1, 1, 1, 0.6)
-		box.add_child(_hint_label)
+	# Altijd een hintregel: daarin staat ook hoe je de tekstvakken voorgoed uitzet.
+	_hint_label = Label.new()
+	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_label.modulate = Color(1, 1, 1, 0.6)
+	box.add_child(_hint_label)
 	await _show_page(0)
 
 
@@ -139,7 +150,7 @@ func _show_page(index: int) -> void:
 	_text_label.text = _pages[_page] if not _pages.is_empty() else ""
 	if _hint_label != null:
 		var counter: String = "%d/%d" % [_page + 1, _pages.size()] if _pages.size() > 1 else ""
-		_hint_label.text = (_hint + "   " + counter).strip_edges()
+		_hint_label.text = (_hint + "   " + counter).strip_edges() + "\n" + tr(HIDE_FOREVER_HINT)
 	_panel.visible = false
 	_panel.reset_size()
 	await get_tree().process_frame
@@ -198,14 +209,34 @@ func _input(event: InputEvent) -> void:
 	if _closing or not _is_dismiss_event(event):
 		return
 	get_viewport().set_input_as_handled()
+	if _is_hide_forever_event(event):
+		# Permanent weg (voor alle saves): instelling uit, dit vak sluiten.
+		GameSettings.set_value("show_planet_texts", false)
+		_close()
+		return
 	if _page < _pages.size() - 1:
 		_show_page(_page + 1)
 		return
+	_close()
+
+
+## Vak dichtdoen (vervagen) en onthouden dat deze tekst gezien is.
+func _close() -> void:
 	_closing = true
 	_mark_seen()
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "modulate:a", 0.0, FADE_SECONDS)
 	tween.tween_callback(queue_free)
+
+
+## Backspace / Delete (toetsenbord) of vierkantje (controller) = nooit meer tekstvakken.
+func _is_hide_forever_event(event: InputEvent) -> bool:
+	var key_event: InputEventKey = event as InputEventKey
+	if key_event != null:
+		var key: Key = key_event.physical_keycode if key_event.physical_keycode != KEY_NONE else key_event.keycode
+		return key == KEY_BACKSPACE or key == KEY_DELETE
+	var pad: InputEventJoypadButton = event as InputEventJoypadButton
+	return pad != null and pad.button_index == JOY_BUTTON_X
 
 
 ## Elke ingedrukte toets/knop/tik, behalve Esc/pauze (ui_cancel) en de F-toetsen (debug).

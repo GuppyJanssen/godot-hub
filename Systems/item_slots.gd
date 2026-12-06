@@ -7,7 +7,7 @@ class_name ItemSlots
 ##
 ## Welke items eenmalig zijn: SINGLE_USE (rij-id → wat het doet). item_chaos (skill tree herschikken),
 ## item_reverse (procenten omdraaien) en sinds 6 dec de items in SingleUseItems (ster, reparatie,
-## schildlading, energiecel, event horizon). Nieuwe eenmalige items: hier toevoegen + een
+## schildlading, energiecel, event horizon, rode laarzen). Nieuwe eenmalige items: hier toevoegen + een
 ## rij met data_type player_item in de SSoT + een plaatje in Placeholders/Items/<id>.png.
 ##
 ## SSoT, rij world (leeg = standaard):
@@ -25,7 +25,7 @@ class_name ItemSlots
 const EXTRA_KEY := "item_slots"
 const DEFAULT_SLOT_COUNT := 1
 const MAX_SLOT_COUNT := 4
-const SINGLE_USE := ["item_chaos", "item_reverse", "item_star", "item_repair", "item_shield_charge", "item_energy_cell", "item_event_horizon"]
+const SINGLE_USE := ["item_chaos", "item_reverse", "item_star", "item_repair", "item_shield_charge", "item_energy_cell", "item_event_horizon", "item_home"]
 
 ## Telt op bij elke wijziging, zodat de HUD weet wanneer hij moet hertekenen.
 static var _revision: int = 0
@@ -100,6 +100,10 @@ static func use(index: int = -1) -> bool:
 	if index < 0 or index >= list.size() or str(list[index]) == "":
 		return false
 	var id: String = str(list[index])
+	# Kan het nu niets doen (bijv. rode laarzen op de thuisplaneet)? Dan blijft het in het vak.
+	if SingleUseItems.handles(id) and not SingleUseItems.can_use(id):
+		Sfx.play_ui("ui_error")
+		return false
 	list[index] = ""
 	_store(list)
 	Sfx.play_ui("item_use")
