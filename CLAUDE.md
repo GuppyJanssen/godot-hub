@@ -348,3 +348,8 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   de sheet; standaard aan voor organic heavy met "light").
 - **Overig:** chevrons klein rechtsboven (RankBadge.CORNER), winkelvakken 330 px, rode rand om wrakstukken.
 - **Valkuil:** int / int geeft een Godot-waarschuwing; schrijf `int(a / float(b))`.
+- **6 dec (2), d43b0e8:** wapens uit de skill tree (`WeaponUnlocks.is_unlocked`) kosten nooit energy, ook de alt fire
+  niet (`current_weapon_stats.from_skill_tree`). Ionenwolk zonder rand, plaatje nearest en niet gedraaid.
+  `Player.shield_regen_blocked()` + `ShieldBlockFx` (rode bliksem om de ShieldBar). Gealarmeerde blinde units
+  (spores) vallen alleen doorgegeven doelen aan (`_nearest_told_target`); units met ogen geven rivalen ook door
+  tijdens de jacht. Scout trekt alleen terug naar een fabriek zonder gevaar ertussen (`_safe_factory`).
