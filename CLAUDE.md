@@ -399,3 +399,15 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - **SSoT:** 350 kolommen (nieuw: planet_text_shop AL, planet_text_boss AM, item_duration HJ; alles daarna 2-3 letters
   opgeschoven, base_accuracy = JO, cost_unlock = LF, base_size = IT), 173 regels (rijen 172-176: de nieuwe items).
 
+## Toegevoegd op 6 december 2026 (6)
+
+- **Rode laarzen** (item_home, "no place like home"): `SingleUseItems._go_home` bewaart de kamer en gaat naar ring 0
+  met coming_from = up (aan de bovenrand, schip gerepareerd). `SingleUseItems.can_use`: niet op de thuisplaneet en niet in
+  de testkamer; dan blijft het item in het vak (ItemSlots.use vraagt can_use vóór het weghalen). Geluid `teleport_home`.
+- **Reparatiekit / Schildlading / Energiecel** geven `item_power` (nieuwe SSoT-kolom HK, na item_duration; 0.25) van de balk
+  terug via `Player.restore(hp, schild, energy)` (was: helemaal vol).
+- **Tekstvakken permanent wegklikken:** in een StartMessage-vak Backspace/Delete of vierkantje = GameSettings
+  `show_planet_texts` uit (alle saves). Instellingen > "Tekstvakken op planeten" en F1 > Planeetteksten opnieuw zetten het terug.
+- **F1:** één knop "Eenmalig item" die bij elke klik het volgende item (alfabetisch op naam) in het itemvak legt.
+- **SSoT:** 351 kolommen (cost_unlock nu LG), 174 regels (rij 177 = item_home). CSV tab heeft 5 lege reservekolommen erbij.
+
