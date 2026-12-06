@@ -86,6 +86,9 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 | curse_beep | Vloek Onrust: piep elke seconde vlak voor de teleport | P | ja |
 | flashbang | Flitsgranaat | P | ja |
 | cleanse | Vloek opgeheven (Zuivering, fontein Engelenplaneet) | P | ja |
+| decoy_drop | Lokdoel valt uit het schip | P | ja |
+| love_potion | Liefdesdrankje (roze flits) | P | ja |
+| bow_wave | Boeggolf duwt vijanden opzij | P | ja |
 | grabber_grab / grabber_throw | Grijper | – | nee |
 | dash | Dash/boost (later) | – | nee |
 

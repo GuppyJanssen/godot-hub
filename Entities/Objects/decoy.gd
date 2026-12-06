@@ -70,6 +70,7 @@ static func spawn(player: Node2D, stat_reader: Callable) -> void:
 	d.mode = clampi(roundi(float(stat_reader.call("decoy_mode", 0.0))), 0, 2)
 	d.blast = clampf(float(stat_reader.call("decoy_blast", 0.0)), 0.0, 100000.0)
 	d._life = clampf(life if life > 0.0 else DEFAULT_LIFETIME, 2.0, 120.0)
+	d.position = player.global_position  # vóór add_child, zodat _ready (geluid) al op de goede plek is
 	scene.add_child(d)
 	d.global_position = player.global_position
 	print("LOKDOEL: geplaatst (mode ", d.mode, ", levens ", d.max_health, ")")

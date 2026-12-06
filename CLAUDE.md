@@ -425,7 +425,7 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 
 - **Vloek Onrust:** echt willekeurige kamer (ook thuisplaneet en boss room). Opheffen: item **Zuivering** (item_cleanse) of de
   fontein op de **Engelenplaneet** (`Systems/sanctuary_room.gd` SanctuaryRoom + `sanctuary_fountain.gd`): veilige kamer, 1 per
-  driehoek (world/sanctuary_rooms_per_triangle), nooit op een winkelplek, achtergrond `Backgrounds/safe_angel.png`. `CurseTeleport.clear_all`.
+  run (world/sanctuary_rooms_per_run, sinds 6 dec (9); was per driehoek), nooit op een winkelplek, achtergrond `Backgrounds/safe_angel.png`. `CurseTeleport.clear_all`.
 - **Items:** Sluier (item_invisibility, `Player.make_hidden`/`is_hidden`: test_body._can_see en torens zien je niet) en
   Flitsgranaat (item_flashbang, `test_body.blind`, straal base_explosion_radius).
 - **Alarm vergeten:** test_body `_unseen` loopt op zolang een gealarmeerde unit de speler niet ziet; bij world/alarm_forget_time
@@ -433,6 +433,29 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - **Tweelingen:** fabriek maakt met kans world/factory_twin_chance (0.015) meteen een tweede unit (eindige voorraad +1).
 - **Easter eggs** (`Systems/easter_egg_flyby.gd`): Roadster, Laika, Spoetnik drijven soms (world/easter_egg_chance 0.03) over de
   achtergrond van een gewone kamer. Plaatjes in `Placeholders/EasterEggs/`.
-- **SSoT:** 356 kolommen (factory_twin_chance BM, sanctuary_rooms_per_triangle BT, alarm_forget_time DL, easter_egg_chance EW;
+- **SSoT:** 356 kolommen (factory_twin_chance BM, sanctuary_rooms_per_run BT, alarm_forget_time DL, easter_egg_chance EW;
   cost_unlock nu LL), 178 regels (rij 179-181: item_invisibility, item_flashbang, item_cleanse).
+
+## Toegevoegd op 6 december 2026 (9) (9fbef3e)
+
+- **Engelenplaneet:** 1 per run (`SanctuaryRoom._rooms`, world/sanctuary_rooms_per_run), willekeurige ring tussen de polen.
+- **Sluier:** `Player.is_hidden_from(pos)`: toch te zien binnen item_power van item_invisibility (150 px) en
+  HIDDEN_SHOT_REVEAL (1 s, nog geen kolom) na een schot. test_body._can_see en torens gebruiken dit.
+- **Flitsgranaat:** verblinde units kiezen ook geen andere units als doel (`_update_unit_target`); de speler krijgt
+  FLASH_SCREEN_SECONDS (1,2 s) een wit scherm (`SingleUseItems._white_screen`).
+- **Lokdoel** (skill_decoy, voorlopig skill): `Entities/Objects/decoy.gd` (Decoy). Player._try_drop_decoy bij elke treffer
+  (cooldown). Stats uit de mijlpalen: decoy_health, decoy_mode (0 lokken, 1 kamikaze, 2 schieten met jouw wapen +
+  ontploffen bij weinig leven), decoy_blast, decoy_cooldown, decoy_lifetime. Groepen targets, player_allies, decoys;
+  faction "player" (`Decoy.ALLY_SIDE`). Vijanden kiezen het dichtstbijzijnde lokdoel (`Decoy.nearest_lure`) en zien de
+  speler niet zolang er een is (`test_body._lure_active`).
+- **Liefdesdrankje** (item_love_potion): `test_body.charm()`: faction "player", uit enemies/saveable, in player_allies,
+  roze. Volgt de speler (CHARM_FOLLOW_DISTANCE), valt facties aan. Kogels met shooter_faction "player" raken de speler
+  niet; spelerkogels en botsingen gaan door player_allies heen (weapon_output, Player hitbox).
+- **Boeggolf** (skill_bow_wave, passief): `Player._update_bow_wave`, stats bow_wave_push en bow_wave_damage (mijlpalen),
+  BOW_MIN_SPEED 150, BOW_REACH 130, kegel 60°. Alleen vijanden, nog geen kogels.
+- **Sprongpoort** (item_boss_jump): `SingleUseItems._travel(player, true)` (gedeeld met de rode laarzen).
+- **Boss (besloten):** elke keer dat je de boss room binnenkomt begint de boss met volle levens.
+- **Geluiden:** decoy_drop, love_potion, bow_wave (placeholders). Plaatjes: Items/item_love_potion.png, item_boss_jump.png;
+  het lokdoel tekent zichzelf.
+- **SSoT:** 356 kolommen, 182 regels (rij 182-185: skill_decoy, skill_bow_wave, item_love_potion, item_boss_jump).
 
