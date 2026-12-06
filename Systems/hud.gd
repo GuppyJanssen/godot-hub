@@ -29,6 +29,9 @@ var _save_sys: SaveSystem = null
 func _ready() -> void:
 	layer = 100
 	visible = true
+	# Rode bliksem om de schildbalk als het schild niet kan opladen (ionenwolk; Daan, 6 dec).
+	if is_instance_valid(shield_bar):
+		shield_bar.add_child(ShieldBlockFx.new())
 	
 	if currency_container:
 		currency_container.mouse_filter = Control.MOUSE_FILTER_IGNORE

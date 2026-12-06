@@ -15,6 +15,8 @@ class_name IonCloud
 ## - Niet saveable: komt elke keer uit de seed (zoals het zwarte gat). Positie drijft vanaf de
 ##   seed-plek; na terugkomen begint hij weer daar.
 ## - Uiterlijk: Placeholders/Neutral/ion_cloud.png als die er is, anders zachte cirkels met vonkjes.
+##   Sinds 6 dec (Daan): geen rand meer, en het plaatje wordt scherp (nearest) vergroot zonder te draaien,
+##   zodat de pixel-art niet wazig wordt. Vonkjes groeien mee met de wolk.
 
 const ROW := "neutral_ion_cloud"
 const BASE_RADIUS := 120.0
@@ -38,10 +40,11 @@ func radius() -> float:
 func _ready() -> void:
 	add_to_group("ion_clouds")
 	z_index = 20  # over schepen heen: je ziet dat je erin zit
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # pixel-art scherp vergroten
 	var path: String = PlaceholderArt.placeholder_path("Neutral", "ion_cloud")
 	if path != "":
 		_texture = load(path) as Texture2D
-	for i in 7:
+	for i in clampi(roundi(7.0 * size), 7, 40):
 		_sparks.append(Vector2.from_angle(randf() * TAU) * radius() * sqrt(randf()) * 0.8)
 
 
@@ -72,7 +75,7 @@ func _draw() -> void:
 	if _texture != null:
 		var side: float = maxf(1.0, maxf(_texture.get_width(), _texture.get_height()))
 		var k: float = r * 2.0 / side
-		draw_set_transform(Vector2.ZERO, _time * 0.05, Vector2(k, k))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
 		draw_texture(_texture, -Vector2(_texture.get_size()) * 0.5, Color(1, 1, 1, 0.8))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
@@ -84,6 +87,5 @@ func _draw() -> void:
 		var on: float = sin(_time * 5.0 + i * 1.7)
 		if on > 0.85:
 			var p: Vector2 = _sparks[i]
-			var q: Vector2 = p + Vector2.from_angle(i * 2.3 + _time) * 14.0
+			var q: Vector2 = p + Vector2.from_angle(i * 2.3 + _time) * 14.0 * maxf(1.0, size * 0.5)
 			draw_line(p, q, Color(0.75, 0.9, 1.0, 0.9), 2.0)
-	draw_arc(Vector2.ZERO, r, 0.0, TAU, 64, Color(0.5, 0.75, 1.0, 0.25), 2.0)

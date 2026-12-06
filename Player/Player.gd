@@ -58,6 +58,9 @@ var _health_accumulator: float = 0.0
 var _energy_accumulator: float = 0.0
 var _shield_energy_debt: float = 0.0
 var _shot_energy_debt: float = 0.0
+## Loopt af na block_shield_regen (de ionenwolk roept dat elke frame aan). Alleen voor de HUD.
+var _shield_blocked_left: float = 0.0
+const SHIELD_BLOCK_SHOW := 0.15
 var _dead: bool = false
 var camera: GameCamera = null
 ## Het vizier; draaien en de camera volgen dit punt in plaats van de muis op het scherm.
@@ -235,6 +238,7 @@ func _on_run_points_changed(_skill_id: String, _total: float) -> void:
 func _physics_process(delta: float) -> void:
 	if not is_inside_tree() or get_tree() == null or get_tree().paused or _dead:
 		return
+	_shield_blocked_left = maxf(0.0, _shield_blocked_left - delta)
 
 	# 1. Draaien naar de muis, met de draaisnelheid uit de SSOT.
 	var turn_speed: float = _stat("rotation_speed", 10.0)
@@ -455,7 +459,11 @@ func _load_weapon_stats(weapon_key: String) -> void:
 		push_warning("PLAYER: wapen '%s' staat niet in de SSOT; terug naar het startwapen." % weapon_key)
 		weapon_key = RunState.STARTER_WEAPON
 	var w: SsotWeapon = SsotWeapon.from_ssot(weapon_key, true)
+	# Een wapen uit de skill tree (vrijgespeeld, of het pistool) kost nooit energy, ook de alt fire niet
+	# (Daan, 6 dec). Een gevonden wapen dat je nog niet vrijspeelde kost wel energy (energy_cost_per_dps).
+	var from_tree: bool = WeaponUnlocks.is_unlocked(weapon_key, SaveSystem.new().get_loaded_meta_progress())
 	current_weapon_stats = {
+		"from_skill_tree": from_tree,
 		"damage": w.damage,
 		"base_fire_rate": w.fire_interval,
 		"weapon_range": w.weapon_range,
@@ -466,7 +474,7 @@ func _load_weapon_stats(weapon_key: String) -> void:
 		"muzzle_count": w.muzzle_count,
 		"bullet_spread": w.spread_degrees,
 		"damage_type": w.damage_type,
-		"energy_per_shot": w.energy_per_shot(),
+		"energy_per_shot": 0.0 if from_tree else w.energy_per_shot(),
 		"pierce_count": w.pierce_count,
 		"bounce_count": w.bounce_count,
 		"knockback_force": w.knockback_force,
@@ -612,8 +620,8 @@ func alt_fire_cooldown() -> float:
 func spend_weapon_energy(amount: float) -> bool:
 	if stats == null:
 		return false
-	if amount <= 0.0 or Game.debug_is_invincible:
-		return true
+	if amount <= 0.0 or Game.debug_is_invincible or bool(current_weapon_stats.get("from_skill_tree", false)):
+		return true  # wapen uit de skill tree: geen energy (ook de alt fire niet)
 	if stats.current_energy <= 0:
 		return false
 	_shot_energy_debt += amount
@@ -675,6 +683,12 @@ func add_energy_fraction(fraction: float) -> int:
 ## Ionenwolk (IonCloud): zolang dit elk frame wordt aangeroepen, laadt het schild niet op.
 func block_shield_regen() -> void:
 	_shield_delay_left = maxf(_shield_delay_left, 0.1)
+	_shield_blocked_left = SHIELD_BLOCK_SHOW
+
+
+## Kan het schild nu niet opladen door iets van buiten (ionenwolk)? Voor de rode bliksem in de HUD.
+func shield_regen_blocked() -> bool:
+	return _shield_blocked_left > 0.0
 
 
 func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2.ZERO) -> bool:

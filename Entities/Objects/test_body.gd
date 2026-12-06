@@ -186,6 +186,8 @@ var _retreating: bool = false
 var _escort_rest: float = 0.0
 var _escort_spawn_left: float = 0.0
 var _since_hit: float = 999.0
+var _escort_dangers: Array = []
+var _escort_home: Node2D = null
 
 # Levens van de oude testvijanden zonder factie (test_body_type 1 en 2, uit de oude Master-CSV).
 const LEGACY_TEST_HEALTH := {1: 50, 2: 80}
@@ -551,10 +553,17 @@ func _update_unit_target(player: Node2D) -> void:
 		# of gebouw van een andere factie dichterbij dan de speler (er vliegt er een tussen), dan valt hij
 		# die aan. Zit de speler ertussen (dichterbij), dan blijft de speler het doel.
 		var to_player: float = global_position.distance_to(player.global_position)
-		# Alarm geldt ook voor de vijand (Daan, 6 dec): een gealarmeerde unit (ook een blinde spore) weet
-		# dat er gevochten wordt en valt aan wat het dichtst bij is, de speler of een andere factie.
-		var search: float = maxf(_rival_radius(), to_player) if alerted else _rival_radius()
-		var rival: Node2D = TargetPicker.pick(self, faction, _attack_damage_type(), search)
+		var rival: Node2D = TargetPicker.pick(self, faction, _attack_damage_type(), _rival_radius())
+		if rival != null and scan_radius > 0.0:
+			# Zelf gezien (scout, toren ...): doorgeven aan de factie, ook tijdens de jacht op de speler.
+			_share_unit_left -= SIGHT_CHECK_SECONDS
+			if _share_unit_left <= 0.0:
+				_share_unit_left = SHARE_INTERVAL
+				_broadcast(rival)
+		# Alarm geldt ook voor de vijand (Daan, 6 dec), maar een blinde unit (spore) ziet zelf niets:
+		# hij valt alleen aan wat zijn factiegenoten met ogen (scouts, torens) doorgaven.
+		if rival == null and alerted:
+			rival = _nearest_told_target()
 		if rival != null and global_position.distance_to(rival.global_position) < to_player:
 			_unit_target = rival
 		else:
@@ -939,6 +948,8 @@ func _update_escort(player: Node2D, delta: float) -> bool:
 	if _escort_check_left <= 0.0:
 		_escort_check_left = ESCORT_CHECK_SECONDS
 		_escort_count = _count_escort()
+		_escort_dangers = _find_dangers(player)
+		_escort_home = _safe_factory(_escort_dangers)
 		if _escort_count == 0:
 			_retreating = true
 		elif _escort_count >= _escort_min:
@@ -946,15 +957,18 @@ func _update_escort(player: Node2D, delta: float) -> bool:
 	if not _retreating:
 		_escort_rest = 0.0
 		return false
-	# Gevaar: de speler als hij dichtbij is (binnen kijkafstand, of 400 voor een blinde unit).
-	var danger_range: float = scan_radius if scan_radius > 0.0 else 400.0
-	var danger_near: bool = is_instance_valid(player) and global_position.distance_to(player.global_position) < danger_range
+	# Gevaar: de speler en vijandige units dichtbij (elke ESCORT_CHECK_SECONDS opnieuw bepaald).
+	# Weg van het gevaar, en naar een eigen fabriek alleen als er geen gevaar tussen of achter zit
+	# (Daan, 6 dec: ligt de fabriek achter de speler of een vijand, dan niet die kant op).
+	var danger_near: bool = not _escort_dangers.is_empty()
 	var wanted: Vector2 = Vector2.ZERO
-	var home: Node2D = _own_factory()
+	var home: Node2D = _escort_home if is_instance_valid(_escort_home) else null
 	if home != null and global_position.distance_to(home.global_position) > ESCORT_HOME_REACHED:
 		wanted = (home.global_position - global_position).normalized()
-	if danger_near:
-		wanted += (global_position - player.global_position).normalized() * 1.5
+	for danger in _escort_dangers:
+		var away: Vector2 = global_position - (danger as Vector2)
+		if away.length_squared() > 1.0:
+			wanted += away.normalized() * 1.5
 	_steer(wanted.normalized() * movement_speed if wanted != Vector2.ZERO else Vector2.ZERO, 1.0, delta)
 	# Rust: niet geraakt en geen speler dichtbij. Dan langzaam escorte maken.
 	if danger_near or _since_hit < _escort_rest_needed:
@@ -983,14 +997,47 @@ func _count_escort() -> int:
 	return count
 
 
-## De dichtstbijzijnde eigen fabriek die nog staat, of null.
-func _own_factory() -> Node2D:
+## Plekken van gevaar in de buurt: de speler en units/gebouwen van andere facties binnen kijkafstand
+## (of 400 voor een blinde unit).
+func _find_dangers(player: Node2D) -> Array:
+	var out: Array = []
+	var reach: float = scan_radius if scan_radius > 0.0 else 400.0
+	var reach_sq: float = reach * reach
+	if is_instance_valid(player) and global_position.distance_squared_to(player.global_position) < reach_sq:
+		out.append(player.global_position)
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if node == self or not is_instance_valid(node) or not node is Node2D or node.is_queued_for_deletion():
+			continue
+		if not TargetPicker.is_hostile_to(faction, node):
+			continue
+		if global_position.distance_squared_to(node.global_position) < reach_sq:
+			out.append(node.global_position)
+			if out.size() >= 8:
+				break
+	return out
+
+
+## Gevaar ligt "in de weg" als het binnen deze hoek van de richting naar de fabriek ligt en dichterbij is
+## dan de fabriek zelf (of er net achter). Gedrag, geen balans.
+const ESCORT_BLOCK_ANGLE := 1.0  # ~57 graden naar elke kant
+
+## De dichtstbijzijnde eigen fabriek die nog staat en waar geen gevaar tussen of vlak achter zit, of null.
+func _safe_factory(dangers: Array) -> Node2D:
 	var best: Node2D = null
 	var best_d: float = INF
 	for node in get_tree().get_nodes_in_group("factories"):
 		if not is_instance_valid(node) or not node is EnemySpawner or node.is_destroyed:
 			continue
 		if node.get("faction") != faction:
+			continue
+		var to_home: Vector2 = node.global_position - global_position
+		var blocked: bool = false
+		for danger in dangers:
+			var to_danger: Vector2 = (danger as Vector2) - global_position
+			if to_danger.length() < to_home.length() + 200.0 and absf(to_home.angle_to(to_danger)) < ESCORT_BLOCK_ANGLE:
+				blocked = true
+				break
+		if blocked:
 			continue
 		var d: float = global_position.distance_squared_to(node.global_position)
 		if d < best_d:
