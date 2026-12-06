@@ -25,10 +25,11 @@ static func uses_weapon(faction: String, unit_type: String) -> bool:
 	return faction != "" and EnemyStats.value(faction, unit_type, "uses_weapon", 0.0) > 0.0
 
 
-## Kiest een willekeurig wapen uit de pool van de factie. "" als de pool leeg is.
-static func pick_weapon(faction: String) -> String:
+## Kiest een willekeurig wapen uit de pool. Eerst de eigen vijand-rij (enemy_<factie>_<type>, bijv. de
+## Apex-grunt met orb bombs; Daan 6 dec), dan de factie, dan het type. "" als de pool leeg is.
+static func pick_weapon(faction: String, unit_type: String = "") -> String:
 	var pool: Array = []
-	for part in Ssot.get_text(EnemyStats.faction_row(faction), "weapon_pool", "").split("/"):
+	for part in EnemyStats.text(faction, unit_type, "weapon_pool", "").split("/"):
 		var id: String = part.strip_edges()
 		if id == "":
 			continue
@@ -76,15 +77,17 @@ static func fire(shooter: Node2D, weapon: SsotWeapon, target_pos: Vector2, muzzl
 	for i in maxi(1, weapon.bullets_per_shot):
 		var bullet = scene.instantiate()
 		bullet.from_enemy = true
+		bullet.weapon_id = weapon.id  # eigen kogelvorm (raket) ook bij vijanden
 		if "faction" in shooter:
 			bullet.shooter_faction = str(shooter.faction)
 		bullet.damage = weapon.damage
 		bullet.size_scale = weapon.size
-		bullet.speed = weapon.projectile_speed
+		bullet.speed = weapon.projectile_speed * (randf_range(0.65, 1.15) if weapon.is_spray else 1.0)
 		bullet.damage_type = weapon.damage_type
 		bullet.range_override = weapon.weapon_range
 		bullet.pierce_left = weapon.pierce_count
 		bullet.bounce_left = weapon.bounce_count
+		bullet.bounce_damage_multiplier = weapon.bounce_damage_multiplier
 		bullet.knockback_force = weapon.knockback_force
 		bullet.explosion_damage = weapon.explosion_damage
 		bullet.explosion_radius = weapon.explosion_radius

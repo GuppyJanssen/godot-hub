@@ -73,6 +73,7 @@ func _ready() -> void:
 	_push_radius = maxf(1.0, Ssot.get_number(ROW, "neutral_pull_radius", DEFAULT_PUSH_RADIUS) * size)
 	_push_strength = maxf(0.0, Ssot.get_number(ROW, "neutral_pull_strength", DEFAULT_PUSH_STRENGTH) * size)
 	_swirl = clampf(Ssot.get_number(ROW, "neutral_swirl", DEFAULT_SWIRL), 0.0, 3.0)
+	DropShadow.add_dark_zone(self, CORE_RADIUS * size * VISUAL_REACH * 0.5)  # geen schaduwen boven het gat
 	_build_visual()
 	Sfx.attach_loop("white_hole_loop", self)
 
@@ -131,7 +132,10 @@ func _repel(node: Node2D, delta: float) -> void:
 	var dist: float = away.length()
 	if dist > _push_radius or dist < 0.001:
 		return
-	var accel: float = _push_strength * (1.0 - dist / _push_radius)
+	# Dichtbij het midden een veel sterkere tegenstroom (Daan, 6 dec): je kunt er niet op blijven staan
+	# en wordt er met een draai hard vanaf geslingerd. Zelfde verloop als het zwarte gat.
+	var closeness: float = 1.0 - dist / _push_radius
+	var accel: float = _push_strength * (closeness + BlackHole.INNER_BOOST * pow(closeness, 4.0))
 	var dir: Vector2 = away / dist
 	var push: Vector2 = (dir + dir.orthogonal() * _swirl) * accel * delta
 	if node.is_in_group("projectiles"):

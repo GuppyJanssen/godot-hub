@@ -53,8 +53,21 @@ func show_wheel(modules: bool = false) -> void:
 	_timer = SHOW_SECONDS
 
 
+## Plek van het wiel (Daan, 6 dec): nooit meer over het schip heen. Wapens linksonder, modules
+## rechtsonder (boven het itemvak, dat ook rechtsonder staat).
+const CORNER_MARGIN := Vector2(30.0, 30.0)
+const ITEM_SLOT_CLEARANCE := 130.0
+
+func _wheel_center() -> Vector2:
+	var screen: Vector2 = _root.get_viewport_rect().size
+	var half: Vector2 = Vector2(RADIUS + SLOT_SIZE.x * 0.5, RADIUS + SLOT_SIZE.y * 0.5)
+	if _show_modules:
+		return Vector2(screen.x - CORNER_MARGIN.x - half.x, screen.y - CORNER_MARGIN.y - half.y - ITEM_SLOT_CLEARANCE)
+	return Vector2(CORNER_MARGIN.x + half.x, screen.y - CORNER_MARGIN.y - half.y)
+
+
 func refresh() -> void:
-	var center: Vector2 = _root.get_viewport_rect().size / 2.0
+	var center: Vector2 = _wheel_center()
 	for slot in _panels.size():
 		var panel: Panel = _panels[slot]
 		var slots: Array = RunState.module_slots if _show_modules else RunState.weapon_slots

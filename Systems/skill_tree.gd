@@ -134,8 +134,9 @@ func _build_tree() -> void:
 		push_warning("SKILL TREE: geen skills (data_type upgrade_skill) in de SSOT gevonden.")
 		return
 	# Ringen per tier (Daan, 29 nov): tier 1, deuren 1, tier 2, deuren 2, tier 3.
-	_parents = SkillTreeLayout.build_tiered_parents(ids, current_meta.tree_seed)
-	var positions: Dictionary = SkillTreeLayout.build_positions(_parents, current_meta.tree_seed)
+	var layout: Dictionary = SkillTreeLayout.build_tree(ids, current_meta.tree_seed)
+	_parents = layout["parents"]
+	var positions: Dictionary = layout["positions"]
 
 	# Eerst de lijnen, zodat ze achter de cirkels liggen.
 	var lines_layer := Node2D.new()
@@ -195,14 +196,18 @@ func update_skill_tree_visuals() -> void:
 		return
 	_refresh_loadout()
 	var vision_range: int = _vision_range()
-	var on_path: Dictionary = _ancestors_of_discovered()
+	var on_path: Dictionary = _ancestors_of_owned()
 
 	for skill_id in _nodes:
 		var node: SkillTreeNode = _nodes[skill_id]
 		var parent_id: String = _parents.get(skill_id, "")
 		var is_root: bool = parent_id == ""
-		var discovered: bool = is_root or _is_discovered(skill_id)
-		var visible_now: bool = discovered or on_path.has(skill_id) or _ancestor_discovered_within(skill_id, vision_range)
+		# Zicht (Daan, 6 dec): je ziet alleen wat NU binnen je zichtbereik ligt, gerekend vanaf skills
+		# met punten (en het midden). Een skill die je ooit kocht maar die door verval buiten je zicht
+		# valt, wordt weer een donker vakje met "?" tot je hem weer kunt zien.
+		var in_view: bool = is_root or _level_of(skill_id) > 0 or _viewpoint_within(skill_id, vision_range)
+		var discovered: bool = (is_root or _is_discovered(skill_id)) and in_view
+		var visible_now: bool = in_view or on_path.has(skill_id)
 		# Daan (28 nov): punten zetten kan als de skill vrijgespeeld is en binnen je zichtbereik ligt.
 		# Daan (29 nov): ook een voorouder binnen je zichtbereik moet NU punten hebben (de root ook);
 		# zonder punten in de root kun je dus niets erachter kopen of vrijspelen.
@@ -222,14 +227,14 @@ func update_skill_tree_visuals() -> void:
 			line.default_color = node.kind_color.darkened(0.2) if discovered else Color(0.35, 0.35, 0.38, 0.8)
 
 
-## Alle voorouders van skills die je ooit kocht (Daan, 6 dec). Na een nieuwe indeling (pistool als root,
-## chaos-item) kan een gekochte skill een parent krijgen die je nog nooit had. Zonder dit stond hij als
-## losse boom in beeld en vroeg hij om een skill die je niet zag. Nu zie je de weg ernaartoe (als zwarte
-## vakjes met een slotje waar je nog niet kunt kopen).
-func _ancestors_of_discovered() -> Dictionary:
+## Alle voorouders van skills die NU punten hebben: de weg ernaartoe blijft in beeld (als donkere
+## vakjes als je ze niet kunt zien), zodat er nooit een losse tak zonder verbinding staat.
+func _ancestors_of_owned() -> Dictionary:
 	var out: Dictionary = {}
-	for skill_id in current_meta.discovered_skills:
-		var current: String = _parents.get(str(skill_id), "")
+	for skill_id in _nodes:
+		if _level_of(skill_id) <= 0:
+			continue
+		var current: String = _parents.get(skill_id, "")
 		var guard: int = 0
 		while current != "" and not out.has(current) and guard < 64:
 			out[current] = true
@@ -238,12 +243,13 @@ func _ancestors_of_discovered() -> Dictionary:
 	return out
 
 
-## Is een voorouder binnen 'steps' stappen ooit gekocht? Dan zie je deze skill als zwart vakje.
-func _ancestor_discovered_within(skill_id: String, steps: int) -> bool:
+## Ligt er binnen 'steps' stappen omhoog een plek waar je vanaf kijkt: het midden of een skill met
+## NU punten? Dan zie je deze skill (Daan, 6 dec: "ooit gekocht" telt niet meer).
+func _viewpoint_within(skill_id: String, steps: int) -> bool:
 	var current: String = _parents.get(skill_id, "")
 	var step: int = 1
 	while current != "" and step <= steps:
-		if _parents.get(current, "") == "" or _is_discovered(current):
+		if _parents.get(current, "") == "" or _level_of(current) > 0:
 			return true
 		current = _parents.get(current, "")
 		step += 1

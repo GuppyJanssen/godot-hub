@@ -68,12 +68,12 @@ func _build_ui() -> void:
 	tree_button.grab_focus()
 
 
-func _label(text: String, size: int, color: Color) -> Label:
+func _label(text: String, font_size: int, color: Color) -> Label:
 	var lbl := Label.new()
 	lbl.text = text
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.add_theme_font_size_override("font_size", size)
+	lbl.add_theme_font_size_override("font_size", font_size)
 	lbl.add_theme_color_override("font_color", color)
 	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	lbl.add_theme_constant_override("outline_size", 6)
@@ -94,7 +94,7 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 func _stats_text() -> String:
 	var seconds: int = maxi(0, int(float(_summary.get("seconds", 0.0))))
 	var diff: int = clampi(int(_summary.get("difficulty", 1)), 0, DIFFICULTY_NAMES.size() - 1)
-	return tr("Tijd: %d:%02d   ·   Ring: %d   ·   %s") % [seconds / 60, seconds % 60,
+	return tr("Tijd: %d:%02d   ·   Ring: %d   ·   %s") % [floori(seconds / 60.0), seconds % 60,
 			int(_summary.get("ring", 0)), DIFFICULTY_NAMES[diff]]
 
 

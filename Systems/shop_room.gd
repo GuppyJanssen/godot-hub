@@ -26,7 +26,7 @@ class_name ShopRoom
 const BUILT_KEY := "shop_built"
 const DEFAULTS := {
 	"shop_rooms_per_triangle": 1.0,
-	"shop_slots": 4.0,
+	"shop_slots": 5.0,
 	"shop_rare_slots": 1.0,
 	"shop_price_factor": 0.2,
 	"shop_item_chance": 0.3,
@@ -35,7 +35,7 @@ const DEFAULT_MODULE_PRICE := "olrite 15"
 ## Afstand tussen de vakken (pixels, alleen indeling).
 ## Indeling (Daan, 6 dec): de gewone vakken in een veelhoek rond het midden (4 = vierkant, 5 = vijfhoek
 ## ...), het zeldzaamste in het hart. Alleen indeling, geen balans.
-const RING_RADIUS := 340.0
+const RING_RADIUS := 390.0  # Daan 6 dec: meer ruimte tussen de vakken (vijfhoek, shop_slots 5)
 ## Meer dan één zeldzaam vak: in een klein kringetje in het midden.
 const RARE_RADIUS := 110.0
 const MAX_SLOTS := 10
@@ -106,7 +106,7 @@ static func _add_sign(parent: Node) -> void:
 	board.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	board.add_theme_font_size_override("font_size", 48)
 	board.size = Vector2(600, 70)
-	board.position = RoomBounds.size() / 2.0 + Vector2(-300, -RING_RADIUS - 150.0)
+	board.position = RoomBounds.size() / 2.0 + Vector2(-300, -RING_RADIUS - 110.0)
 	parent.add_child(board)
 	GameCamera.fit_world_label(board)
 

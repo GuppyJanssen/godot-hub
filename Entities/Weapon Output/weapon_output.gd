@@ -39,6 +39,8 @@ var homing_target: Node2D = null
 var homing_turn_speed: float = 0.0
 var pierce_left: int = 0
 var bounce_left: int = 0
+## Schade × dit getal bij elke stuit (rand of doel). Zie SsotWeapon.bounce_damage_multiplier.
+var bounce_damage_multiplier: float = 1.0
 var knockback_force: float = 0.0
 var explosion_damage: float = 0.0
 var explosion_radius: float = 0.0
@@ -65,6 +67,8 @@ var aim_compensate: bool = false
 const ROCKET_ACCEL := 1.5
 ## Healthbalkje boven een projectiel met levens (altijd zichtbaar sinds 6 dec; uiterlijk, geen balans).
 const HEALTH_BAR_WIDTH := 22.0
+## Een eigen kogelplaatje (raket) is iets hoger dan een gewone kogel, anders is hij te klein.
+const OWN_SPRITE_HEIGHT_FACTOR := 1.6
 const HEALTH_BAR_HEIGHT := 3.0
 ## Vermenigvuldiger tegen schilden (sticky orb bomb = anti-schild). 1 = normaal.
 var shield_break: float = 1.0
@@ -231,7 +235,7 @@ func _physics_process(delta: float) -> void:
 	if projectile_health > 0.0:
 		if _projectile_max_health <= 0.0:
 			_projectile_max_health = projectile_health
-		queue_redraw()  # balkje blijft recht als de raket draait
+		_update_health_bar()
 	var move_amount: float = speed * delta
 	# Richting zonder schaal: transform.x is zo lang als de schaal van de kogel (base_size). Een kleine
 	# kogel (pistool 0,5) vloog daardoor half zo snel en kwam maar tot de helft van zijn bereik.
@@ -253,6 +257,7 @@ func _physics_process(delta: float) -> void:
 		if bounced:
 			global_position = pos
 			bounce_left -= 1
+			damage *= bounce_damage_multiplier
 			_hit_ids.clear()  # na een stuit tegen de rand mag hij vijanden opnieuw raken
 	
 	# Bereik-controle: ruim de kogel op als zijn bereik op is (een explosieve kogel ontploft dan).
@@ -334,6 +339,7 @@ func _after_hit(target: Node2D) -> void:
 		pierce_left -= 1
 	elif bounce_left > 0:
 		bounce_left -= 1
+		damage *= bounce_damage_multiplier
 		# Na een stuit mag de kogel eerdere doelen opnieuw raken (heen en weer tussen twee vijanden);
 		# alleen het doel waar hij net vanaf stuit niet, anders raakt hij het meteen nog eens.
 		_hit_ids = {target.get_instance_id(): true}
@@ -406,12 +412,16 @@ func _apply_type_sprite() -> void:
 		return
 	if not has_meta("base_texture_height") and sprite.texture != null:
 		set_meta("base_texture_height", float(sprite.texture.get_height()) * sprite.scale.y)
-	var first: String = DamageCalc.types_of(damage_type)[0]
-	var texture: Texture2D = _texture_for(first)
+	# Eigen kogelvorm per wapen (Daan, 6 dec: de raket moet een raketje zijn, geen grote kogel):
+	# Sprites Models/Placeholders/Bullets/<wapen zonder weapon_>.png. Die gaat voor de damage-type-kleur.
+	var own: String = PlaceholderArt.placeholder_path("Bullets", weapon_id.trim_prefix("weapon_")) if weapon_id.is_valid_identifier() else ""
+	var texture: Texture2D = PlaceholderArt.load_texture(own) if own != "" else _texture_for(DamageCalc.types_of(damage_type)[0])
 	if texture == null or texture == sprite.texture:
 		return
 	sprite.texture = texture
 	var target: float = float(get_meta("base_texture_height", texture.get_height()))
+	if own != "":
+		target *= OWN_SPRITE_HEIGHT_FACTOR
 	var k: float = target / maxf(1.0, float(texture.get_height()))
 	sprite.scale = Vector2(k, k)
 
@@ -532,14 +542,29 @@ func _check_bullet_contacts() -> void:
 			return
 
 
-func _draw() -> void:
-	# Healthbalkje altijd bij een projectiel met levens (Daan, 6 dec: hij zag het niet); draait niet mee.
-	if _projectile_max_health <= 0.0 or projectile_health <= 0.0:
-		return
-	draw_set_transform(Vector2(0.0, -14.0).rotated(-global_rotation) / maxf(scale.x, 0.05), -global_rotation, Vector2.ONE / maxf(scale.x, 0.05))
-	var w: float = HEALTH_BAR_WIDTH
-	draw_rect(Rect2(-w / 2.0, 0.0, w, HEALTH_BAR_HEIGHT), Color(0.1, 0.1, 0.1, 0.8))
-	draw_rect(Rect2(-w / 2.0, 0.0, w * clampf(projectile_health / _projectile_max_health, 0.0, 1.0), HEALTH_BAR_HEIGHT), Color(1.0, 0.35, 0.3, 0.95))
+## Healthbalkje bij een projectiel met levens (raket, orb bomb). Tweede versie (Daan, 6 dec: nog steeds
+## niet te zien): een los node (top_level) boven de kogel, zodat de sprite er niet overheen tekent en
+## draaien/schaal van de kogel niet meetellen.
+var _hp_bar: _HealthBar = null
+
+func _update_health_bar() -> void:
+	if _hp_bar == null:
+		_hp_bar = _HealthBar.new()
+		_hp_bar.top_level = true
+		_hp_bar.z_index = 60
+		add_child(_hp_bar)
+	_hp_bar.global_position = global_position + Vector2(0.0, -16.0)
+	_hp_bar.fraction = clampf(projectile_health / maxf(_projectile_max_health, 0.001), 0.0, 1.0)
+	_hp_bar.queue_redraw()
+
+
+class _HealthBar extends Node2D:
+	var fraction: float = 1.0
+
+	func _draw() -> void:
+		var w: float = 22.0
+		draw_rect(Rect2(-w / 2.0, 0.0, w, 3.0), Color(0.1, 0.1, 0.1, 0.8))
+		draw_rect(Rect2(-w / 2.0, 0.0, w * fraction, 3.0), Color(1.0, 0.35, 0.3, 0.95))
 
 
 ## Alt fire "detonate": nu ontploffen. Alleen kogels met een explosie; geeft true als het lukte.
@@ -575,6 +600,7 @@ func get_run_state() -> Dictionary:
 		"type": damage_type,
 		"pierce": pierce_left,
 		"bounce": bounce_left,
+		"bounce_mult": bounce_damage_multiplier,
 		"knockback": knockback_force,
 		"explosion_damage": explosion_damage,
 		"explosion_radius": explosion_radius,
@@ -604,6 +630,7 @@ func apply_run_state(data: Dictionary) -> void:
 	traveled_distance = float(data.get("traveled", traveled_distance))
 	pierce_left = maxi(0, SaveSystem._safe_int(data.get("pierce", 0)))
 	bounce_left = maxi(0, SaveSystem._safe_int(data.get("bounce", 0)))
+	bounce_damage_multiplier = clampf(SaveSystem._safe_float(data.get("bounce_mult", 1.0)), 0.1, 10.0)
 	knockback_force = maxf(0.0, SaveSystem._safe_float(data.get("knockback", 0.0)))
 	explosion_damage = maxf(0.0, SaveSystem._safe_float(data.get("explosion_damage", 0.0)))
 	explosion_radius = maxf(0.0, SaveSystem._safe_float(data.get("explosion_radius", 0.0)))

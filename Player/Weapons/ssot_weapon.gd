@@ -33,6 +33,10 @@ var full_auto: bool = false
 ## base_bullet_spread = halve breedte van de waaier (graden), base_knockback_force = duwkracht,
 ## base_fire_range = hoe ver, base_bullet_speed = hoe snel de golf gaat. Burst en lopen tellen niet.
 var is_push: bool = false
+## weapon_type "spray" (zuursproeier, Daan 6 dec): full-auto en elke kogel een willekeurig druppeltje
+## binnen de spreiding, met wat verschil in snelheid, bereik en grootte. Zo is het een brede nevel van
+## kleine druppels in plaats van een rij kogels. Accuracy telt niet (een nevel mikt niet).
+var is_spray: bool = false
 ## Duwgolf tegen kogels (alleen via skills/milestones, geen eigen kolom op de wapenrij):
 ## bullet_push 0..1 = hoe sterk vijandkogels worden afgeremd/weggeduwd (1 = helemaal terug),
 ## bullet_push_cooldown = seconden voordat een golf weer kogels kan wegduwen.
@@ -40,6 +44,9 @@ var bullet_push: float = 0.0
 var bullet_push_cooldown: float = 0.0
 var pierce_count: int = 0
 var bounce_count: int = 0
+## Schade × dit getal bij elke stuit (kolom bounce_damage_multiplier, 1 = gelijk; stuiterbal 1.75,
+## Daan 6 dec: elke stuit flink meer schade). Een vermenigvuldiger, geen _modifier-procent.
+var bounce_damage_multiplier: float = 1.0
 var knockback_force: float = 0.0
 var recoil_force: float = 0.0
 var explosion_damage: float = 0.0
@@ -83,6 +90,7 @@ static func from_ssot(weapon_id: String, for_player: bool = true, rank_bonuses: 
 	w.projectile_speed = _stat(weapon_id, "bullet_speed", 700.0, for_player)
 	w.pierce_count = roundi(_stat(weapon_id, "pierce_count", 0.0, for_player))
 	w.bounce_count = roundi(_stat(weapon_id, "bounce_count", 0.0, for_player))
+	w.bounce_damage_multiplier = clampf(Ssot.get_number(weapon_id, "bounce_damage_multiplier", 1.0), 0.1, 10.0)
 	w.knockback_force = _stat(weapon_id, "knockback_force", 0.0, for_player)
 	w.recoil_force = _stat(weapon_id, "recoil_force", 0.0, for_player)
 	w.explosion_damage = maxf(0.0, _stat(weapon_id, "explosion_damage", 0.0, for_player))
@@ -95,8 +103,9 @@ static func from_ssot(weapon_id: String, for_player: bool = true, rank_bonuses: 
 	# Spreiding telt skills mee: zo kan een accuracy-skill hem later kleiner maken.
 	w.spread_degrees = maxf(0.0, _stat(weapon_id, "bullet_spread", 0.0, for_player))
 	var weapon_type: String = Ssot.get_text(weapon_id, "weapon_type", "").strip_edges().to_lower()
-	w.full_auto = weapon_type == "auto"
+	w.full_auto = weapon_type == "auto" or weapon_type == "spray"
 	w.is_push = weapon_type == "push"
+	w.is_spray = weapon_type == "spray"
 	if w.is_push:
 		w.bullets_per_shot = 1
 		w.muzzle_count = 1

@@ -50,6 +50,11 @@ func _ready() -> void:
 	item_slots.name = "ItemSlotHud"
 	add_child(item_slots)
 
+	# Alarmbalkje bovenin (Daan, 6 dec): zichtbaar zolang vijanden in deze kamer alarm hebben.
+	var alarm_bar := AlarmBar.new()
+	alarm_bar.name = "AlarmBar"
+	add_child(alarm_bar)
+
 	_build_resource_rows()
 	_vault_timer = 0.0
 

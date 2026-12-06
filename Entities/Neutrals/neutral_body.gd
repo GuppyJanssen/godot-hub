@@ -106,7 +106,9 @@ var _push_contacts: Dictionary = {}
 ## factie (voor de factie-loot).
 ## Rand om een wrakstuk (alleen uiterlijk).
 const WRECK_OUTLINE_COLOR := Color(1.0, 0.22, 0.18, 0.9)
-const WRECK_OUTLINE_WIDTH := 2.5
+const WRECK_OUTLINE_WIDTH := 2.0
+## Kleur voor de rand-kopieën: boven 1 zodat ook een donker plaatje fel rood wordt.
+const WRECK_OUTLINE_GLOW := Color(3.0, 0.35, 0.3, 0.95)
 var wreck_texture_path: String = ""
 var wreck_region: Rect2 = Rect2()
 var wreck_scale: float = 1.0
@@ -730,14 +732,19 @@ func _draw_wreck() -> void:
 		draw_set_transform(shadow, _angle, Vector2(wreck_scale, wreck_scale))
 		colors.fill(_shadow_color())
 		draw_polygon(_wreck_shape, colors, _wreck_uvs, _wreck_texture)
+	# Rode rand (Daan, 6 dec): meteen duidelijk dat het een wrakstuk is en geen loot. Tweede versie:
+	# de rand volgt de pixels van het plaatje zelf (en niet de hoekige scherf-vorm, die ook over lege
+	# stukken liep). Het stuk wordt eerst 8 keer een beetje verschoven in fel rood getekend, daarna het
+	# stuk zelf eroverheen: wat rood uitsteekt is de rand. Alleen uiterlijk (WRECK_OUTLINE_*).
+	var step: float = WRECK_OUTLINE_WIDTH / maxf(wreck_scale, 0.01)
+	colors.fill(WRECK_OUTLINE_GLOW)
+	for i in 8:
+		var offset: Vector2 = Vector2.from_angle(TAU * i / 8.0) * step
+		draw_set_transform(offset.rotated(_angle) * wreck_scale, _angle, Vector2(wreck_scale, wreck_scale))
+		draw_polygon(_wreck_shape, colors, _wreck_uvs, _wreck_texture)
 	draw_set_transform(Vector2.ZERO, _angle, Vector2(wreck_scale, wreck_scale))
 	colors.fill(wreck_tint)
 	draw_polygon(_wreck_shape, colors, _wreck_uvs, _wreck_texture)
-	# Rode rand (Daan, 6 dec): meteen duidelijk dat het een wrakstuk is en geen loot. Testen of het
-	# goed leest; alleen uiterlijk (WRECK_OUTLINE_*).
-	var edge: PackedVector2Array = _wreck_shape.duplicate()
-	edge.append(_wreck_shape[0])
-	draw_polyline(edge, WRECK_OUTLINE_COLOR, WRECK_OUTLINE_WIDTH / maxf(wreck_scale, 0.01), true)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

@@ -238,6 +238,10 @@ func is_hidden() -> bool:
 ## Sluier (Daan, 6 dec): ben je vanaf 'from' te zien? Ook onzichtbaar word je gespot als een vijand
 ## dichterbij komt dan item_power van item_invisibility (pixels, standaard 150), of kort nadat je
 ## geschoten hebt (HIDDEN_SHOT_REVEAL seconden; nog geen kolom). Niet onzichtbaar = altijd te zien.
+## Nevelwapen (weapon_type "spray"): verschil per druppel (factor op snelheid, bereik, grootte).
+const SPRAY_SPEED_RANGE := Vector2(0.65, 1.15)
+const SPRAY_RANGE_RANGE := Vector2(0.7, 1.1)
+const SPRAY_SIZE_RANGE := Vector2(0.6, 1.1)
 const HIDDEN_REVEAL_DISTANCE := 150.0
 const HIDDEN_SHOT_REVEAL := 1.0
 var _reveal_left: float = 0.0
@@ -561,10 +565,12 @@ func _load_weapon_stats(weapon_key: String) -> void:
 		"energy_per_shot": 0.0 if from_tree else w.energy_per_shot(),
 		"pierce_count": w.pierce_count,
 		"bounce_count": w.bounce_count,
+		"bounce_damage_multiplier": w.bounce_damage_multiplier,
 		"knockback_force": w.knockback_force,
 		"explosion_damage": w.explosion_damage,
 		"explosion_radius": w.explosion_radius,
 		"is_push": 1.0 if w.is_push else 0.0,
+		"is_spray": 1.0 if w.is_spray else 0.0,
 		"bullet_push": w.bullet_push,
 		"bullet_push_cooldown": w.bullet_push_cooldown,
 		"homing_turn": w.homing_turn,
@@ -621,6 +627,7 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 	# een willekeurige afwijking binnen de spreiding van het wapen. player_base base_accuracy + de skill
 	# Precisie (base_accuracy per level). Een waaier (shotgun) blijft een waaier.
 	var accuracy: float = clampf(_stat("accuracy", DEFAULT_ACCURACY), 0.0, 1.0)
+	var is_spray: bool = float(current_weapon_stats.get("is_spray", 0.0)) == 1.0
 	for shot in range(bullets_to_spawn * muzzles):
 		var i: int = shot % bullets_to_spawn
 		var m: int = floori(float(shot) / bullets_to_spawn)
@@ -628,23 +635,33 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 		var bullet = weapon_output_scene.instantiate()
 
 		var final_spread: float = 0.0
-		if bullets_to_spawn > 1:
+		var spray_speed: float = 1.0
+		var spray_range: float = 1.0
+		var spray_size: float = 1.0
+		if is_spray:
+			# Nevel: elk druppeltje ergens binnen de spreiding, iets sneller/trager, verder/korter, groter/kleiner.
+			final_spread = randf_range(-spread_rad, spread_rad)
+			spray_speed = randf_range(SPRAY_SPEED_RANGE.x, SPRAY_SPEED_RANGE.y)
+			spray_range = randf_range(SPRAY_RANGE_RANGE.x, SPRAY_RANGE_RANGE.y)
+			spray_size = randf_range(SPRAY_SIZE_RANGE.x, SPRAY_SIZE_RANGE.y)
+		elif bullets_to_spawn > 1:
 			# Meerdere kogels: een waaier over de hele spreiding.
 			final_spread = lerpf(-spread_rad, spread_rad, float(i) / float(bullets_to_spawn - 1))
 		elif spread_rad > 0.0 and randf() >= accuracy:
 			final_spread = randf_range(-spread_rad, spread_rad)
 
 		# Vóór add_child, want de kogel rekent in _ready verder.
-		bullet.speed = float(current_weapon_stats.get("bullet_speed", bullet.speed)) * speed_mult
+		bullet.speed = float(current_weapon_stats.get("bullet_speed", bullet.speed)) * speed_mult * spray_speed
 		bullet.weapon_id = Game.active_weapon_key
 		# De gekozen scheepsmodule kan per kogel een element toevoegen (ShipModules.roll).
 		bullet.damage_type = ShipModules.roll(str(current_weapon_stats.get("damage_type", "")))
-		bullet.size_scale = float(current_weapon_stats.get("size_multiplier", 1.0)) * size_mult
+		bullet.size_scale = float(current_weapon_stats.get("size_multiplier", 1.0)) * size_mult * spray_size
 		bullet.damage = dmg
 		var base_range: float = float(current_weapon_stats.get("weapon_range", -1.0))
-		bullet.range_override = base_range * range_mult if base_range > 0.0 else base_range
+		bullet.range_override = base_range * range_mult * spray_range if base_range > 0.0 else base_range
 		bullet.pierce_left = int(current_weapon_stats.get("pierce_count", 0))
 		bullet.bounce_left = int(current_weapon_stats.get("bounce_count", 0))
+		bullet.bounce_damage_multiplier = float(current_weapon_stats.get("bounce_damage_multiplier", 1.0))
 		bullet.knockback_force = float(current_weapon_stats.get("knockback_force", 0.0))
 		bullet.explosion_damage = float(current_weapon_stats.get("explosion_damage", 0.0))
 		bullet.explosion_radius = float(current_weapon_stats.get("explosion_radius", 0.0))
@@ -988,4 +1005,3 @@ func _update_bow_wave(delta: float) -> void:
 		Sfx.play("bow_wave", global_position)
 	if _bow_hit_at.size() > 64:
 		_bow_hit_at.clear()  # oude vijanden niet eeuwig onthouden
-

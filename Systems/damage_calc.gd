@@ -164,7 +164,7 @@ static func armor_factor(target: Node, bullet_direction: Vector2) -> float:
 	return 1.0
 
 
-## Ketst deze kogel af? Alleen op de voorkant, met kans armor_ricochet_chance.
+## Ketst deze kogel af? Alleen op de voorkant (bij gebouwen: rondom), met kans armor_ricochet_chance.
 static func ricochets(target: Node, bullet_direction: Vector2) -> bool:
 	if _armor_side(target, bullet_direction) != 1:
 		return false
@@ -180,6 +180,10 @@ static func _armor_side(target: Node, bullet_direction: Vector2) -> int:
 		return 0
 	if _armor_value(target, "armor_front_factor", -1.0) < 0.0 or bullet_direction == Vector2.ZERO:
 		return 0
+	# Gebouwen hebben geen voor- of achterkant: pantser en afketsen rondom (Daan, 6 dec: Apex-gebouwen
+	# ketsten maar aan één kant af).
+	if "building_type" in target and not "unit_type" in target:
+		return 1
 	var half: float = deg_to_rad(clampf(_armor_value(target, "armor_front_angle", 60.0), 0.0, 90.0))
 	var facing: Vector2 = Vector2.from_angle((target as Node2D).global_rotation)
 	# De kogel komt van voren als hij tegen de neus in vliegt.

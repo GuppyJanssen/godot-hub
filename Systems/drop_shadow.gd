@@ -81,8 +81,32 @@ static func _build_mask(texture: Texture2D) -> Image:
 
 
 ## Hoe sterk een schaduw op deze plek is (0 = geen oppervlak eronder, 1 = helemaal).
+## Plekken zonder schaduw (Daan, 6 dec): boven een zwart of wit gat hoort geen schaduw, ook als het
+## gat voor een planeet ligt. Het gat meldt zich hier aan met zijn zichtbare straal.
+static var _dark_zones: Array = []
+
+static func add_dark_zone(node: Node2D, radius: float) -> void:
+	if is_instance_valid(node) and radius > 0.0:
+		node.set_meta("dark_zone_radius", radius)
+		_dark_zones.append(node)
+
+
+static func _in_dark_zone(world_pos: Vector2) -> bool:
+	for i in range(_dark_zones.size() - 1, -1, -1):
+		var zone: Variant = _dark_zones[i]
+		if not is_instance_valid(zone) or not (zone as Node2D).is_inside_tree():
+			_dark_zones.remove_at(i)  # gat weg (andere kamer): opruimen
+			continue
+		var node: Node2D = zone as Node2D
+		if node.global_position.distance_to(world_pos) <= float(node.get_meta("dark_zone_radius", 0.0)):
+			return true
+	return false
+
+
 static func surface_at(world_pos: Vector2) -> float:
 	if _mask == null:
+		return 0.0
+	if _in_dark_zone(world_pos):
 		return 0.0
 	var uv: Vector2 = (world_pos - _mask_rect.position) / _mask_rect.size
 	if uv.x < 0.0 or uv.y < 0.0 or uv.x >= 1.0 or uv.y >= 1.0:

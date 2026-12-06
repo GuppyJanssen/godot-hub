@@ -34,6 +34,8 @@ const SWIRL_SPEED := 4.5
 
 var size: float = 1.0
 var ghost: bool = false
+## Hoeveel sterker de trek vlak bij het midden is (bovenop de gewone trek; alleen het verloop).
+const INNER_BOOST := 4.0
 var strength_factor: float = 1.0
 
 var _pull_radius: float = 900.0
@@ -57,6 +59,7 @@ func _ready() -> void:
 	_core = maxf(1.0, Ssot.get_number(ROW, "neutral_core_radius", 60.0) * size)
 	_core_dps = 0.0 if ghost else maxf(0.0, Ssot.get_number(ROW, "base_damage", 40.0) * size)
 	_swirl = clampf(Ssot.get_number(ROW, "neutral_swirl", 0.8), 0.0, 3.0)
+	DropShadow.add_dark_zone(self, _core * VISUAL_REACH * 0.5)  # geen schaduwen boven het gat
 	visible = not ghost
 	if not ghost:
 		Sfx.attach_loop("black_hole_loop", self)  # brom; stopt vanzelf met het gat
@@ -106,11 +109,15 @@ func _pull(node: Node2D, delta: float) -> void:
 	if dist > _pull_radius or dist < 0.001:
 		return
 	var closeness: float = 1.0 - dist / _pull_radius
-	var accel: float = _strength * closeness
+	# Dichtbij het midden veel sterker (Daan, 6 dec): wie in het midden zit komt er niet meer uit.
+	# Aan de rand blijft het zacht (lineair), naar binnen toe komt er INNER_BOOST × closeness⁴ bij.
+	var accel: float = _strength * (closeness + INNER_BOOST * pow(closeness, 4.0))
 	var dir: Vector2 = to_hole / dist
 	var inside: bool = dist < _core and not ghost
-	# Draaikolk: naar binnen plus rond (tegen de klok in, zoals de schijf draait).
-	var push: Vector2 = (dir + dir.orthogonal() * _swirl) * accel * delta
+	# Draaikolk: naar binnen plus rond (tegen de klok in, zoals de schijf draait). Dichtbij het midden
+	# minder rond en meer naar binnen, zodat je er niet alleen omheen geslingerd wordt.
+	var swirl: float = _swirl * (1.0 - closeness * closeness)
+	var push: Vector2 = (dir + dir.orthogonal() * swirl) * accel * delta
 	if inside and (node.is_in_group("projectiles") or node.is_in_group("loot")):
 		node.queue_free()  # in het putje: weg
 		return

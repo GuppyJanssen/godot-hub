@@ -86,7 +86,13 @@ func _build() -> void:
 	lang.item_selected.connect(_on_language)
 	_row("Taal", lang)
 	_row("Volledig scherm", _display_check("fullscreen"))
-	_row("Resolutie (venster)", _resolution_picker())
+	# Resolutie geldt alleen in een venster: in volledig scherm gebruikt het spel de resolutie van het
+	# scherm (Daan, 6 dec: "ik zie geen verschil"). Daarom grijs zolang volledig scherm aan staat.
+	var res_pick: OptionButton = _resolution_picker()
+	res_pick.disabled = bool(_display_value("fullscreen"))
+	if res_pick.disabled:
+		res_pick.tooltip_text = tr("Alleen in een venster (zet Volledig scherm uit)")
+	_row("Resolutie (venster)", res_pick)
 	_row("VSync", _display_check("vsync"))
 	_row("Max FPS", _fps_picker())
 	if _confirm_left > 0.0:
@@ -99,10 +105,6 @@ func _build() -> void:
 		keep_row.add_child(MenuUi.button("Houden", _on_keep))
 		keep_row.add_child(MenuUi.button("Terugzetten", _on_revert))
 		_box.add_child(keep_row)
-	else:
-		var apply_button: Button = MenuUi.button("Toepassen", _on_apply)
-		apply_button.disabled = _pending.is_empty()
-		_box.add_child(apply_button)
 	_row("Volume (alles)", _slider("master_volume"))
 	_row("Muziek", _slider("music_volume"))
 	_row("Effecten", _slider("sfx_volume"))
@@ -111,8 +113,17 @@ func _build() -> void:
 	_row("Tekstvakken op planeten", _check("show_planet_texts"))
 	_box.add_child(MenuUi.button("Toetsen", func() -> void: _show_page("keys")))
 	_box.add_child(MenuUi.spacer(8))
+	# Onderaan: Terug en rechts daarnaast Toepassen (Daan, 6 dec). Tijdens het "Houden?"-aftellen staan
+	# Houden/Terugzetten hierboven en is Toepassen er niet.
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 16)
 	var back: Button = MenuUi.button("Terug", close)
-	_box.add_child(back)
+	bottom.add_child(back)
+	if _confirm_left <= 0.0:
+		var apply_button: Button = MenuUi.button("Toepassen", _on_apply)
+		apply_button.disabled = _pending.is_empty()
+		bottom.add_child(apply_button)
+	_box.add_child(bottom)
 	lang.call_deferred("grab_focus")
 
 

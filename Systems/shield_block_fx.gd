@@ -44,6 +44,12 @@ func _process(delta: float) -> void:
 ## Zigzag langs de vier randen van de balk.
 func _build_lines() -> void:
 	_lines.clear()
+	# De maat van de balk zelf (Daan, 6 dec: de bliksem zat alleen linksboven, want deze node had
+	# nog maat 0). Positie en maat elke keer gelijkzetten met de ouder.
+	var bar: Control = get_parent() as Control
+	if bar != null:
+		position = Vector2.ZERO
+		size = bar.size
 	var r := Rect2(Vector2.ZERO, size).grow(2.0)
 	var corners: Array = [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]
 	var points := PackedVector2Array()

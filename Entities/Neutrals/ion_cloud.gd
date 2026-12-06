@@ -25,6 +25,9 @@ var size: float = 2.0
 var _drift: Vector2 = Vector2.ZERO
 var _time: float = 0.0
 var _texture: Texture2D = null
+## Het zichtbare deel van het plaatje (zonder lege rand), zodat de wolk echt zo groot is als zijn straal
+## (Daan, 6 dec: de wolk leek klein omdat het plaatje veel lege rand heeft).
+var _used: Rect2 = Rect2()
 var _sparks: PackedVector2Array = PackedVector2Array()
 
 
@@ -45,6 +48,15 @@ func _ready() -> void:
 	var path: String = PlaceholderArt.placeholder_path("Neutral", "ion_cloud")
 	if path != "":
 		_texture = load(path) as Texture2D
+		if _texture != null:
+			_used = Rect2(Vector2.ZERO, _texture.get_size())
+			var image: Image = _texture.get_image()
+			if image != null:
+				if image.is_compressed():
+					image.decompress()
+				var used: Rect2i = image.get_used_rect()
+				if used.size.x > 1 and used.size.y > 1:
+					_used = Rect2(used)
 	for i in clampi(roundi(7.0 * size), 7, 40):
 		_sparks.append(Vector2.from_angle(randf() * TAU) * radius() * sqrt(randf()) * 0.8)
 
@@ -74,11 +86,10 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var r: float = radius()
 	if _texture != null:
-		var side: float = maxf(1.0, maxf(_texture.get_width(), _texture.get_height()))
-		var k: float = r * 2.0 / side
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
-		draw_texture(_texture, -Vector2(_texture.get_size()) * 0.5, Color(1, 1, 1, 0.8))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# Het zichtbare deel precies over de hele straal (de langste kant = 2 × straal).
+		var side: float = maxf(1.0, maxf(_used.size.x, _used.size.y))
+		var draw_size: Vector2 = _used.size * (r * 2.0 / side)
+		draw_texture_rect_region(_texture, Rect2(-draw_size * 0.5, draw_size), _used, Color(1, 1, 1, 0.8))
 	else:
 		for i in 4:
 			var f: float = 1.0 - i * 0.22

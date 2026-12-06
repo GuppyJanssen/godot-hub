@@ -69,6 +69,7 @@ var room_key: String = ""
 var room_layer: int = 0
 var room_index: int = 0
 var is_destroyed: bool = false
+var _destruction_done: bool = false
 ## Front: zoveel eigen units mogen er tegelijk leven (als world/front_max_units_per_factory leeg is).
 const DEFAULT_FRONT_MAX_UNITS := 6
 var restored_timer_left: float = 0.0  # resterende tijd tot de volgende vijand, na het laden
@@ -489,7 +490,10 @@ func get_contact_damage() -> float:
 # --- SCHADE OPVANGEN EN PERMANENTE VERNIETIGING ---
 func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZERO) -> void:
 	if is_destroyed or spawner_current_health <= 0: return
-	DamageCalc.take_hit_by(self)  # wie raakte (andere factie) is voor een fabriek niet nodig; opruimen
+	# Wie raakte? Een andere factie markeert zichzelf (DamageCalc.mark_attacker); geen markering = de
+	# speler (of een asteroïde). De speler valt een gebouw aan: de factie slaat alarm (Daan, 6 dec).
+	if DamageCalc.take_hit_by(self) == "":
+		_alarm_from_player_hit()
 	if hit_dir != Vector2.ZERO:
 		last_hit_dir = hit_dir
 	
@@ -505,8 +509,12 @@ func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZER
 		await get_tree().create_timer(0.055, false).timeout
 		sprite.modulate = Color.WHITE
 		
-	if spawner_current_health <= 0:
+	# Alleen de EERSTE keer kapot afhandelen. Bij een shotgun wachten meerdere treffers tegelijk op
+	# hun witte flits (await hierboven); zonder deze controle riep elk daarvan de vernietiging aan en
+	# kwamen er meerdere keren wrakstukken en loot uit één fabriek (Daan, 6 dec).
+	if spawner_current_health <= 0 and not is_destroyed:
 		is_destroyed = true
+		_alarm_from_player_hit()
 		call_deferred("_deferred_destruction")
 
 
@@ -517,6 +525,9 @@ func _deferred_death(_hit_dir: Vector2) -> void:
 
 # GECORRIGEERD: Smijt de spawner direct uit de groepen zodat de barrières direct openvliegen!
 func _deferred_destruction() -> void:
+	if _destruction_done:
+		return  # nooit twee keer (zie take_damage)
+	_destruction_done = true
 	Sfx.play("factory_destroyed", global_position)
 	print("SPAWNER: ", my_id, " is volledig BESCHOTEN en VERNIETIGD!")
 	
@@ -600,6 +611,23 @@ func _watch(delta: float) -> void:
 	var rival: Node2D = TargetPicker.pick(self, faction, "", radius)
 	if rival != null and _sees(rival.global_position):
 		_tell_faction(rival, false)
+
+
+## Het gebouw wordt door de speler geraakt: één keer alarm voor de factie in deze kamer (zelfde
+## manier als een toren die de speler ziet) en de plek van de speler doorgeven.
+var _player_alarm_done: bool = false
+
+func _alarm_from_player_hit() -> void:
+	if _player_alarm_done or passive or faction == "" or not is_inside_tree():
+		return
+	_player_alarm_done = true
+	_tower_alarmed = true
+	Sfx.play("scout_alarm", global_position)
+	RunState.set_room_change(LevelManager.current_layer, LevelManager.current_room_index, "alarm_" + faction, true)
+	_tell_faction(null, true)
+	var player: Node2D = Game.active_player
+	if is_instance_valid(player):
+		_tell_faction(player.global_position, false)
 
 
 ## Bericht (plek van de speler of een vijandige node) naar de eigen factie. alarm = on_alarm aanroepen.

@@ -522,5 +522,17 @@
  "Wil je dit houden? Terug over %d s": {
   "nl": "Wil je dit houden? Terug over %d s",
   "en": "Keep these settings? Reverting in %d s"
+ },
+ "ALARM": {
+  "nl": "ALARM",
+  "en": "ALARM"
+ },
+ "ZOEKEN...": {
+  "nl": "ZOEKEN...",
+  "en": "SEARCHING..."
+ },
+ "Alleen in een venster (zet Volledig scherm uit)": {
+  "nl": "Alleen in een venster (zet Volledig scherm uit)",
+  "en": "Window mode only (turn off Fullscreen)"
  }
 }

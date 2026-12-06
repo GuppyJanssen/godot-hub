@@ -3,7 +3,8 @@ class_name WeaponUnlocks
 ##
 ## Regels:
 ## - Een wapen met een wapen-skill (skill-rij met kolom weapon_id, bijvoorbeeld skill_weapon_shotgun)
-##   mag mee zodra die skill in de skill tree is vrijgespeeld (of ontdekt, of geen vrijspeelprijs heeft).
+##   mag mee zodra die skill in de skill tree is vrijgespeeld (of ontdekt, of geen vrijspeelprijs heeft)
+##   EN nu minstens één punt heeft (verval naar 0 = niet meer mee; Daan 6 dec).
 ## - Een wapen zonder wapen-skill is altijd vrij.
 ## - Het pistool (STARTER_WEAPON) is de root van de skill tree (skill_weapon_pistol, Daan 5 dec): altijd
 ##   vrijgespeeld, je raakt hem nooit kwijt (alleen zijn levels lopen terug). Je mag hem wel thuislaten
@@ -52,8 +53,22 @@ static func is_unlocked(weapon_id: String, meta: MetaProgress) -> bool:
 	var skill_id: String = skills[weapon_id]
 	if meta == null:
 		return false
+	# Het wapen moet NU punten hebben (Daan, 6 dec): een wapen dat ooit gekocht is maar door verval
+	# terug op 0 staat, mag niet meer mee tot je er weer een punt in zet.
+	if skill_level(meta, skill_id) <= 0.0:
+		return false
 	return meta.unlocked_skills.has(skill_id) or meta.discovered_skills.has(skill_id) \
 			or CostText.unlock(skill_id).is_empty()
+
+
+## Het gekochte level van een skill in deze save (0 = niets, ook na verval).
+static func skill_level(meta: MetaProgress, skill_id: String) -> float:
+	if meta == null:
+		return 0.0
+	var entry: Variant = meta.skills_data.get(skill_id, null)
+	if entry is Dictionary:
+		return float((entry as Dictionary).get("level", 0.0))
+	return 0.0
 
 
 ## Alle wapens die je mag meenemen: eerst het startwapen, dan in de volgorde van de sheet.

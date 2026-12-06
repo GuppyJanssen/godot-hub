@@ -370,7 +370,7 @@ func _add_special_rooms() -> void:
 
 
 ## Naar ring 'layer', kamer 'room' (of de testkamer/arena). Werkt alleen tijdens een run.
-func _jump_to(layer: int, room: int, test_room: bool, arena: bool) -> void:
+func _jump_to(ring: int, room: int, test_room: bool, arena: bool) -> void:
 	if not RunState.active:
 		return
 	var current: Node = get_tree().current_scene
@@ -380,7 +380,7 @@ func _jump_to(layer: int, room: int, test_room: bool, arena: bool) -> void:
 		Game.debug_is_invincible = true
 	LevelManager.in_test_room = test_room or arena
 	LevelManager.in_arena = arena
-	LevelManager.current_layer = clampi(layer, 0, LevelManager.LAYER_WIDTHS.size() - 1)
+	LevelManager.current_layer = clampi(ring, 0, LevelManager.LAYER_WIDTHS.size() - 1)
 	LevelManager.current_room_index = clampi(room, 0, maxi(0, LevelManager.LAYER_WIDTHS[LevelManager.current_layer] - 1))
 	print("F1: naar ring ", LevelManager.current_layer, " kamer ", LevelManager.current_room_index,
 		" (testkamer)" if test_room else "", " (arena)" if arena else "")

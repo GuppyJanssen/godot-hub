@@ -290,6 +290,11 @@ func _load_stats() -> void:
 	
 	_load_behavior()
 	_load_weapon()
+	# Wie een wapen draagt (commando) mikt altijd: neus naar zijn doel, ook als zijn factie geen
+	# voorkant heeft en de rest rondtolt (Daan, 6 dec: Vanguard-commando bleef rondjes draaien).
+	if _weapon != null and not faces_player:
+		faces_player = true
+		spin = 0.0
 	
 	# De kleur van de factie over de hele vijand. De witte flits bij een treffer zit op de
 	# sprite zelf, dus die blijft gewoon werken.
@@ -341,7 +346,7 @@ func _load_behavior() -> void:
 # Heeft hij er al een (teruggezet uit de save), dan blijft dat wapen.
 func _load_weapon() -> void:
 	if weapon_id == "" and EnemyGun.uses_weapon(faction, unit_type):
-		weapon_id = EnemyGun.pick_weapon(faction)
+		weapon_id = EnemyGun.pick_weapon(faction, unit_type)
 	if weapon_id != "" and rank < 0:
 		rank = EnemyRank.roll()
 	_weapon = SsotWeapon.from_ssot(weapon_id, false, EnemyRank.bonuses(weapon_id, rank)) if weapon_id != "" else null
@@ -404,6 +409,11 @@ func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 func _chases_player() -> bool:
 	if _charmed or _lure_active():
 		return false  # verliefd, of er ligt een lokdoel: de speler is even vergeten
+	# Sluier (Daan, 6 dec): ook een gealarmeerde vijand weet dan niet waar je bent; hij gaat alleen
+	# nog naar de plekken waar je het laatst gezien bent (_leads).
+	var player: Node2D = Game.active_player
+	if is_instance_valid(player) and player.has_method("is_hidden_from") and player.is_hidden_from(global_position):
+		return false
 	if behavior_searching == "hunt":
 		return _player_in_sight
 	return alerted
@@ -855,12 +865,14 @@ func _physics_process(delta: float) -> void:
 	if _sight_timer <= 0.0:
 		_sight_timer = SIGHT_CHECK_SECONDS
 		_look_around(player)
-		_player_in_sight = behavior_searching == "hunt" and _can_see(player)
+		_player_in_sight = (behavior_searching == "hunt" or alerted) and _can_see(player)
 		if _player_in_sight:
 			_remember_player(player.global_position)
-		elif alerted:
+		elif alerted and scan_radius > 0.0:
+			# Alleen units met ogen vergeten het alarm. Een blinde unit (spore) die je achterna zit
+			# blijft dat doen tot hij kapot is of naar een nieuwe plek wordt geroepen (Daan, 6 dec).
 			_unseen += SIGHT_CHECK_SECONDS
-			if _unseen >= maxf(1.0, Ssot.get_number("world", "alarm_forget_time", DEFAULT_ALARM_FORGET)):
+			if _unseen >= _forget_time():
 				_forget_alarm()
 		_update_unit_target(player)
 	
@@ -911,7 +923,13 @@ func _physics_process(delta: float) -> void:
 					orbit_velocity = (direction * (1.0 - ORBIT_SPIRAL_SIDE) + side * ORBIT_SPIRAL_SIDE).normalized() * movement_speed
 				_steer(orbit_velocity, 1.0, delta)
 			"keep_distance":
+				# Met een wapen: afstand houden binnen het bereik van dat wapen (anders schoot een
+				# zuursproeier nooit: hij bleef verder weg dan zijn bereik). Zonder wapen: kijkafstand.
 				var keep: float = (scan_radius if scan_radius > 0.0 else 400.0) * keep_distance_factor
+				if _weapon != null and not _weapon.is_push:
+					keep = minf(keep, _weapon.weapon_range * 0.85)
+				elif _weapon != null:
+					keep = minf(keep, _weapon.weapon_range * 0.6)
 				var target_velocity: Vector2 = Vector2.ZERO
 				if distance > keep + 40.0 or not _can_see(target):
 					target_velocity = direction * movement_speed       # dichterbij, of terug in zicht
@@ -1220,7 +1238,9 @@ func _can_see(player: Node2D) -> bool:
 		return false
 	if player.has_method("is_hidden_from") and player.is_hidden_from(global_position):
 		return false  # sluier: alleen te zien van dichtbij of net na een schot
-	if _charmed or _lure_active():
+	# Verliefd, of er ligt een lokdoel: de SPELER is even vergeten (andere doelen, zoals het lokdoel
+	# zelf, zien ze gewoon).
+	if player == Game.active_player and (_charmed or _lure_active()):
 		return false
 	if global_position.distance_to(player.global_position) > scan_radius:
 		return false
@@ -1308,6 +1328,20 @@ func _forget_alarm() -> void:
 	_leads.clear()
 	if faction != "":
 		RunState.set_room_change(LevelManager.current_layer, LevelManager.current_room_index, "alarm_" + faction, false)
+
+
+func _forget_time() -> float:
+	return maxf(1.0, Ssot.get_number("world", "alarm_forget_time", DEFAULT_ALARM_FORGET))
+
+
+## Voor de alarmbalk in de HUD: -1 = geen alarm, 1 = ziet je nu (of blinde jager), daartussen = hoe
+## lang het nog duurt voor hij het alarm vergeet (1 = net gezien, bijna 0 = bijna vergeten).
+func alarm_level() -> float:
+	if not alerted or _charmed or passive or current_health <= 0:
+		return -1.0
+	if _player_in_sight or scan_radius <= 0.0:
+		return 1.0
+	return clampf(1.0 - _unseen / _forget_time(), 0.0, 1.0)
 
 
 ## Flashbang: een paar seconden de speler én andere units niet zien (zie _update_unit_target).

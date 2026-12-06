@@ -529,4 +529,6 @@ func _step_button(step: int) -> Button:
 ## Pas na deze klik uitvoeren: skill_tree.gd bouwt het vak opnieuw op, en dat mag niet gebeuren
 ## terwijl Godot nog met de klik op een knopje in dit vak bezig is.
 func _request(action: String) -> void:
-	call_deferred("emit_signal", "action_requested", action)
+	# Uitgesteld uitzenden met een Callable (geen emit_signal-tekst), zodat Godot ziet dat het signaal
+	# gebruikt wordt (anders de waarschuwing "declared but never explicitly used").
+	action_requested.emit.call_deferred(action)

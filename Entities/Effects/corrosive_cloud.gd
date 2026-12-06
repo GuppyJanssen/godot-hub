@@ -136,9 +136,9 @@ func _hurt_everything() -> void:
 		_carry[key] = raw - whole
 		if whole > 0:
 			DamageCalc.mark(victim, damage_type)
-			victim.take_damage(whole, false, Vector2.ZERO)
-			# Zichtbare tik (Daan, 6 dec): klein groen getal boven wat geraakt wordt.
-			DamagePopup.spawn(get_parent(), (victim as Node2D).global_position, whole, COLOR)
+			# Zichtbare tik (Daan, 6 dec, tweede keer): geen getal, wel een korte witte flits op wat
+			# geraakt wordt (flash = true). Schadegetallen komen later via skills/items (DamagePopup).
+			victim.take_damage(whole, true, Vector2.ZERO)
 
 
 ## Straal nu: snel uitdijen in het begin, daarna langzamer (ease-out).
