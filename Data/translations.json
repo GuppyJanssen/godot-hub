@@ -167,13 +167,17 @@
   "nl": "LOCATIE: Testkamer (terug: omhoog vliegen)",
   "en": "LOCATION: Test room (back: fly up)"
  },
- "LOCATIE: Zuidpool (Startbasis)": {
-  "nl": "LOCATIE: Zuidpool (Startbasis)",
-  "en": "LOCATION: South Pole (home base)"
+ "LOCATIE: Thuisplaneet": {
+  "nl": "LOCATIE: Thuisplaneet",
+  "en": "LOCATION: Home planet"
  },
- "LOCATIE: Noordpool (Eindbaas-Arena)": {
-  "nl": "LOCATIE: Noordpool (Eindbaas-Arena)",
-  "en": "LOCATION: North Pole (boss arena)"
+ "LOCATIE: Boss room": {
+  "nl": "LOCATIE: Boss room",
+  "en": "LOCATION: Boss room"
+ },
+ "LOCATIE: Winkelplaneet": {
+  "nl": "LOCATIE: Winkelplaneet",
+  "en": "LOCATION: Shop planet"
  },
  "LOCATIE: Ring %d - Kamer %d": {
   "nl": "LOCATIE: Ring %d - Kamer %d",

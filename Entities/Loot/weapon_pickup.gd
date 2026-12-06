@@ -184,7 +184,9 @@ func _try_pickup(swap: bool) -> void:
 			return
 		if not _can_pay():
 			_refresh_labels(tr("Te duur"))
+			Sfx.play_ui("shop_deny")
 			return
+		Sfx.play_ui("shop_buy")
 		if is_item:
 			_pay()
 			_take_item(true)

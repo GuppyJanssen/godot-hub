@@ -1,7 +1,7 @@
 # CLAUDE.md – godot-hub (2D space rogue-lite)
 
 Claude Code leest dit bestand aan het begin van elke sessie in deze map.
-Houd het kort en actueel. Bijgewerkt: 6 december 2026 (geluid).
+Houd het kort en actueel. Bijgewerkt: 6 december 2026 (thuisplaneet, items, F1 speciale kamers).
 
 - Ontwerp: https://claude.ai/artifact/JjvwFyx6Jtb8dEDUjxFCj9
 - Ideeën, planning en takenlijst: https://claude.ai/artifact/Cvi6x9PXQSMgAGeYU4JHJB
@@ -11,6 +11,8 @@ Houd het kort en actueel. Bijgewerkt: 6 december 2026 (geluid).
 - 2D rogue-lite in de ruimte, **Godot 4.7** (GDScript).
 - Kamers zoals The Binding of Isaac: één scherm (1920×1080) per kamer, deuren open als de kamer leeg is.
 - De wereld is een bol van ringen (`LevelManager.LAYER_WIDTHS` = 1, 6, 12, 24, 48, 96, 48, 24, 12, 6, 1).
+  Ring 0 heet de **thuisplaneet** (was: Zuidpool), de laatste ring de **boss room** (was: Noordpool). In oude
+  commentaren staat soms nog Zuidpool/Noordpool: dat zijn dezelfde kamers.
 - Run-loot gaat na de run naar een vaste kluis; daarmee koop je levels in de skill tree. Skills vervallen met speeltijd.
 - Plan: eerst ring 1 compleet, daarna de rest als vertical slice.
 
@@ -375,3 +377,25 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   dood per unit-zwaarte, kamikaze, fabriek kapot, speler dood, loot/wapen/module/item oppakken, skill kopen of
   te weinig loot, kamer leeggeschoten, muziek menu/kamer/winkel/testkamer. Volumes staan nog in de code
   (`CATALOG`); later een tabblad "Geluid" in de sheet.
+
+## Toegevoegd op 6 december 2026 (5)
+
+- **Namen:** Zuidpool = thuisplaneet, Noordpool = boss room (HUD, vertalingen, documenten). De winkel toont "Winkelplaneet".
+- **Planeetteksten** (`StartMessage`): thuisplaneet = world/`start_text` (nu met `start_text_first_run_only` = 1: alleen de
+  eerste keer per save), winkelplaneet = world/`planet_text_shop`, boss room = world/`planet_text_boss` (altijd alleen de
+  eerste keer; `MetaProgress.planet_texts_seen`, bewaard in meta_data.json). `StartMessage.PLANET_COLUMNS`,
+  `show_for_planet`, `reset_seen`. De teksten in de sheet zijn placeholders voor Maik, met de besturing als tutorial.
+- **F1, sectie "Speciale kamers":** thuisplaneet, winkel, boss room, testkamer, Imperial Arena (die twee zetten God Mode
+  aan) en "Planeetteksten opnieuw". Code: `Debug_Overlay._add_special_rooms` / `_jump_to`. Nieuwe speciale kamers hier toevoegen.
+- **Eenmalige items** (`Systems/single_use_items.gd`, SingleUseItems): item_star (Nova, onkwetsbaar, `Player.make_invulnerable`),
+  item_repair, item_shield_charge, item_energy_cell (`Player.refill`), item_event_horizon (tijdelijk zwart gat op het vizier).
+  Nieuwe kolom `item_duration` (SSoT HJ, na item_reverse_floor). Alle eenmalige items met een `cost_unlock` kunnen in de winkel
+  liggen; wrakstukken laten ze ook vallen. Placeholders in `Sprites Models/Placeholders/Items/`.
+- **Torens hebben ogen** (`basic_spawner._watch`): gebouwen behalve de fabriek met `behavior_scan_radius` (unit_tower 450)
+  slaan alarm als ze de speler zien en geven rivalen door (spores vallen die aan).
+- **Geluid aangesloten:** ui_pause/ui_back (pauze), weapon_swap, module_swap, shield_down, item_use, hit_armor, ontploffing
+  van orb bomb/raket, scout_alarm (scout en toren), shop_buy/deny, loops voor zwart/wit gat en ionenwolk, asteroïde/wrak
+  geraakt en kapot, mijn piept en ontploft, game_over-stinger. Nieuwe placeholders in `Audio/Placeholders/`.
+- **SSoT:** 350 kolommen (nieuw: planet_text_shop AL, planet_text_boss AM, item_duration HJ; alles daarna 2-3 letters
+  opgeschoven, base_accuracy = JO, cost_unlock = LF, base_size = IT), 173 regels (rijen 172-176: de nieuwe items).
+

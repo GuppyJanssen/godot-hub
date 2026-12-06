@@ -74,6 +74,7 @@ func _ready() -> void:
 	_push_strength = maxf(0.0, Ssot.get_number(ROW, "neutral_pull_strength", DEFAULT_PUSH_STRENGTH) * size)
 	_swirl = clampf(Ssot.get_number(ROW, "neutral_swirl", DEFAULT_SWIRL), 0.0, 3.0)
 	_build_visual()
+	Sfx.attach_loop("white_hole_loop", self)
 
 
 func _build_visual() -> void:

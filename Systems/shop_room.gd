@@ -66,8 +66,14 @@ static func build(parent: Node, ring: int, room_index: int) -> void:
 		if normal.is_empty():
 			break
 		offers.append(normal.pop_at(rng.randi_range(0, normal.size() - 1)))
-	if not offers.is_empty() and Ssot.has_row(ChaosItem.ROW) and rng.randf() < clampf(_setting("shop_item_chance"), 0.0, 1.0):
-		offers[rng.randi_range(0, offers.size() - 1)] = [ChaosItem.ROW, false, true]
+	# Eén vak kan een eenmalig item zijn (Daan, 6 dec: alle eenmalige items met een prijs in cost_unlock,
+	# niet alleen chaos). Zonder cost_unlock is een item niet te koop.
+	var sellable: Array = []
+	for item_id in ItemSlots.SINGLE_USE:
+		if Ssot.has_row(item_id) and Ssot.get_text(item_id, "cost_unlock", "").strip_edges() != "":
+			sellable.append(item_id)
+	if not offers.is_empty() and not sellable.is_empty() and rng.randf() < clampf(_setting("shop_item_chance"), 0.0, 1.0):
+		offers[rng.randi_range(0, offers.size() - 1)] = [sellable[rng.randi_range(0, sellable.size() - 1)], false, true]
 	var normal_count: int = offers.size()
 	var rare: Array = _candidates(triangle + 1, triangle + 1)
 	for i in clampi(roundi(_setting("shop_rare_slots")), 0, MAX_SLOTS):

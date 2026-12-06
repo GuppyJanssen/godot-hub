@@ -410,6 +410,8 @@ func take_damage(amount: float, flash: bool = true, hit_dir: Vector2 = Vector2.Z
 	hp -= amount
 	if flash:
 		_flash = 0.06
+		# Geraakt: tik (de gap in Sfx.CATALOG voorkomt een ratel bij snelvuur).
+		Sfx.play("wreck_hit" if kind == "wreck" else "asteroid_hit", global_position)
 	if hp <= 0.0:
 		_dead = true
 		remove_from_group("saveable")
@@ -422,6 +424,7 @@ func _break_apart(hit_dir: Vector2) -> void:
 		queue_free()
 		return
 	var parent: Node = get_parent()
+	Sfx.play("asteroid_break", global_position)
 	if kind == "asteroid":
 		_split(parent)
 	_drop_loot(parent, hit_dir)

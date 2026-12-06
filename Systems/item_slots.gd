@@ -5,8 +5,9 @@ class_name ItemSlots
 ## Met "Item gebruiken" (Q of R1, zelf in te stellen in Instellingen > Toetsen) zet je het in.
 ## Zijn alle vakken vol en pak je er nog een? Dan ruil je: het oudste item valt op de grond.
 ##
-## Welke items eenmalig zijn: SINGLE_USE (rij-id → wat het doet). Nu: item_chaos (skill tree
-## herschikken) en item_reverse (procenten omdraaien). Nieuwe eenmalige items: hier toevoegen + een
+## Welke items eenmalig zijn: SINGLE_USE (rij-id → wat het doet). item_chaos (skill tree herschikken),
+## item_reverse (procenten omdraaien) en sinds 6 dec de items in SingleUseItems (ster, reparatie,
+## schildlading, energiecel, event horizon). Nieuwe eenmalige items: hier toevoegen + een
 ## rij met data_type player_item in de SSoT + een plaatje in Placeholders/Items/<id>.png.
 ##
 ## SSoT, rij world (leeg = standaard):
@@ -24,7 +25,7 @@ class_name ItemSlots
 const EXTRA_KEY := "item_slots"
 const DEFAULT_SLOT_COUNT := 1
 const MAX_SLOT_COUNT := 4
-const SINGLE_USE := ["item_chaos", "item_reverse"]
+const SINGLE_USE := ["item_chaos", "item_reverse", "item_star", "item_repair", "item_shield_charge", "item_energy_cell", "item_event_horizon"]
 
 ## Telt op bij elke wijziging, zodat de HUD weet wanneer hij moet hertekenen.
 static var _revision: int = 0
@@ -101,6 +102,7 @@ static func use(index: int = -1) -> bool:
 	var id: String = str(list[index])
 	list[index] = ""
 	_store(list)
+	Sfx.play_ui("item_use")
 	apply_effect(id)
 	return true
 
@@ -111,6 +113,8 @@ static func apply_effect(id: String) -> void:
 		ChaosItem.use()
 	elif id == ReverseItem.ROW:
 		ReverseItem.use()
+	elif SingleUseItems.handles(id):
+		SingleUseItems.use(id)
 	else:
 		push_warning("ItemSlots: onbekend item '%s', niets gedaan." % id)
 		return

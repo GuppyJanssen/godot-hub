@@ -52,10 +52,10 @@ Status: **P** = placeholder van Claude staat erin, **→ x** = nog geen bestand,
 | --- | --- | --- | --- |
 | ui_click | Knop indrukken | P | ja (alle knoppen) |
 | ui_hover | Knop aanwijzen of focus | P | ja (alle knoppen) |
-| ui_back | Terug / annuleren (rondje) | P | nee |
+| ui_back | Terug / annuleren (rondje), pauzemenu dicht | P | ja (pauze dicht) |
 | ui_error | Kan niet (te weinig loot) | P | ja (skill tree) |
 | ui_buy | Gekocht (algemeen) | P | via fallback |
-| ui_pause | Pauzemenu open | → ui_click | nee |
+| ui_pause | Pauzemenu open | → ui_click | ja |
 | ui_slider | Volume-schuif (voorbeeldgeluid) | → ui_hover | nee |
 | skill_buy | Skill gekocht | → ui_buy | ja |
 
@@ -76,12 +76,12 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 | --- | --- | --- | --- |
 | player_hurt | Romp geraakt | P | ja |
 | player_shield_hit | Alleen schild geraakt | → hit_shield | ja |
-| shield_down | Schild leeg | – | nee |
+| shield_down | Schild leeg | P | ja |
 | shield_regen | Schild laadt weer | – | nee |
 | low_health | Weinig leven (waarschuwing) | – | nee |
 | player_death | Speler dood | P | ja |
-| weapon_swap / module_swap | Wisselen | → ui_click | nee |
-| item_use | Item gebruiken (Q / R1) | – | nee |
+| weapon_swap / module_swap | Wisselen | → ui_click | ja |
+| item_use | Item gebruiken (Q / R1) | P | ja |
 | grabber_grab / grabber_throw | Grijper | – | nee |
 | dash | Dash/boost (later) | – | nee |
 
@@ -90,20 +90,20 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 | --- | --- | --- | --- |
 | hit_enemy | Vijand of fabriek geraakt | P | ja |
 | hit_shield | Treffer helemaal op een schild | P | ja |
-| hit_armor | Kogel ketst af op pantser (Apex Frame) | → hit_shield | nee |
+| hit_armor | Kogel ketst af op pantser (Apex Frame) | P | ja |
 | bullet_bounce | Kogel stuitert | → hit_shield | nee |
 | explosion_small | Kleine ontploffing (kamikaze-spore) | P | ja |
 | explosion_big | Grote ontploffing | P | via fallback |
 | enemy_death_light / _medium / _heavy | Unit dood | → explosion_small / explosion_big | ja |
 | factory_destroyed | Fabriek kapot | → explosion_big | ja |
-| rocket_launch / rocket_explode | Raket | → shoot_missile / explosion_small | nee |
+| rocket_launch / rocket_explode | Raket (ontploffen: ook orb bomb en sticky via explosion_small) | → shoot_missile / explosion_small | launch nee, explode ja |
 | acid_hiss | Zuurwolk | – | nee |
 | push_hit | Golfkanon raakt | → hit_enemy | nee |
 
 ### Vijanden
 | id | Wanneer | Status | Aangesloten |
 | --- | --- | --- | --- |
-| scout_alarm | Scout slaat alarm | – | nee |
+| scout_alarm | Scout of toren slaat alarm | P | ja |
 | enemy_alert | Vijand ziet de speler | – | nee |
 | commando_charge | Commando laadt op | – | nee |
 | spore_swarm_loop | Zwerm spores (loop) | – | nee |
@@ -115,18 +115,18 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 | loot_merge | Loot klontert samen | – | nee |
 | weapon_pickup | Wapen oppakken of ruilen | P | ja |
 | module_pickup / item_pickup | Module / item oppakken | → weapon_pickup | ja |
-| shop_buy / shop_deny | Winkel | → ui_buy / ui_error | nee |
+| shop_buy / shop_deny | Winkel | → ui_buy / ui_error | ja |
 
 ### Wereld
 | id | Wanneer | Status | Aangesloten |
 | --- | --- | --- | --- |
 | room_cleared | Kamer leeggeschoten, deuren open | P | ja |
 | room_enter | Kamer binnenkomen | – | nee |
-| black_hole_loop / white_hole_loop | Zwart / wit gat (loop) | – | nee |
-| ion_cloud_loop / ion_zap | Ionenwolk | – | nee |
-| asteroid_hit / asteroid_break | Asteroïde | → hit_enemy / explosion_small | nee |
-| mine_beep / mine_explode | Mijn | – / → explosion_small | nee |
-| wreck_hit | Wrakstuk geraakt | → hit_shield | nee |
+| black_hole_loop / white_hole_loop | Zwart / wit gat (loop), ook Event Horizon | P | ja |
+| ion_cloud_loop / ion_zap | Ionenwolk | P / – | loop ja, zap nee |
+| asteroid_hit / asteroid_break | Asteroïde (break ook komeet en wrakstuk) | → hit_enemy / explosion_small | ja |
+| mine_beep / mine_explode | Mijn | P / → explosion_small | ja |
+| wreck_hit | Wrakstuk geraakt | → hit_shield | ja |
 
 ### Muziek
 | id | Wanneer | Status | Aangesloten |
@@ -138,5 +138,5 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 | safe_room | Safe rooms | → ambient_space | nee |
 | front | Front-kamer | → ambient_space | nee |
 | boss | Eindbaas | → ambient_space | nee |
-| game_over | Stinger bij doodgaan | – | nee |
+| game_over | Stinger bij doodgaan (game-over-scherm) | P | ja |
 | run_start | Stinger bij nieuwe run | – | nee |

@@ -37,6 +37,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func toggle_pause() -> void:
 	get_tree().paused = not get_tree().paused
 	visible = get_tree().paused
+	Sfx.play_ui("ui_pause" if visible else "ui_back")
 	if visible:
 		print("PAUZEMENU: Game gepauzeerd.")
 		# Pauze = momentopname (Daan, 26 nov): de hele kamer (vijanden, kogels, loot, ...) en het schip

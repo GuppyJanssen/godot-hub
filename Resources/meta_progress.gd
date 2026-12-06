@@ -33,9 +33,11 @@ class_name MetaProgress
 @export var buy_step: int = 1
 ## Infovak in de skill tree uitgebreid (true) of compact (false). Zie SkillInfoPanel.
 @export var skill_info_expanded: bool = false
-## De Zuidpool-tekst is in deze save al eens helemaal doorgeklikt. Met world/start_text_first_run_only
-## = 1 komt hij daarna niet meer terug (zie StartMessage). F1 "Voortgang resetten" maakt een nieuwe save.
+## De thuisplaneet-tekst is in deze save al eens helemaal doorgeklikt. Met world/start_text_first_run_only
+## = 1 komt hij daarna niet meer terug (zie StartMessage). F1 "Planeetteksten opnieuw" zet dit terug.
 @export var start_text_seen: bool = false
+## Planeten waarvan de tekst al eens is doorgeklikt (Daan, 6 dec): "shop", "boss". Alleen de eerste keer.
+@export var planet_texts_seen: Array = []
 ## Loadout: de vier wapenvakken voor de volgende run (boven, rechts, onder, links; "" = leeg).
 ## Alleen gebruikt bij meer dan 4 vrijgespeelde wapens; zie WeaponUnlocks.start_slots.
 @export var loadout: Array = ["weapon_pistol", "", "", ""]

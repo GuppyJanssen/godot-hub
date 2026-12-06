@@ -1,8 +1,12 @@
 extends Node2D
 class_name StartMessage
-## StartMessage – tekstvak boven het schip aan het begin van elke run, in de Zuidpool (Daan, 29 nov).
-## Voor tutorial en lore; de teksten schrijft Maik. Meerdere vakken achter elkaar (4 dec): elke
-## klik/toets gaat naar het volgende vak, na het laatste is het weg.
+## StartMessage – tekstvak boven het schip op de thuisplaneet (was: Zuidpool) aan het begin van een run
+## (Daan, 29 nov). Voor tutorial en lore; de teksten schrijft Maik. Meerdere vakken achter elkaar (4 dec):
+## elke klik/toets gaat naar het volgende vak, na het laatste is het weg.
+##
+## Per planeet (Daan, 6 dec): de winkelplaneet en de boss room hebben ook een eigen tekst, die je alleen
+## de eerste keer ziet (per save, MetaProgress.planet_texts_seen). Kolommen: PLANET_COLUMNS.
+## Leeg in de sheet = geen tekstvak voor die planeet.
 ##
 ## Wegklikken: elke toets, muisknop, controllerknop of tik op het scherm. NIET met Esc/pauze
 ## (ui_cancel: Esc en Start op de controller) en niet met de F-toetsen (F1-menu en debugkaart).
@@ -27,6 +31,8 @@ class_name StartMessage
 
 const SETTINGS_ROW := "world"
 const SEEN_KEY := "start_text_seen"
+## Planeet → kolom met de tekst (rij world). "home" = de thuisplaneet (oude start_text-regels).
+const PLANET_COLUMNS := {"home": "start_text", "shop": "planet_text_shop", "boss": "planet_text_boss"}
 ## Scheiding tussen twee vakken in start_text.
 const PAGE_SEPARATOR := "||"
 ## Bescherming tegen heel veel vakken.
@@ -42,6 +48,8 @@ const GAP_ABOVE_SHIP := 220.0
 const MAX_TEXT_LENGTH := 2000
 const FADE_SECONDS := 0.2
 
+## Welke planeet (sleutel uit PLANET_COLUMNS).
+var planet: String = "home"
 var _panel: PanelContainer = null
 var _closing: bool = false
 var _pages: PackedStringArray = []
@@ -58,11 +66,35 @@ static func show_once(parent: Node, at: Vector2) -> void:
 	if Ssot.get_number(SETTINGS_ROW, "start_text_first_run_only", 0.0) >= 1.0 and _load_meta().start_text_seen:
 		return
 	RunState.extra[SEEN_KEY] = true
+	_spawn(parent, at, "home")
+
+
+## Tekstvak van de winkelplaneet of de boss room: alleen de eerste keer in deze save.
+static func show_for_planet(parent: Node, at: Vector2, which: String) -> void:
+	if parent == null or which == "home" or not PLANET_COLUMNS.has(which):
+		return
+	if _load_meta().planet_texts_seen.has(which) or parent.get_node_or_null("StartMessage") != null:
+		return
+	_spawn(parent, at, which)
+
+
+static func _spawn(parent: Node, at: Vector2, which: String) -> void:
 	var message := StartMessage.new()
 	message.name = "StartMessage"
+	message.planet = which
 	message.position = at
 	message.z_index = 100
 	parent.add_child(message)
+
+
+## F1: alle planeetteksten weer laten zien (thuisplaneet bij de volgende run, de rest bij het volgende bezoek).
+static func reset_seen() -> void:
+	var meta: MetaProgress = _load_meta()
+	meta.start_text_seen = false
+	meta.planet_texts_seen = []
+	RunState.extra.erase(SEEN_KEY)
+	var save_system = load("res://Systems/SaveSystem.gd").new()
+	save_system.save_meta_progress(meta)
 
 
 func _ready() -> void:
@@ -80,7 +112,7 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 10)
 	_panel.add_child(box)
 
-	_pages = _split_pages(_read_text("start_text", DEFAULT_TEXT))
+	_pages = _split_pages(_read_text(str(PLANET_COLUMNS.get(planet, "start_text")), DEFAULT_TEXT if planet == "home" else ""))
 	if _pages.is_empty():
 		_closing = true
 		queue_free()  # lege start_text in de sheet = geen tekstvak
@@ -137,12 +169,17 @@ static func _load_meta() -> MetaProgress:
 	return meta if meta != null else MetaProgress.new()
 
 
-## Alles doorgeklikt: onthouden in de save (voor start_text_first_run_only).
-static func _mark_seen() -> void:
+## Alles doorgeklikt: onthouden in de save (thuis: voor start_text_first_run_only; andere planeten altijd).
+func _mark_seen() -> void:
 	var meta: MetaProgress = _load_meta()
-	if meta.start_text_seen:
-		return
-	meta.start_text_seen = true
+	if planet == "home":
+		if meta.start_text_seen:
+			return
+		meta.start_text_seen = true
+	else:
+		if meta.planet_texts_seen.has(planet):
+			return
+		meta.planet_texts_seen.append(planet)
 	var save_system = load("res://Systems/SaveSystem.gd").new()
 	save_system.save_meta_progress(meta)
 

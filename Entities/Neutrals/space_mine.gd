@@ -58,6 +58,7 @@ func _on_body_entered(body: Node) -> void:
 		return
 	if body == Game.active_player or body.is_in_group("enemies"):
 		_armed_left = ARM_TIME
+		Sfx.play("mine_beep", global_position)
 
 
 ## Een explosie ernaast (of iets anders dat schade doet): meteen afgaan.
@@ -82,6 +83,7 @@ func _explode() -> void:
 	_done = true
 	remove_from_group("neutrals")
 	RunState.mark_dead(ring, room, str(name))
+	Sfx.play("mine_explode", global_position)
 	var radius: float = maxf(10.0, Ssot.get_number(ROW, "base_explosion_radius", 140.0))
 	var damage: float = maxf(0.0, Ssot.get_number(ROW, "base_explosion_damage", 45.0))
 	var damage_type: String = Ssot.get_text(ROW, "base_damage_type", "physical")

@@ -59,6 +59,8 @@ func _ready() -> void:
 	_swirl = clampf(Ssot.get_number(ROW, "neutral_swirl", 0.8), 0.0, 3.0)
 	visible = not ghost
 	if not ghost:
+		Sfx.attach_loop("black_hole_loop", self)  # brom; stopt vanzelf met het gat
+	if not ghost:
 		_build_visual()
 
 

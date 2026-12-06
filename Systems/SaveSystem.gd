@@ -162,6 +162,10 @@ func get_loaded_meta_progress() -> MetaProgress:
 	meta_res.buy_step = step if step in [1, 10, 25, 50] else 1
 	meta_res.skill_info_expanded = save_dict.get("skill_info_expanded", false) == true
 	meta_res.start_text_seen = save_dict.get("start_text_seen", false) == true
+	# Alleen bekende planeetnamen (een aangepaste save kan niets anders binnensmokkelen).
+	for planet in array_or_empty(save_dict.get("planet_texts_seen")):
+		if planet is String and StartMessage.PLANET_COLUMNS.has(planet) and not meta_res.planet_texts_seen.has(planet):
+			meta_res.planet_texts_seen.append(planet)
 	# Moeilijkheid (Daan, 5 dec): gekozen bij een nieuw spel, daarna vast. Oude saves: Normal.
 	meta_res.difficulty = clampi(_safe_int(save_dict.get("difficulty", 1)), 0, 2)
 	# Loadout: alleen tekst, maximaal 4; of het wapen vrij is controleert WeaponUnlocks bij de start.
@@ -189,6 +193,7 @@ func save_meta_progress(meta_resource: MetaProgress) -> void:
 		"buy_step": meta_resource.buy_step,
 		"skill_info_expanded": meta_resource.skill_info_expanded,
 		"start_text_seen": meta_resource.start_text_seen,
+		"planet_texts_seen": meta_resource.planet_texts_seen,
 		"loadout": meta_resource.loadout,
 		"difficulty": clampi(meta_resource.difficulty, 0, 2),
 	})

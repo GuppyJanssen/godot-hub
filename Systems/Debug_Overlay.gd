@@ -142,7 +142,6 @@ func _update_dashboard() -> void:
 	_add_dashboard_row("Omkeer-item", "Stats omdraaien", "Gebruiken", _use_reverse_item)
 	_add_dashboard_row("Chaos-item", "Skill tree herschikken", "Herschikken", _use_chaos_item)
 	_add_dashboard_row("Itemvak", "Omkeer-item in het itemvak", "Erin", _give_slot_item)
-	_add_dashboard_row("Winkel", "%d winkelkamer(s)" % ShopRoom.list().size(), "Ga naar winkel", _go_to_shop)
 	_add_dashboard_row("Omlaag-sprong", "Klaar: %d" % RunState.backtrack_points(), "+1 sprong", _add_backtrack)
 	_add_dashboard_row("Mirror Spawn", "Transitielogica", "Modus: [" + ("MIRROR" if Game.debug_use_mirror_spawn else "CENTER") + "]", _toggle_mirror_spawn)
 	
@@ -155,6 +154,9 @@ func _update_dashboard() -> void:
 	_add_dashboard_row("Weapon Range", "Multiplier", "Mult: [" + str(Game.debug_range_multiplier) + "x]", _cycle_range)
 	_add_dashboard_row("Fire Rate", "Schoten per sec", "Mult: [" + str(Game.debug_fire_rate_multiplier) + "x]", _cycle_fire_rate)
 	_add_dashboard_row("Muzzles Spawn", "Live Aantal", "Aantal: [" + ("SSOT" if Game.debug_muzzle_count <= 0 else str(Game.debug_muzzle_count)) + "]", _cycle_muzzles)
+
+	# Speciale kamers (Daan, 6 dec): met één klik erheen om ze te testen.
+	_add_special_rooms()
 
 	# Wapens: elk wapen uit de SSOT als knop. Het wapen komt naast de speler op de grond te liggen,
 	# zodat je het oppakken en ruilen (alle vier de vakken vol = E) kunt testen.
@@ -303,6 +305,61 @@ func _give_slot_item() -> void:
 func _use_chaos_item() -> void:
 	ChaosItem.use()
 	_update_dashboard()
+
+
+## --- SPECIALE KAMERS (Daan, 6 dec) ---
+## Knoppen om meteen naar een speciale kamer te gaan. Nieuwe speciale kamers (safe rooms, pulsar,
+## supermassive black hole ...) komen hier ook bij zodra ze gebouwd zijn.
+## Ontwikkelaarsnotities:
+## - Alles via _jump_to: eerst de huidige kamer bewaren, dan LevelManager zetten en de kamer opnieuw laden.
+## - Testkamer en arena zetten God Mode aan: die kamers zijn normaal alleen met God Mode bereikbaar.
+func _add_special_rooms() -> void:
+	var header := Label.new()
+	header.text = "--- SPECIALE KAMERS ---"
+	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(header)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	vbox.add_child(grid)
+	var boss_ring: int = LevelManager.LAYER_WIDTHS.size() - 1
+	var buttons: Array = [
+		["Thuisplaneet", _jump_to.bind(0, 0, false, false)],
+		["Winkel (%d)" % ShopRoom.list().size(), _go_to_shop],
+		["Boss room", _jump_to.bind(boss_ring, 0, false, false)],
+		["Testkamer (God Mode)", _jump_to.bind(0, 0, true, false)],
+		["Imperial Arena (God Mode)", _jump_to.bind(0, 0, true, true)],
+		["Planeetteksten opnieuw", _reset_planet_texts],
+	]
+	for entry in buttons:
+		var button := Button.new()
+		button.text = str(entry[0])
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(entry[1])
+		grid.add_child(button)
+
+
+## Naar ring 'layer', kamer 'room' (of de testkamer/arena). Werkt alleen tijdens een run.
+func _jump_to(layer: int, room: int, test_room: bool, arena: bool) -> void:
+	if not RunState.active:
+		return
+	var current: Node = get_tree().current_scene
+	if current != null and current.has_method("_save_before_transition"):
+		current.call("_save_before_transition")
+	if test_room or arena:
+		Game.debug_is_invincible = true
+	LevelManager.in_test_room = test_room or arena
+	LevelManager.in_arena = arena
+	LevelManager.current_layer = clampi(layer, 0, LevelManager.LAYER_WIDTHS.size() - 1)
+	LevelManager.current_room_index = clampi(room, 0, maxi(0, LevelManager.LAYER_WIDTHS[LevelManager.current_layer] - 1))
+	print("F1: naar ring ", LevelManager.current_layer, " kamer ", LevelManager.current_room_index,
+		" (testkamer)" if test_room else "", " (arena)" if arena else "")
+	get_tree().change_scene_to_file("res://World/Levels/game_room.tscn")
+
+
+## Thuisplaneet-, winkel- en boss-tekst weer laten zien (thuis: bij de volgende run of nu terugvliegen).
+func _reset_planet_texts() -> void:
+	StartMessage.reset_seen()
+	print("F1: planeetteksten worden weer getoond.")
 
 
 ## Testen: naar de eerstvolgende winkelkamer springen (de huidige kamer wordt eerst bewaard).

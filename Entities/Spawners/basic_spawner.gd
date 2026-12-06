@@ -252,6 +252,9 @@ func apply_run_state(data: Dictionary) -> void:
 func _physics_process(delta: float) -> void:
 	if shield != null and not is_destroyed:
 		shield.update(delta)
+	# Toren (en elk ander gebouw met ogen, behalve de fabriek): kijkt rond en geeft door (Daan, 6 dec).
+	if not is_destroyed and not passive and building_type != "factory":
+		_watch(delta)
 	if not _shown_done and produces_units() and not is_destroyed and not blocks_exit():
 		_show_done()
 	if is_destroyed or passive or not is_instance_valid(spawn_timer) or spawn_timer.is_stopped():
@@ -548,3 +551,80 @@ func _apply_size(size: float) -> void:
 	for child in get_children():
 		if child is Node2D:
 			child.scale *= size
+
+
+# --- OGEN VAN EEN TOREN (Daan, 6 dec) ---------------------------------------------------------
+# Een toren ziet net als een scout (SSoT behavior_scan_radius op unit_tower of de eigen rij; 0/leeg =
+# blind). Ziet hij de speler, dan slaat hij alarm voor zijn factie in deze kamer en geeft hij de plek
+# door. Ziet hij een unit of gebouw van een andere factie, dan geeft hij die door. Zo vallen spores
+# (die zelf blind zijn) ook aan wat een toren ziet.
+#
+# Ontwikkelaarsnotities:
+# - Niet elk frame: elke WATCH_SECONDS. Zichtlijn met een raycast; vijanden, loot en de speler zelf
+#   blokkeren het zicht niet (zoals test_body._has_line_of_sight).
+# - Berichten gaan via hear_message van de units (zelfde weg als bij de scout), met de
+#   communicatievertraging uit world/alarm_communication_delay, tenzij de unit de toren meteen hoort
+#   (alarm_instant_from).
+# - Het alarm onthoudt de kamer in RunState ("alarm_<factie>"), net als bij een scout.
+const WATCH_SECONDS := 0.5
+var _watch_left: float = 0.0
+var _tower_alarmed: bool = false
+
+
+func _watch(delta: float) -> void:
+	_watch_left -= delta
+	if _watch_left > 0.0:
+		return
+	_watch_left = WATCH_SECONDS
+	var radius: float = maxf(0.0, EnemyStats.value(faction, building_type, "behavior_scan_radius", 0.0))
+	if radius <= 0.0 or faction == "":
+		return
+	var player: Node2D = Game.active_player
+	if is_instance_valid(player) and not Game.debug_is_invincible \
+			and global_position.distance_to(player.global_position) <= radius and _sees(player.global_position):
+		if not _tower_alarmed:
+			_tower_alarmed = true
+			Sfx.play("scout_alarm", global_position)
+			RunState.set_room_change(LevelManager.current_layer, LevelManager.current_room_index, "alarm_" + faction, true)
+			_tell_faction(null, true)
+		_tell_faction(player.global_position, false)
+	var rival: Node2D = TargetPicker.pick(self, faction, "", radius)
+	if rival != null and _sees(rival.global_position):
+		_tell_faction(rival, false)
+
+
+## Bericht (plek van de speler of een vijandige node) naar de eigen factie. alarm = on_alarm aanroepen.
+func _tell_faction(message: Variant, alarm: bool) -> void:
+	signal_activity(faction)
+	var delay: float = maxf(0.0, Ssot.get_number("world", "alarm_communication_delay", 2.0))
+	for other in get_tree().get_nodes_in_group("enemies"):
+		if not "faction" in other or other.faction != faction:
+			continue
+		var instant: bool = other.has_method("hears_alarm_instantly_from") and other.hears_alarm_instantly_from(building_type)
+		if alarm:
+			if instant or delay <= 0.0:
+				if other.has_method("on_alarm"):
+					other.on_alarm()
+			elif other.has_method("on_alarm_delayed"):
+				other.on_alarm_delayed(delay)
+		elif message != null and other.has_method("hear_message"):
+			other.hear_message(message, 0.0 if instant else delay)
+
+
+## Vrije zichtlijn naar 'point'? Vijanden, loot en de speler tellen niet als muur.
+func _sees(point: Vector2) -> bool:
+	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
+	var exclude: Array[RID] = [get_rid()]
+	for _attempt in 8:
+		var query := PhysicsRayQueryParameters2D.create(global_position, point)
+		query.exclude = exclude
+		var hit: Dictionary = space.intersect_ray(query)
+		if hit.is_empty():
+			return true
+		var collider: Object = hit.get("collider")
+		if collider is Node and ((collider as Node).is_in_group("enemies") or (collider as Node).is_in_group("player") \
+				or (collider as Node).is_in_group("loot") or collider == Game.active_player):
+			exclude.append(hit.get("rid"))
+			continue
+		return false
+	return true

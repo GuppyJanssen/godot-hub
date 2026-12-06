@@ -197,6 +197,16 @@ func _ready() -> void:
 		if "camera" in active_player and is_instance_valid(active_player.camera):
 			active_player.camera.snap()
 		StartMessage.show_once(self, active_player.global_position)
+	# Winkelplaneet en boss room: eigen tekst, alleen de eerste keer in deze save (Daan, 6 dec).
+	if is_instance_valid(active_player) and not LevelManager.in_test_room:
+		var planet_kind: String = ""
+		if my_layer == LevelManager.LAYER_WIDTHS.size() - 1:
+			planet_kind = "boss"
+		elif ShopRoom.is_shop(my_layer, my_room):
+			planet_kind = "shop"
+		if planet_kind != "":
+			# Uitgesteld: de speler staat pas na stap 5 (randspawn) op zijn plek.
+			call_deferred("_show_planet_text", planet_kind)
 
 	# 5. TOGGLE-AFHANKELIJKE RANDSPAWN
 	if is_instance_valid(active_player) and LevelManager.has_meta("coming_from"):
@@ -226,6 +236,12 @@ func _ready() -> void:
 		# Camera meteen naar de nieuwe plek, anders glijdt hij vanaf het midden en verschiet de achtergrond.
 		if "camera" in active_player and is_instance_valid(active_player.camera):
 			active_player.camera.snap()
+
+
+## Tekstvak van de winkelplaneet of de boss room boven het schip (StartMessage.show_for_planet).
+func _show_planet_text(planet_kind: String) -> void:
+	if is_instance_valid(active_player):
+		StartMessage.show_for_planet(self, active_player.global_position, planet_kind)
 
 
 ## Haalt het zwarte beeld weg, één frame nadat de speler en de camera geplaatst zijn.

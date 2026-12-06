@@ -33,6 +33,7 @@ var _new_run_button: Button = null
 
 func _ready() -> void:
 	MenuBackground.create(self)
+	Sfx.play_music("game_over", 0.3)  # korte stinger, herhaalt niet (loop false in Sfx.MUSIC)
 	var raw: Variant = Game.get_meta("last_run_summary", {}) if is_instance_valid(Game) else {}
 	_summary = raw if raw is Dictionary else {}
 	_build_ui()

@@ -125,9 +125,11 @@ func _process(_delta: float) -> void:
 				elif LevelManager.in_test_room:
 					location_label.text = "LOCATIE: Testkamer (terug: omhoog vliegen)"
 				elif LevelManager.current_layer == 0:
-					location_label.text = "LOCATIE: Zuidpool (Startbasis)"
+					location_label.text = tr("LOCATIE: Thuisplaneet")
 				elif LevelManager.current_layer == LevelManager.LAYER_WIDTHS.size() - 1:
-					location_label.text = "LOCATIE: Noordpool (Eindbaas-Arena)"
+					location_label.text = tr("LOCATIE: Boss room")
+				elif ShopRoom.is_shop(LevelManager.current_layer, LevelManager.current_room_index):
+					location_label.text = tr("LOCATIE: Winkelplaneet")
 				else:
 					location_label.text = tr("LOCATIE: Ring %d - Kamer %d") % [LevelManager.current_layer, LevelManager.current_room_index]
 			

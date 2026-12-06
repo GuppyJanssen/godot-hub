@@ -1221,6 +1221,8 @@ func _raise_alarm() -> void:
 	print("ALARM: ", name, " heeft de speler gezien! Factie ", faction, " valt aan.")
 	if faction == "":
 		return
+	if not passive:
+		Sfx.play("scout_alarm", global_position)  # max 1x per 0,5 s (gap), ook als er meer tegelijk alarm slaan
 	# Onthouden voor deze kamer, ook voor vijanden die de fabriek hierna nog maakt.
 	RunState.set_room_change(LevelManager.current_layer, LevelManager.current_room_index, "alarm_" + faction, true)
 	EnemySpawner.signal_activity(faction)  # fabrieken van mijn factie maken even sneller units

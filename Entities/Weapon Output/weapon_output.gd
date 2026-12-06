@@ -300,6 +300,7 @@ func _on_body_entered(body: Node2D) -> void:
 		# van de voorkant afketst (dan geen schade en vliegt hij verder).
 		var armor: float = DamageCalc.armor_factor(body, impact_direction)
 		if armor < 1.0 and DamageCalc.ricochets(body, impact_direction):
+			Sfx.play("hit_armor", global_position)  # afgeketst op pantser (Apex Frame)
 			_ricochet_off(body)
 			return
 		if shield_break != 1.0:
@@ -346,6 +347,8 @@ func _explode() -> void:
 		return
 	_exploded = true
 	var center: Vector2 = global_position
+	# Raket (projectiel met levens) eigen ontploffing, de rest (orb bomb, sticky) de kleine.
+	Sfx.play("rocket_explode" if projectile_health > 0.0 else "explosion_small", center)
 	var flash_script: Script = load("res://Entities/Effects/explosion_flash.gd")
 	if flash_script != null:
 		var flash: Node2D = Node2D.new()

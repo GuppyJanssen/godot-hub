@@ -284,6 +284,7 @@ func select_weapon_slot(slot: int) -> bool:
 		return false
 	weapon_selected = slot
 	weapons_changed.emit()
+	Sfx.play_ui("weapon_swap")  # alleen bij echt wisselen (zelfde vak = geen geluid)
 	return true
 
 
@@ -387,6 +388,7 @@ func select_module_slot(slot: int) -> bool:
 		return false
 	module_selected = slot
 	modules_changed.emit()
+	Sfx.play_ui("module_swap")
 	return true
 
 

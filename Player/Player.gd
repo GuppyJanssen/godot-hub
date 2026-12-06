@@ -220,6 +220,48 @@ func _restore_status() -> void:
 
 
 ## Thuisplaneet: alles vol (game_room roept dit aan als je van boven in de Zuidpool aankomt).
+## --- EENMALIGE ITEMS (SingleUseItems, Daan 6 dec) ---
+## Nova-ster: zo lang onkwetsbaar. Het schip knippert in regenboogkleuren (zie _update_invulnerable).
+var _invulnerable_left: float = 0.0
+
+func make_invulnerable(seconds: float) -> void:
+	_invulnerable_left = maxf(_invulnerable_left, clampf(seconds, 0.0, 60.0))
+
+
+func is_invulnerable() -> bool:
+	return _invulnerable_left > 0.0
+
+
+## Reparatiekit / schildlading / energiecel: één of meer balken helemaal vol.
+func refill(health: bool, shield: bool, energy: bool) -> void:
+	if stats == null or _dead:
+		return
+	_refresh_max_stats()
+	if health:
+		stats.current_health = stats.max_health
+	if shield:
+		stats.current_shield = stats.max_shield
+	if energy:
+		stats.current_energy = stats.max_energy
+	_publish_status()
+
+
+func _update_invulnerable(delta: float) -> void:
+	if _invulnerable_left <= 0.0:
+		return
+	_invulnerable_left = maxf(0.0, _invulnerable_left - delta)
+	var vis: CanvasItem = _visual as CanvasItem
+	if vis == null:
+		return
+	if _invulnerable_left <= 0.0:
+		vis.modulate = Color.WHITE
+	else:
+		# Regenboog; de laatste 1,5 s knippert hij als waarschuwing dat het bijna op is.
+		var hue: float = fmod(Time.get_ticks_msec() / 400.0, 1.0)
+		var blink: bool = _invulnerable_left < 1.5 and int(Time.get_ticks_msec() / 100.0) % 2 == 0
+		vis.modulate = Color.WHITE if blink else Color.from_hsv(hue, 0.55, 1.0)
+
+
 func full_repair() -> void:
 	if stats == null:
 		return
@@ -243,6 +285,7 @@ func _physics_process(delta: float) -> void:
 	if not is_inside_tree() or get_tree() == null or get_tree().paused or _dead:
 		return
 	_shield_blocked_left = maxf(0.0, _shield_blocked_left - delta)
+	_update_invulnerable(delta)
 
 	# 1. Draaien naar de muis, met de draaisnelheid uit de SSOT.
 	var turn_speed: float = _stat("rotation_speed", 10.0)
@@ -711,7 +754,7 @@ func shield_regen_blocked() -> bool:
 
 
 func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2.ZERO) -> bool:
-	if stats == null or Game.debug_is_invincible or _dead:
+	if stats == null or Game.debug_is_invincible or _dead or _invulnerable_left > 0.0:
 		return false
 	var incoming_damage: int = maxi(0, roundi(amount))
 	if incoming_damage == 0:
@@ -733,6 +776,9 @@ func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2
 		Sfx.play("player_hurt", global_position)
 	elif shield_hit > 0:
 		Sfx.play("player_shield_hit", global_position)
+	# Schild net leeg geraakt (was er nog iets, nu 0): eigen waarschuwingsgeluid.
+	if shield_hit > 0 and stats.current_shield <= 0:
+		Sfx.play_ui("shield_down")
 	_publish_status()
 
 	if stats.current_health <= 0:
