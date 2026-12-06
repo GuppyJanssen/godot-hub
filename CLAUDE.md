@@ -353,3 +353,9 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   `Player.shield_regen_blocked()` + `ShieldBlockFx` (rode bliksem om de ShieldBar). Gealarmeerde blinde units
   (spores) vallen alleen doorgegeven doelen aan (`_nearest_told_target`); units met ogen geven rivalen ook door
   tijdens de jacht. Scout trekt alleen terug naar een fabriek zonder gevaar ertussen (`_safe_factory`).
+- **6 dec (3), 112d8e3 + 40e2c0f:** spelerkogels richten op `Crosshair.aim_point()` (elke loop) en hebben
+  `aim_compensate`: zijwaartse vaart van het schip wordt weggewerkt, de kogel komt uit op het vizier.
+  Accuracy: kans per losse kogel om precies te raken = StatCalc `accuracy` (nieuwe kolom `base_accuracy`, JL,
+  na bullet_spread_modifier; player_base 0.25, skill_precision 0.0075 per level). Mis = willekeurig binnen de
+  spreiding. Winkel: gewone vakken in een veelhoek (RING_RADIUS 340), zeldzame in het midden. Energy per wapen
+  veel lager (energy_cost_per_dps). Let op: SSoT-kolommen vanaf JL schuiven één letter op (tabel A4:LS131, CSV 347 kolommen).
