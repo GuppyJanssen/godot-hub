@@ -58,6 +58,10 @@ var _health_accumulator: float = 0.0
 var _energy_accumulator: float = 0.0
 var _shield_energy_debt: float = 0.0
 var _shot_energy_debt: float = 0.0
+## Vizier dichter bij de loop dan dit (pixels): gewoon in de kijkrichting schieten (geen rare hoeken).
+const MIN_AIM_DISTANCE := 40.0
+## Alleen als player_base geen base_accuracy heeft.
+const DEFAULT_ACCURACY := 0.25
 ## Loopt af na block_shield_regen (de ionenwolk roept dat elke frame aan). Alleen voor de HUD.
 var _shield_blocked_left: float = 0.0
 const SHIELD_BLOCK_SHOW := 0.15
@@ -527,6 +531,13 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 		_fire_push_wave(dmg, speed_mult, range_mult, size_mult, float(overrides.get("bullet_push", 0.0)))
 		bullets_to_spawn = 0  # geen kogels; de rest (energie, wachttijd) gaat gewoon door
 
+	# Mikken (Daan, 6 dec): de kogel komt uit op de plek waar het vizier stond toen je schoot, ook als je
+	# vliegt. Elke loop richt op het vizier; de kogel compenseert de vaart van het schip (aim_compensate).
+	var aim_target: Vector2 = crosshair.aim_point() if is_instance_valid(crosshair) else Vector2.INF
+	# Accuracy (Daan, 6 dec): kans per schot dat een losse kogel precies op het vizier uitkomt. Mis =
+	# een willekeurige afwijking binnen de spreiding van het wapen. player_base base_accuracy + de skill
+	# Precisie (base_accuracy per level). Een waaier (shotgun) blijft een waaier.
+	var accuracy: float = clampf(_stat("accuracy", DEFAULT_ACCURACY), 0.0, 1.0)
 	for shot in range(bullets_to_spawn * muzzles):
 		var i: int = shot % bullets_to_spawn
 		var m: int = floori(float(shot) / bullets_to_spawn)
@@ -537,7 +548,7 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 		if bullets_to_spawn > 1:
 			# Meerdere kogels: een waaier over de hele spreiding.
 			final_spread = lerpf(-spread_rad, spread_rad, float(i) / float(bullets_to_spawn - 1))
-		elif spread_rad > 0.0:
+		elif spread_rad > 0.0 and randf() >= accuracy:
 			final_spread = randf_range(-spread_rad, spread_rad)
 
 		# Vóór add_child, want de kogel rekent in _ready verder.
@@ -560,7 +571,11 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 		bullet.projectile_health = float(current_weapon_stats.get("projectile_health", 0.0))
 		bullet.sticky = float(current_weapon_stats.get("sticky", 0.0)) == 1.0
 		bullet.global_position = global_position + muzzle_offset
-		bullet.global_rotation = global_rotation + final_spread
+		var base_angle: float = global_rotation
+		if aim_target.is_finite() and bullet.global_position.distance_to(aim_target) > MIN_AIM_DISTANCE:
+			base_angle = (aim_target - bullet.global_position).angle()
+			bullet.aim_compensate = true
+		bullet.global_rotation = base_angle + final_spread
 		bullet.shooter_velocity = velocity
 		# Lock-on op het maximale level: de kogel stuurt bij naar het doel (draaisnelheid speler).
 		if Mods.flat_total("homing") >= 1.0 and is_instance_valid(crosshair) and crosshair.locked_target != null:

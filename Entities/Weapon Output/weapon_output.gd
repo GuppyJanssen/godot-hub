@@ -56,6 +56,10 @@ var _projectile_max_health: float = 0.0
 ## Raket/orb bomb achteruit afgevuurd (Daan, 6 dec): begint traag en versnelt naar deze topsnelheid
 ## (de gewone snelheid van het wapen). 0 = niet versnellen.
 var _accel_to: float = 0.0
+## Spelerkogel die precies op het vizier moet uitkomen (Daan, 6 dec): global_rotation is dan de
+## richting van de UITEINDELIJKE vlucht. De vaart van het schip dwars op die richting wordt
+## weggewerkt; alleen de vaart in de vliegrichting telt mee (sneller of trager, nooit scheef).
+var aim_compensate: bool = false
 ## Hoe snel hij op topsnelheid komt: deel van de topsnelheid per seconde (1,5 = vanaf 30% in ~0,5 s).
 ## Gedrag, geen balans.
 const ROCKET_ACCEL := 1.5
@@ -141,11 +145,19 @@ func _apply_shooter_velocity() -> void:
 	# Nooit de verkeerde kant op: de snelheid IN de mikrichting blijft minstens MIN_INHERIT_FACTOR van de
 	# gewone snelheid, ook voor de buitenste hagel van een shotgun als je achteruit vliegt.
 	var aim: Vector2 = Vector2.from_angle(global_rotation)
-	var flight: Vector2 = aim * speed + shooter_velocity * inherit
-	var forward: float = flight.dot(aim)
+	var flight: Vector2
 	var min_forward: float = speed * MIN_INHERIT_FACTOR
-	if forward < min_forward:
-		flight += aim * (min_forward - forward)
+	if aim_compensate:
+		var carried: Vector2 = shooter_velocity * inherit
+		var along: float = carried.dot(aim)
+		var across: float = (carried - aim * along).length()
+		var forward_speed: float = sqrt(maxf(0.0, speed * speed - across * across)) + along
+		flight = aim * maxf(forward_speed, min_forward)
+	else:
+		flight = aim * speed + shooter_velocity * inherit
+		var forward: float = flight.dot(aim)
+		if forward < min_forward:
+			flight += aim * (min_forward - forward)
 	var new_speed: float = flight.length()
 	global_rotation = flight.angle()
 	if projectile_health > 0.0 and new_speed < base_speed:

@@ -33,8 +33,11 @@ const DEFAULTS := {
 }
 const DEFAULT_MODULE_PRICE := "olrite 15"
 ## Afstand tussen de vakken (pixels, alleen indeling).
-## 330 sinds 6 dec: bij 220 overlapten de namen en prijzen (Daan).
-const SLOT_SPACING := 330.0
+## Indeling (Daan, 6 dec): de gewone vakken in een veelhoek rond het midden (4 = vierkant, 5 = vijfhoek
+## ...), het zeldzaamste in het hart. Alleen indeling, geen balans.
+const RING_RADIUS := 340.0
+## Meer dan één zeldzaam vak: in een klein kringetje in het midden.
+const RARE_RADIUS := 110.0
 const MAX_SLOTS := 10
 const FACTION_LETTERS := ["a", "b", "c", "d", "e", "f", "g", "h", "i"]
 
@@ -65,16 +68,21 @@ static func build(parent: Node, ring: int, room_index: int) -> void:
 		offers.append(normal.pop_at(rng.randi_range(0, normal.size() - 1)))
 	if not offers.is_empty() and Ssot.has_row(ChaosItem.ROW) and rng.randf() < clampf(_setting("shop_item_chance"), 0.0, 1.0):
 		offers[rng.randi_range(0, offers.size() - 1)] = [ChaosItem.ROW, false, true]
+	var normal_count: int = offers.size()
 	var rare: Array = _candidates(triangle + 1, triangle + 1)
 	for i in clampi(roundi(_setting("shop_rare_slots")), 0, MAX_SLOTS):
 		if rare.is_empty():
 			break
 		offers.append(rare.pop_at(rng.randi_range(0, rare.size() - 1)))
 	var center: Vector2 = RoomBounds.size() / 2.0
-	var start_x: float = center.x - SLOT_SPACING * float(offers.size() - 1) / 2.0
+	var rare_count: int = offers.size() - normal_count
 	for i in offers.size():
 		var offer: Array = offers[i]
-		var at: Vector2 = Vector2(start_x + SLOT_SPACING * i, center.y)
+		var at: Vector2 = center
+		if i < normal_count:
+			at = center + Vector2.from_angle(-PI / 2.0 + TAU * float(i) / float(maxi(1, normal_count))) * RING_RADIUS
+		elif rare_count > 1:
+			at = center + Vector2.from_angle(-PI / 2.0 + TAU * float(i - normal_count) / float(rare_count)) * RARE_RADIUS
 		var pickup: Node = null
 		if bool(offer[1]):
 			pickup = WeaponPickup.spawn_module(parent, str(offer[0]), at)
@@ -92,7 +100,7 @@ static func _add_sign(parent: Node) -> void:
 	board.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	board.add_theme_font_size_override("font_size", 48)
 	board.size = Vector2(600, 70)
-	board.position = RoomBounds.size() / 2.0 + Vector2(-300, -260)
+	board.position = RoomBounds.size() / 2.0 + Vector2(-300, -RING_RADIUS - 150.0)
 	parent.add_child(board)
 	GameCamera.fit_world_label(board)
 
