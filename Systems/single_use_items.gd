@@ -15,8 +15,9 @@ class_name SingleUseItems
 ##                       Trekt alles naar binnen, ook jou: niet te dichtbij neerzetten.
 ##   item_home           Rode laarzen ("no place like home"): meteen terug naar de thuisplaneet.
 ##                       Je komt binnen alsof je van boven terugvliegt, dus het schip wordt daar
-##                       helemaal gerepareerd (zoals altijd op de thuisplaneet). Werkt niet op de
-##                       thuisplaneet zelf en niet in de testkamer/arena (dan blijft het item in het vak).
+##                       helemaal gerepareerd (zoals altijd op de thuisplaneet). Gebruik je ze OP de
+##                       thuisplaneet, dan brengen ze je naar de boss room (Daan, 6 dec: ze zijn zeldzaam).
+##                       Niet in de testkamer/arena (dan blijft het item in het vak).
 ##
 ## Nieuw item toevoegen: id in HANDLED en ItemSlots.SINGLE_USE, een tak in use() (en zo nodig in
 ## can_use()), een rij in de SSoT (data_type player_item, ingame_name, description, eventueel
@@ -50,8 +51,7 @@ static func handles(id: String) -> bool:
 ## Kan dit item nu iets doen? false = het blijft in het vak (met een foutgeluidje).
 static func can_use(id: String) -> bool:
 	if id == "item_home":
-		return RunState.active and not LevelManager.in_test_room and LevelManager.current_layer != 0 \
-				and is_instance_valid(Game.active_player)
+		return RunState.active and not LevelManager.in_test_room and is_instance_valid(Game.active_player)
 	return true
 
 
@@ -125,7 +125,9 @@ static func _spawn_event_horizon(player: Node2D) -> void:
 
 ## Rode laarzen: huidige kamer bewaren en naar de thuisplaneet (ring 0, kamer 0). We komen binnen
 ## als "van boven" (coming_from = up): game_room zet je dan aan de bovenrand en repareert het schip.
+## Al op de thuisplaneet: naar de boss room (laatste ring), binnenkomen aan de onderrand.
 static func _go_home(player: Node2D) -> void:
+	var to_boss: bool = LevelManager.current_layer == 0
 	var tree: SceneTree = player.get_tree()
 	var current: Node = tree.current_scene
 	if current != null and current.has_method("_save_before_transition"):
@@ -133,9 +135,9 @@ static func _go_home(player: Node2D) -> void:
 	Sfx.play_ui("teleport_home")
 	LevelManager.in_test_room = false
 	LevelManager.in_arena = false
-	LevelManager.current_layer = 0
+	LevelManager.current_layer = LevelManager.LAYER_WIDTHS.size() - 1 if to_boss else 0
 	LevelManager.current_room_index = 0
-	LevelManager.set_meta("coming_from", "up")
+	LevelManager.set_meta("coming_from", "down" if to_boss else "up")
 	LevelManager.set_meta("player_exit_x", RoomBounds.center().x)
-	print("ITEM: rode laarzen, terug naar de thuisplaneet.")
+	print("ITEM: rode laarzen, naar ", "de boss room." if to_boss else "de thuisplaneet.")
 	tree.call_deferred("change_scene_to_file", ROOM_SCENE)

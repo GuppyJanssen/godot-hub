@@ -197,6 +197,9 @@ func _ready() -> void:
 		if "camera" in active_player and is_instance_valid(active_player.camera):
 			active_player.camera.snap()
 		StartMessage.show_once(self, active_player.global_position)
+	# Vloek "Onrust" (CurseTeleport): klok voor deze kamer (alleen als de vloek actief is).
+	if not LevelManager.in_test_room:
+		CurseTeleport.attach(self)
 	# Winkelplaneet en boss room: eigen tekst, alleen de eerste keer in deze save (Daan, 6 dec).
 	if is_instance_valid(active_player) and not LevelManager.in_test_room:
 		var planet_kind: String = ""

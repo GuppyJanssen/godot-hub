@@ -25,7 +25,7 @@ class_name ItemSlots
 const EXTRA_KEY := "item_slots"
 const DEFAULT_SLOT_COUNT := 1
 const MAX_SLOT_COUNT := 4
-const SINGLE_USE := ["item_chaos", "item_reverse", "item_star", "item_repair", "item_shield_charge", "item_energy_cell", "item_event_horizon", "item_home"]
+const SINGLE_USE := ["item_chaos", "item_reverse", "item_star", "item_repair", "item_shield_charge", "item_energy_cell", "item_event_horizon", "item_home", "item_curse_drift"]
 
 ## Telt op bij elke wijziging, zodat de HUD weet wanneer hij moet hertekenen.
 static var _revision: int = 0
@@ -63,9 +63,13 @@ static func has_free_slot() -> bool:
 
 
 ## Item in een leeg vak leggen. false = geen plek of onbekend item.
+## Vervloekt item (Onrust): gaat niet in het vak, de vloek begint meteen (CurseTeleport).
 static func add(id: String) -> bool:
 	if not is_single_use(id):
 		return false
+	if id == CurseTeleport.ROW:
+		_start_curse()
+		return true
 	var list: Array = slots()
 	var free: int = list.find("")
 	if free < 0:
@@ -78,6 +82,9 @@ static func add(id: String) -> bool:
 ## Alles vol: het eerste (oudste) item eruit, het nieuwe achteraan. Geeft het weggehaalde id.
 static func swap_in(id: String) -> String:
 	if not is_single_use(id):
+		return ""
+	if id == CurseTeleport.ROW:
+		_start_curse()
 		return ""
 	var list: Array = slots()
 	if list.has(""):
@@ -119,6 +126,8 @@ static func apply_effect(id: String) -> void:
 		ReverseItem.use()
 	elif SingleUseItems.handles(id):
 		SingleUseItems.use(id)
+	elif id == CurseTeleport.ROW:
+		_start_curse()
 	else:
 		push_warning("ItemSlots: onbekend item '%s', niets gedaan." % id)
 		return
@@ -129,6 +138,11 @@ static func display_name(id: String) -> String:
 	if id == "":
 		return ""
 	return Ssot.get_text(id, "ingame_name", id)
+
+
+static func _start_curse() -> void:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	CurseTeleport.activate(tree.current_scene if tree != null else null)
 
 
 static func _store(list: Array) -> void:

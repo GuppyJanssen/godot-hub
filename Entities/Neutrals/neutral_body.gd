@@ -492,16 +492,19 @@ func _drop_loot(parent: Node, hit_dir: Vector2) -> void:
 func _drop_wreck_item(parent: Node) -> void:
 	if randf() >= clampf(_num("neutral_item_chance", DEFAULT_WRECK_ITEM_CHANCE), 0.0, 1.0):
 		return
-	var options: Array = []
+	# Gewogen keuze (Daan, 6 dec): wapens gewicht ItemDrops.WEAPON_WEIGHT, eenmalige items hun eigen
+	# drop_weight, en alleen items die in deze driehoek mogen vallen (rarity_tier).
+	var options: Array = []  # [[ [id, is_item], gewicht ], ...]
 	for offer in ShopRoom._candidates(1, 1):
 		if not bool(offer[1]):  # geen modules
-			options.append([str(offer[0]), false])
-	for id in ItemSlots.SINGLE_USE:
-		if Ssot.has_row(id):
-			options.append([id, true])
-	if options.is_empty():
+			options.append([[str(offer[0]), false], ItemDrops.WEAPON_WEIGHT])
+	for entry in ItemDrops.candidates(ItemDrops.triangle_of(LevelManager.current_layer), false):
+		options.append([[str(entry[0]), true], float(entry[1])])
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var pick: Variant = ItemDrops.pick_weighted(options, rng)
+	if pick == null:
 		return
-	var pick: Array = options.pick_random()
 	WeaponPickup.spawn(parent, str(pick[0]), global_position, bool(pick[1]))
 
 

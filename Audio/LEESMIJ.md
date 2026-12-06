@@ -82,7 +82,8 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 | player_death | Speler dood | P | ja |
 | weapon_swap / module_swap | Wisselen | → ui_click | ja |
 | item_use | Item gebruiken (Q / R1) | P | ja |
-| teleport_home | Rode laarzen: terug naar de thuisplaneet | P | ja |
+| teleport_home | Rode laarzen en de vloek Onrust: teleport | P | ja |
+| curse_beep | Vloek Onrust: piep elke seconde vlak voor de teleport | P | ja |
 | grabber_grab / grabber_throw | Grijper | – | nee |
 | dash | Dash/boost (later) | – | nee |
 

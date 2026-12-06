@@ -411,3 +411,13 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - **F1:** één knop "Eenmalig item" die bij elke klik het volgende item (alfabetisch op naam) in het itemvak legt.
 - **SSoT:** 351 kolommen (cost_unlock nu LG), 174 regels (rij 177 = item_home). CSV tab heeft 5 lege reservekolommen erbij.
 
+## Toegevoegd op 6 december 2026 (7)
+
+- **Rode laarzen** op de thuisplaneet brengen je naar de boss room (binnenkomen aan de onderrand); elders naar de thuisplaneet.
+- **Vloek "Onrust"** (item_curse_drift, `Systems/curse_teleport.gd`, CurseTeleport): gaat niet in het itemvak maar werkt meteen
+  (ItemSlots.add), de rest van de run (RunState.extra["curse_drift"]). Per kamer na item_duration (60) s naar een willekeurige
+  kamer (niet thuisplaneet/boss room), de laatste item_power (5) s elke seconde `curse_beep`. game_room roept CurseTeleport.attach aan.
+- **Dropkansen per item** (`Systems/item_drops.gd`, ItemDrops): kolom `drop_weight` (HL, na item_power; leeg = 10) en
+  `rarity_tier` (FU, vanaf welke driehoek; leeg = 1). Gebruikt door wrakstukken (wapens tellen als gewicht 10) en de winkel.
+- **SSoT:** 352 kolommen (cost_unlock nu LH), 175 regels (rij 178 = item_curse_drift).
+
