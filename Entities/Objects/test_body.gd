@@ -54,6 +54,7 @@ const ORBIT_SPIRAL_SIDE := 0.6
 ## Wat de vijand doet zolang hij de speler niet heeft opgemerkt (kolom behavior_searching):
 ##   "hunt"   = weet altijd waar de speler is en komt er meteen op af (standaard)
 ##   "wander" = zwerft langzaam rond, tot hij de speler ziet of het alarm gaat
+##   "patrol" = draait rondjes om zijn eigen fabriek (zonder fabriek: zwerven), tot alarm of zicht
 var behavior_searching: String = "hunt"
 ## Wat de vijand doet zodra hij gealarmeerd is (kolom behavior_agro):
 ##   "chase"         = op de speler af (standaard)
@@ -331,7 +332,7 @@ func _load_behavior() -> void:
 	if faction == "":
 		return
 	var searching: String = EnemyStats.text(faction, unit_type, "behavior_searching", "").to_lower()
-	if searching in ["hunt", "wander"]:
+	if searching in ["hunt", "wander", "patrol"]:  # patrol = rondjes om de eigen fabriek (7 dec)
 		behavior_searching = searching
 	var agro: String = EnemyStats.text(faction, unit_type, "behavior_agro", "").to_lower()
 	if agro in ["chase", "kamikaze", "keep_distance", "orbit"]:

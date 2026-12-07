@@ -522,3 +522,27 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   door asteroïden/wrakstukken (laag 2) en door een kogel op de mijn zelf (HitBox, BULLET_HIT_RADIUS 18).
 - **DoT-duur:** kolom damage_over_time_duration (na base_damage_over_time); zuursproeier 2.
 - **Wrakken:** neutral_wreck faction_loot_chance 0.6.
+
+## Toegevoegd op 7 december 2026 (13) (d759b56, 9b5f6c3)
+
+- **Torens:** `RoomPopulator.place_defense_towers(parent, faction, center, amount, rng, placed)` (ring van
+  TOWER_RING_DISTANCE 320 rond een gebouw; straks voor HQ's en outposts). Gewone kamer: world/room_tower_chance
+  (standaard 0.06, nog geen kolom) één toren naast een fabriek.
+- **Zwart/wit gat:** krachtlijnen tot ~85% van de trek-/duwafstand zichtbaar (`_visual_reach`, VISUAL_PULL_SHARE).
+- **Mijnen:** golfkanon duwt ze weg zonder ontploffing (`SpaceMine.push_without_trigger`, plek niet bewaard).
+- **Liefdesdrankje:** verliefde vijand houdt zijn stats: `test_body.stat_faction` (oude factie) en
+  `DamageCalc.stats_faction_of(node)` voor zwaktes, weerstanden en damage type.
+- **Boeggolf:** stat bow_wave_bullet_push (0..1) duwt vijandkogels; mijlpaal 150=0.5 (alleen met overcharge).
+- **Muziek:** "front" (front-kamer: pop_second) en "boss" (laatste ring) met eigen placeholders; run_start-stinger.
+- **Geluid aangesloten:** bullet_bounce, rocket_launch, push_hit, acid_hiss (DoT), room_enter, ion_zap, alt_fire,
+  ui_slider, shield_regen, low_health, enemy_alert, spore_swarm_loop (max 3), loot_merge (-24 dB, heel zacht).
+- **Besturing:** ruilen/kopen op vierkantje (JOY_BUTTON_X); met L1 erbij blijft het module droppen.
+- **Winkel:** RING_RADIUS 540.
+- **Floor Manager** (`Systems/floor_manager.gd`, item_floor_manager): werkt meteen en de hele run
+  (RunState.extra["floor_manager"]); bij binnenkomen en kamer leeg: loot zonder afstandsgrens naar je toe
+  (item_duration, standaard 4 s), wapens/modules/items naar een ring om je heen. Placeholder Items/item_floor_manager.png.
+  **SSoT-rij nog toevoegen** (zonder rij valt hij nergens; F1 > Eenmalig item werkt wel).
+- **Keuzes Claude (nog bekijken):** tweede wapen dichtbij (kolom weapon_close), vluchten (behavior_flee_health),
+  behavior_searching "patrol" (Cyborgs en Bio-Flare heavy), tweede cooldown-zeshoek (oranje) voor skills.
+- **Nog in de sheet te zetten (kolommen/rij, kan alleen met zichtbaar browserpaneel):** damage_over_time_duration,
+  weapon_close, behavior_flee_health, world room_tower_chance / formation_spacing / formation_spread, rij item_floor_manager.
