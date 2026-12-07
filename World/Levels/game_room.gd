@@ -43,6 +43,7 @@ var _cover: CanvasLayer = null
 const ROOM_FADE_SECONDS := 0.15
 ## Geluid "kamer leeg" (Claude, 6 dec): -1 = nog niet bekeken, 1 = er waren vijanden, 0 = leeg.
 var _had_enemies: int = -1
+var _spread_left: float = 0.0
 
 func _ready() -> void:
 	print("GAMEROOM: Universele kamer online. Start initialisatie...")
@@ -303,6 +304,11 @@ func _process(_delta: float) -> void:
 	if not initialization_complete or not is_inside_tree(): return
 	# Eén telling per frame, gedeeld door de deuren en de overgangen (scheelt dubbel werk).
 	_exit_blockers = EnemySpawner.exit_blockers(get_tree())
+	# Pick-ups uit elkaar houden, 4x per seconde (WeaponPickup.spread_all).
+	_spread_left -= _delta
+	if _spread_left <= 0.0:
+		_spread_left = 0.25
+		WeaponPickup.spread_all(get_tree())
 	_check_barriers()
 	_check_software_transitions()
 

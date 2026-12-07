@@ -468,9 +468,10 @@ func _ensure_grid() -> void:
 		_cache_frame = frame
 		_frame_cache = {
 			"pickup_radius": StatCalc.player_value(PLAYER_ROW, "pickup_radius", 30.0),
-			"magnet_radius": StatCalc.player_value(PLAYER_ROW, "magnet_radius", 150.0),
-			"magnet_speed": StatCalc.player_value(PLAYER_ROW, "magnet_speed", 550.0),
-			"vacuum": FloorManager.vacuum_active(),
+			"magnet_radius": StatCalc.player_value(PLAYER_ROW, "magnet_radius", 150.0) + MagnetItems.loot_radius_bonus(),
+			"magnet_speed": StatCalc.player_value(PLAYER_ROW, "magnet_speed", 550.0) * MagnetItems.loot_speed_factor(),
+			# Floor Manager (even) of de magneet-item resource_magnet (altijd): alle loot naar je toe.
+			"vacuum": FloorManager.vacuum_active() or MagnetItems.vacuum_active(),
 		}
 		for setting_name in MERGE_DEFAULTS:
 			_frame_cache[setting_name] = Ssot.get_number("world", setting_name, float(MERGE_DEFAULTS[setting_name]))

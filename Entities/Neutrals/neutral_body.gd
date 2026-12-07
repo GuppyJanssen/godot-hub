@@ -619,6 +619,32 @@ static func _clean_orbit(value: Variant) -> Dictionary:
 
 # --- TEKENEN ---
 
+## Komeet (7 dec): eigen plaatje Placeholders/Neutral/comet.png (kijkt naar rechts, staart links) als dat
+## er is, gedraaid in de vliegrichting.
+## De kop is ongeveer half zo hoog als het plaatje: die kop = de doorsnede van de botsing.
+## Zonder plaatje: de getinte steen zoals eerst. Geeft true als het plaatje getekend is.
+static var _comet_sprite: Texture2D = null
+static var _comet_checked: bool = false
+
+func _draw_comet_sprite() -> bool:
+	if not _comet_checked:
+		_comet_checked = true
+		var path: String = PlaceholderArt.placeholder_path("Neutral", "comet")
+		if path != "":
+			_comet_sprite = load(path) as Texture2D
+	if _comet_sprite == null:
+		return false
+	var tex_size: Vector2 = _comet_sprite.get_size()
+	var k: float = radius() * 4.0 / maxf(1.0, tex_size.y)
+	var angle: float = velocity.angle() if velocity.length() > 5.0 else _angle
+	# Het hoofd van de komeet (rechterkant van het plaatje) op de botsing; de staart steekt erachter uit.
+	var offset: Vector2 = Vector2(-tex_size.x + tex_size.y * 0.5, -tex_size.y * 0.5)
+	draw_set_transform(Vector2.ZERO, angle, Vector2(k, k))
+	draw_texture(_comet_sprite, offset)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	return true
+
+
 static func _load_sprite() -> void:
 	if _sprite_checked:
 		return
@@ -698,6 +724,8 @@ func _draw() -> void:
 		return
 	if kind == "comet":
 		_draw_tail()
+		if _draw_comet_sprite():
+			return
 	if _sprite != null:
 		# Het zichtbare deel van het plaatje precies zo groot als de botsing (doorsnede = 2 x straal).
 		var k: float = radius() * 2.0 / maxf(1.0, maxf(_sprite_used.size.x, _sprite_used.size.y))

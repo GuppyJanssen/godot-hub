@@ -47,6 +47,47 @@ var _swap_key_was_down: bool = true
 @onready var hint_label: Label = get_node_or_null("HintLabel")
 
 
+## Pick-ups liggen nooit over elkaar (plan items, gebouwd 7 dec): wie te dicht bij een ander ligt, schuift
+## een stukje weg. game_room roept dit een paar keer per seconde aan (niet elk frame). Winkelwaar en de
+## testkamervoorraad blijven staan (de rest schuift dan weg van hen). Tijdens Floor Manager niet: die legt
+## ze zelf netjes in een ring.
+const MIN_SPACING := 64.0
+const SPREAD_STEP := 12.0
+
+static func spread_all(tree: SceneTree) -> void:
+	if tree == null or FloorManager.vacuum_active():
+		return
+	var list: Array = tree.get_nodes_in_group("weapon_pickups")
+	if list.size() < 2 or list.size() > 200:
+		return  # niets te doen, of veel te veel (veiligheidsgrens voor de rekentijd)
+	var room: Vector2 = RoomBounds.size()
+	for i in list.size():
+		var a: Node2D = list[i] as Node2D
+		if a == null or not is_instance_valid(a) or a.is_queued_for_deletion() or _fixed(a):
+			continue
+		var shove: Vector2 = Vector2.ZERO
+		for j in list.size():
+			if i == j:
+				continue
+			var b: Node2D = list[j] as Node2D
+			if b == null or not is_instance_valid(b):
+				continue
+			var offset: Vector2 = a.global_position - b.global_position
+			var d: float = offset.length()
+			if d >= MIN_SPACING:
+				continue
+			# Precies op elkaar: een vaste kant kiezen (op volgorde), anders zouden ze samen blijven.
+			var away: Vector2 = offset / d if d > 0.5 else Vector2.from_angle(float(i) * 2.39996)
+			shove += away * (MIN_SPACING - d)
+		if shove != Vector2.ZERO:
+			a.global_position = (a.global_position + shove.limit_length(SPREAD_STEP)).clamp(Vector2(40, 40), room - Vector2(40, 40))
+
+
+static func _fixed(node: Node) -> bool:
+	return ("price" in node and node.price is Dictionary and not (node.price as Dictionary).is_empty()) \
+			or ("endless" in node and bool(node.endless))
+
+
 ## Maakt een wapen op de grond en zet het in 'parent'. Geeft het nieuwe wapen terug.
 static func spawn(parent: Node, id: String, at: Vector2, item: bool = false, cost: Dictionary = {}) -> Node:
 	var scene: PackedScene = load(SCENE_PATH)

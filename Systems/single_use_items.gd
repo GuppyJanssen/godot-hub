@@ -10,7 +10,7 @@ class_name SingleUseItems
 ##   item_repair         Reparatiekit: item_power deel van je romp (HP) terug (standaard 0.25 = 25%).
 ##   item_shield_charge  Schildlading: item_power deel van je schild terug (0.25).
 ##   item_energy_cell    Energiecel: item_power deel van je energy terug (0.25).
-##   item_event_horizon  Event horizon: een klein zwart gat op de plek van het vizier, dat na
+##   item_event_horizon  Event horizon: vliegt traag naar het vizier (base_speed, 7 dec) en wordt daar een klein zwart gat, dat na
 ##                       item_duration (standaard 6 s) weer verdwijnt. Formaat: base_size (0.5).
 ##                       Trekt alles naar binnen, ook jou: niet te dichtbij neerzetten.
 ##   item_home           Rode laarzen ("no place like home"): meteen terug naar de thuisplaneet.
@@ -23,7 +23,7 @@ class_name SingleUseItems
 ##                       (Player.make_hidden). Het schip is half doorzichtig. Toch te spotten als een
 ##                       vijand dichterbij komt dan item_power (150 px) of vlak nadat je schoot
 ##                       (Player.is_hidden_from, Daan 6 dec).
-##   item_flashbang      Flitsgranaat: alle vijanden binnen base_explosion_radius (450) zien
+##   item_flashbang      Flitsgranaat: vliegt naar het vizier (base_speed, 7 dec) en klapt daar; alle vijanden binnen base_explosion_radius (450) zien
 ##                       item_duration (4) s niemand: jou niet en ook andere units niet (test_body.blind).
 ##                       Jij ziet zelf even een wit scherm (FLASH_SCREEN_SECONDS, Daan 6 dec).
 ##   item_love_potion    Liefdesdrankje: vijanden binnen base_explosion_radius (350) helpen je tot ze
@@ -57,6 +57,9 @@ const DEFAULT_FLASH_RADIUS := 450.0
 const DEFAULT_STAR_SECONDS := 8.0
 const DEFAULT_HORIZON_SECONDS := 6.0
 const DEFAULT_HORIZON_SIZE := 0.5
+## Vliegsnelheid (pixels/s) als de kolom base_speed leeg is: Event Horizon traag, flitsgranaat vlot.
+const DEFAULT_HORIZON_SPEED := 220.0
+const DEFAULT_FLASH_SPEED := 900.0
 ## Reparatiekit, schildlading, energiecel: standaard 25% van de balk (Daan, 6 dec).
 const DEFAULT_RESTORE_FRACTION := 0.25
 ## Het zwarte gat komt minstens zo ver van het schip (pixels), anders zit je er meteen in.
@@ -131,11 +134,6 @@ static func _power(id: String) -> float:
 
 
 static func _spawn_event_horizon(player: Node2D) -> void:
-	var scene: Node = player.get_tree().current_scene
-	var packed: PackedScene = load(BLACK_HOLE_SCENE) as PackedScene
-	if scene == null or packed == null:
-		push_warning("SingleUseItems: zwart gat niet te maken.")
-		return
 	var at: Vector2 = player.global_position + Vector2.RIGHT.rotated(player.global_rotation) * HORIZON_MIN_DISTANCE
 	var crosshair: Variant = player.get("crosshair")
 	if crosshair != null and is_instance_valid(crosshair) and crosshair.has_method("aim_point"):
@@ -144,6 +142,20 @@ static func _spawn_event_horizon(player: Node2D) -> void:
 	if offset.length() < HORIZON_MIN_DISTANCE:
 		var direction: Vector2 = offset.normalized() if offset.length() > 1.0 else Vector2.RIGHT.rotated(player.global_rotation)
 		at = player.global_position + direction * HORIZON_MIN_DISTANCE
+	# Daan 7 dec: hij vliegt eerst langzaam naar het vizier, als een slome vuurpijl, zodat je nog even
+	# weg kunt komen. Snelheid = kolom base_speed van item_event_horizon (leeg = DEFAULT_HORIZON_SPEED).
+	var speed: float = Ssot.get_number("item_event_horizon", "base_speed", DEFAULT_HORIZON_SPEED)
+	ThrownItem.launch(player, "item_event_horizon", at, speed, func(pos: Vector2) -> void: _open_event_horizon(pos))
+
+
+## Het zwarte gat zelf, op de plek waar de vuurpijl aankwam.
+static func _open_event_horizon(at: Vector2) -> void:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var scene: Node = tree.current_scene if tree != null else null
+	var packed: PackedScene = load(BLACK_HOLE_SCENE) as PackedScene
+	if scene == null or packed == null:
+		push_warning("SingleUseItems: zwart gat niet te maken.")
+		return
 	var hole: Node2D = packed.instantiate() as Node2D
 	if hole == null:
 		return
@@ -161,35 +173,52 @@ static func _spawn_event_horizon(player: Node2D) -> void:
 	tween.tween_callback(hole.queue_free)
 
 
-## Flitsgranaat: witte flits rond het schip; vijanden in de straal zien je even niet.
+## Flitsgranaat (Daan 7 dec: een afstandsding): hij vliegt naar het vizier en klapt daar. Vijanden binnen
+## de straal zien item_duration seconden niemand. Je eigen scherm wordt alleen wit als jij ook in de straal
+## zit (hoe dichterbij, hoe witter). Snelheid = kolom base_speed van item_flashbang (leeg = DEFAULT_FLASH_SPEED).
 static func _flashbang(player: Node2D) -> void:
+	var at: Vector2 = player.global_position + Vector2.RIGHT.rotated(player.global_rotation) * HORIZON_MIN_DISTANCE
+	var crosshair: Variant = player.get("crosshair")
+	if crosshair != null and is_instance_valid(crosshair) and crosshair.has_method("aim_point"):
+		at = crosshair.aim_point()
+	var speed: float = Ssot.get_number("item_flashbang", "base_speed", DEFAULT_FLASH_SPEED)
+	ThrownItem.launch(player, "item_flashbang", at, speed, func(pos: Vector2) -> void: _flashbang_burst(pos))
+
+
+static func _flashbang_burst(at: Vector2) -> void:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	if tree == null or tree.current_scene == null:
+		return
 	var radius: float = clampf(Ssot.get_number("item_flashbang", "base_explosion_radius", DEFAULT_FLASH_RADIUS), 50.0, 2000.0)
 	var seconds: float = _duration("item_flashbang", DEFAULT_FLASH_SECONDS)
-	Sfx.play("flashbang", player.global_position)
+	Sfx.play("flashbang", at)
 	var flash_script: Script = load("res://Entities/Effects/explosion_flash.gd")
-	var scene: Node = player.get_tree().current_scene
-	if flash_script != null and scene != null:
+	if flash_script != null:
 		var flash := Node2D.new()
 		flash.set_script(flash_script)
 		flash.set("radius", radius)
-		scene.add_child(flash)
-		flash.global_position = player.global_position
-	for enemy in player.get_tree().get_nodes_in_group("enemies"):
+		tree.current_scene.add_child(flash)
+		flash.global_position = at
+	for enemy in tree.get_nodes_in_group("enemies"):
 		if is_instance_valid(enemy) and enemy is Node2D and enemy.has_method("blind") \
-				and (enemy as Node2D).global_position.distance_to(player.global_position) <= radius:
+				and (enemy as Node2D).global_position.distance_to(at) <= radius:
 			enemy.blind(seconds)
-	_white_screen(player)
+	var player: Node2D = Game.active_player
+	if is_instance_valid(player):
+		var closeness: float = 1.0 - player.global_position.distance_to(at) / radius
+		if closeness > 0.0:
+			_white_screen(player, clampf(0.35 + closeness, 0.0, 0.9))
 
 
 ## Een wit scherm dat snel wegtrekt (alleen beeld; pauzeert niet).
-static func _white_screen(player: Node2D) -> void:
+static func _white_screen(player: Node2D, strength: float = 0.9) -> void:
 	var scene: Node = player.get_tree().current_scene
 	if scene == null:
 		return
 	var layer := CanvasLayer.new()
 	layer.layer = 90
 	var rect := ColorRect.new()
-	rect.color = Color(1, 1, 1, 0.9)
+	rect.color = Color(1, 1, 1, strength)
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(rect)

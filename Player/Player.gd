@@ -332,6 +332,7 @@ func _physics_process(delta: float) -> void:
 	_update_hidden(delta)
 	_decoy_cooldown_left = maxf(0.0, _decoy_cooldown_left - delta)
 	_update_bow_wave(delta)
+	MagnetItems.tick(self, delta)  # magneet-items (7 dec), rekent zelf maar 20x per seconde
 
 	# 1. Draaien naar de muis, met de draaisnelheid uit de SSOT.
 	var turn_speed: float = _stat("rotation_speed", 10.0)
@@ -1009,6 +1010,7 @@ const BOW_CONE_DOT := 0.5   # cos 60°: alles binnen 60° van je vliegrichting
 const BOW_HIT_INTERVAL := 0.5
 var _bow_tick_left: float = 0.0
 var _bow_hit_at: Dictionary = {}
+var _bow_fx: BowWaveFx = null
 
 func _update_bow_wave(delta: float) -> void:
 	_bow_tick_left -= delta
@@ -1018,9 +1020,18 @@ func _update_bow_wave(delta: float) -> void:
 	var push: float = clampf(_stat("bow_wave_push", 0.0), 0.0, 5000.0)
 	var speed: float = velocity.length()
 	if push <= 0.0 or speed < BOW_MIN_SPEED:
+		if _bow_fx != null:
+			_bow_fx.set_state(false, Vector2.RIGHT, 0.0, 0.0, 0.0)
 		return
 	var direction: Vector2 = velocity / speed
 	var damage: float = clampf(_stat("bow_wave_damage", 0.0), 0.0, 10000.0)
+	# Zichtbare golven (Daan 7 dec), alleen uiterlijk: Player/bow_wave_fx.gd.
+	if _bow_fx == null:
+		_bow_fx = BowWaveFx.new()
+		_bow_fx.reach = BOW_REACH
+		_bow_fx.cone_degrees = rad_to_deg(acos(BOW_CONE_DOT))
+		add_child(_bow_fx)
+	_bow_fx.set_state(true, direction, push, damage, clampf(_stat("bow_wave_bullet_push", 0.0), 0.0, 1.0))
 	var now: float = Time.get_ticks_msec() / 1000.0
 	var hit_any: bool = false
 	for node in get_tree().get_nodes_in_group("enemies"):

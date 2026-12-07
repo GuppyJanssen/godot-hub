@@ -22,6 +22,8 @@ const VACUUM_SECONDS := 4.0
 const RING_DISTANCE := 140.0
 const RING_STEP := 70.0
 const FLY_SECONDS := 0.6
+## Na het starten nog eens verzamelen (seconden), voor dingen die net later vallen.
+const REGATHER_SECONDS := [0.7, 1.6, 3.0]
 
 static var _vacuum_until_msec: int = 0
 
@@ -55,6 +57,15 @@ static func _start() -> void:
 	var seconds: float = clampf(Ssot.get_number(ROW, "item_duration", VACUUM_SECONDS), 0.5, 30.0)
 	_vacuum_until_msec = Time.get_ticks_msec() + int(seconds * 1000.0)
 	_gather_pickups()
+	# Daan 7 dec: ook werken als de kamer net "unlocked" is. Op dat moment vallen er vaak nog dingen:
+	# wapens van een commando, loot uit wrakstukken die nog breken. Daarom nog een paar keer verzamelen
+	# binnen de zuigtijd (loot pakt de zuigkracht zelf op zolang vacuum_active() waar is).
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	for delay in REGATHER_SECONDS:
+		if delay < seconds:
+			tree.create_timer(delay, false).timeout.connect(_gather_pickups)
 
 
 ## Wapens, modules en items naar een ring om de speler (niet erop: dan zou je meteen ruilen).

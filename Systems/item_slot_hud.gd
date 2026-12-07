@@ -11,11 +11,16 @@ class_name ItemSlotHud
 ## - Tekent zichzelf met _draw (geen scène nodig). Hertekent alleen als ItemSlots.revision() verandert
 ##   of de toets/taal anders is.
 ## - Muis gaat er dwars doorheen (MOUSE_FILTER_IGNORE), zodat schieten niet wordt geblokkeerd.
+## - Boven de vakken (7 dec): kleine iconen van wat de hele run werkt (Floor Manager, vloek Onrust,
+##   magneet-items met "×2" als je er meer hebt). Die zitten niet in een vak en gebruik je niet zelf.
 
 const SLOT_SIZE := 72.0
 const GAP := 10.0
 const MARGIN := Vector2(40.0, 40.0)
 const ICON_PADDING := 10.0
+## Rij met run-iconen boven de vakken.
+const PASSIVE_SIZE := 28.0
+const PASSIVE_ROW := 36.0
 
 var _seen_revision: int = -1
 var _seen_hint: String = ""
@@ -35,7 +40,9 @@ func _process(_delta: float) -> void:
 	if not in_run:
 		return
 	var count: int = ItemSlots.slot_count()
-	var wanted := Vector2(count * SLOT_SIZE + (count - 1) * GAP, SLOT_SIZE + 52.0)
+	var passive_count: int = _passive().size()
+	var width: float = maxf(count * SLOT_SIZE + (count - 1) * GAP, passive_count * (PASSIVE_SIZE + 6.0))
+	var wanted := Vector2(width, SLOT_SIZE + 52.0 + PASSIVE_ROW)
 	if size != wanted:
 		size = wanted
 		position = get_viewport_rect().size - MARGIN - wanted
@@ -58,10 +65,21 @@ func _unhandled_input(event: InputEvent) -> void:
 func _draw() -> void:
 	var font: Font = get_theme_default_font()
 	var list: Array = ItemSlots.slots()
-	draw_string(font, Vector2(0, 16), _seen_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.8))
+	# Run-iconen bovenaan (rechts uitgelijnd, zoals het vak).
+	var passive: Array = _passive()
+	for i in passive.size():
+		var pid: String = str(passive[i][0])
+		var spot := Rect2(Vector2(size.x - (i + 1) * (PASSIVE_SIZE + 6.0), 0.0), Vector2(PASSIVE_SIZE, PASSIVE_SIZE))
+		draw_rect(spot, Color(0.05, 0.07, 0.12, 0.6))
+		var ptex: Texture2D = _texture(pid)
+		if ptex != null:
+			draw_texture_rect(ptex, spot.grow(-3.0), false)
+		if int(passive[i][1]) > 1:
+			draw_string(font, spot.end + Vector2(-14.0, -2.0), "×" + str(passive[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+	draw_string(font, Vector2(0, PASSIVE_ROW + 16), _seen_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.8))
 	for i in list.size():
 		var id: String = str(list[i])
-		var box := Rect2(Vector2(i * (SLOT_SIZE + GAP), 24.0), Vector2(SLOT_SIZE, SLOT_SIZE))
+		var box := Rect2(Vector2(i * (SLOT_SIZE + GAP), PASSIVE_ROW + 24.0), Vector2(SLOT_SIZE, SLOT_SIZE))
 		draw_rect(box, Color(0.05, 0.07, 0.12, 0.7))
 		draw_rect(box, Color(0.7, 0.8, 1.0, 0.9 if id != "" else 0.35), false, 2.0)
 		if id == "":
@@ -77,6 +95,19 @@ func _draw() -> void:
 		var screen_right: float = get_viewport_rect().size.x - global_position.x - 4.0
 		x = clampf(x, -global_position.x + 4.0, maxf(-global_position.x + 4.0, screen_right - text_width))
 		draw_string(font, Vector2(x, box.end.y + 18.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+
+
+## Wat de hele run werkt: [[id, aantal], ...].
+func _passive() -> Array:
+	var out: Array = []
+	if FloorManager.is_owned():
+		out.append([FloorManager.ROW, 1])
+	if CurseTeleport.is_active():
+		out.append([CurseTeleport.ROW, 1])
+	var magnets: Dictionary = MagnetItems.owned()
+	for id in magnets:
+		out.append([id, magnets[id]])
+	return out
 
 
 func _texture(id: String) -> Texture2D:

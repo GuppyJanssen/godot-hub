@@ -33,6 +33,8 @@ const MAX_SAVED_SECONDS := 600.0
 const MAX_SAVED_RADIUS := 5000.0
 const MAX_SAVED_DPS := 10000.0
 const COLOR := Color(0.55, 0.9, 0.25)
+var _texture: Texture2D = null
+var _texture_checked: bool = false
 const MAX_ALPHA := 0.35
 
 var duration: float = 12.0
@@ -160,5 +162,16 @@ func _draw() -> void:
 	var left: float = 1.0 - _age / maxf(duration, 0.01)
 	# Doorzichtigheid gaat gelijk op met de schade (dichtheid in het kwadraat, zoals current_dps).
 	var alpha: float = MAX_ALPHA * clampf(left * 3.0, 0.0, 1.0) * density * density
+	# Plaatje (7 dec): Placeholders/Neutral/corrosive_cloud.png als die er is, scherp vergroot over de hele
+	# straal. Zonder plaatje: de oude cirkel. Doorzichtigheid blijft gelijk op gaan met de schade.
+	if _texture == null and not _texture_checked:
+		_texture_checked = true
+		var path: String = PlaceholderArt.placeholder_path("Neutral", "corrosive_cloud")
+		if path != "":
+			_texture = load(path) as Texture2D
+			texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if _texture != null:
+		draw_texture_rect(_texture, Rect2(Vector2(-r, -r), Vector2(r * 2.0, r * 2.0)), false, Color(1, 1, 1, clampf(alpha * 1.6, 0.0, 1.0)))
+		return
 	draw_circle(Vector2.ZERO, r, Color(COLOR, alpha * 0.6))
 	draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(COLOR, alpha), 2.0)

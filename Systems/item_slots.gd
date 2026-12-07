@@ -26,7 +26,8 @@ const EXTRA_KEY := "item_slots"
 const DEFAULT_SLOT_COUNT := 1
 const MAX_SLOT_COUNT := 4
 const SINGLE_USE := ["item_chaos", "item_reverse", "item_star", "item_repair", "item_shield_charge", "item_energy_cell", "item_event_horizon", "item_home", "item_curse_drift",
-	"item_invisibility", "item_flashbang", "item_cleanse", "item_love_potion", "item_boss_jump", "item_floor_manager"]
+	"item_invisibility", "item_flashbang", "item_cleanse", "item_love_potion", "item_boss_jump", "item_floor_manager",
+	"resource_magnet", "enemy_magnet", "danger_magnet", "neutral_magnet"]
 
 ## Telt op bij elke wijziging, zodat de HUD weet wanneer hij moet hertekenen.
 static var _revision: int = 0
@@ -34,6 +35,11 @@ static var _revision: int = 0
 
 static func revision() -> int:
 	return _revision
+
+
+## Iets veranderd dat de HUD moet laten zien (bijv. een magneet opgepakt).
+static func touch() -> void:
+	_revision += 1
 
 
 static func is_single_use(id: String) -> bool:
@@ -70,10 +76,16 @@ static func add(id: String) -> bool:
 		return false
 	if id == CurseTeleport.ROW:
 		_start_curse()
+		touch()
 		return true
 	# Floor Manager: werkt meteen en de hele run (gaat niet in het vak).
 	if id == FloorManager.ROW:
 		FloorManager.activate()
+		touch()
+		return true
+	# Magneet-items (7 dec): werken meteen en de hele run, stapelen (MagnetItems).
+	if MagnetItems.is_magnet(id):
+		MagnetItems.activate(id)
 		return true
 	var list: Array = slots()
 	var free: int = list.find("")

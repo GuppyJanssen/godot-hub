@@ -921,6 +921,10 @@ func _physics_process(delta: float) -> void:
 			_unseen += SIGHT_CHECK_SECONDS
 			if _unseen >= _forget_time():
 				_forget_alarm()
+		elif alerted and player.has_method("is_hidden_from") and player.is_hidden_from(global_position):
+			# Daan 7 dec: een blinde unit (spore) blijft je volgen tot je een cloak (Sluier) gebruikt.
+			# Dan raakt hij je kwijt en zwerft hij weer rond tot het volgende alarm.
+			_forget_alarm()
 		_update_unit_target(player)
 		_separation = _compute_separation()
 	
