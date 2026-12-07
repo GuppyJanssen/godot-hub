@@ -1158,11 +1158,13 @@ func _steer(target_velocity: Vector2, accel_scale: float, delta: float) -> void:
 
 ## Formatie-regel 1: richting weg van factiegenoten die te dichtbij zijn (lengte 0..1 per buur, max 1).
 func _compute_separation() -> Vector2:
+	# Mijnen tellen sterker mee (tot MINE_AVOID_STRENGTH) dan factiegenoten (tot 1).
+	var mine_push: Vector2 = _mine_avoidance().limit_length(MINE_AVOID_STRENGTH)
 	if faction == "" or behavior_agro == "kamikaze":
-		return Vector2.ZERO  # spores mogen zwermen
+		return mine_push  # spores mogen zwermen, maar ontwijken wel mijnen
 	var spacing: float = clampf(Ssot.get_number("world", "formation_spacing", DEFAULT_FORMATION_SPACING), 0.0, 600.0)
 	if spacing <= 0.0:
-		return Vector2.ZERO
+		return mine_push
 	var reach: float = spacing + body_radius
 	var push := Vector2.ZERO
 	for other in get_tree().get_nodes_in_group("enemies"):
@@ -1173,7 +1175,29 @@ func _compute_separation() -> Vector2:
 		if d < 0.01 or d > reach:
 			continue
 		push += away / d * (1.0 - d / reach)
-	return push.limit_length(1.0)
+	return push.limit_length(1.0) + mine_push
+
+
+## Mijnen ontwijken (Daan, 6 dec (11)): vijanden weten dat een mijn pijn doet. Binnen de afstand waarop
+## de mijn afgaat + MINE_AVOID_MARGIN duwt elke mijn de unit stevig weg (sterker dan de formatie).
+const MINE_AVOID_MARGIN := 90.0
+const MINE_AVOID_STRENGTH := 2.0
+
+func _mine_avoidance() -> Vector2:
+	var push := Vector2.ZERO
+	var mines: Array = get_tree().get_nodes_in_group("mines")
+	if mines.is_empty():
+		return push
+	var reach: float = maxf(10.0, Ssot.get_number("neutral_mine", "behavior_kamikaze_trigger", 90.0)) + body_radius + MINE_AVOID_MARGIN
+	for mine in mines:
+		if not mine is Node2D:
+			continue
+		var away: Vector2 = global_position - (mine as Node2D).global_position
+		var d: float = away.length()
+		if d < 0.01 or d > reach:
+			continue
+		push += away / d * (1.0 - d / reach) * MINE_AVOID_STRENGTH
+	return push
 
 
 ## Formatie-regel 2: het punt waar deze unit naartoe vliegt, iets naast het doel (brede linie).

@@ -106,10 +106,12 @@ func _ready() -> void:
 	spawner_max_health = EnemyStats.value(faction, building_type, "max_health", spawner_max_health)
 	# Tempo uit de SSOT: base_spawn_rate = seconden tussen twee keer, base_spawn_amount = vijanden per keer.
 	spawn_interval_seconds = maxf(0.2, EnemyStats.value(faction, building_type, "spawn_rate", spawn_interval_seconds))
-	# Heeft de unit die deze fabriek maakt een eigen base_spawn_rate (bijv. spores: snel), dan geldt die.
-	var unit_row: String = EnemyStats.enemy_row(faction, spawn_unit_type)
-	if StatCalc.applies(unit_row, "spawn_rate"):
-		spawn_interval_seconds = maxf(0.2, StatCalc.value(unit_row, "spawn_rate", spawn_interval_seconds))
+	_factory_interval = spawn_interval_seconds
+	# Bouwtijd per unit (Daan, 6 dec (11): een grunt is sneller klaar dan een heavy). De fabriek kiest
+	# vooraf welke unit hij nu bouwt (_next_unit_type) en wacht dan de base_spawn_rate van die unit
+	# (eigen vijand-rij, anders unit_<type>, anders de fabriek zelf).
+	_next_unit_type = _pick_next_type()
+	spawn_interval_seconds = _type_interval(_next_unit_type)
 	spawn_per_wave = maxi(1, roundi(EnemyStats.value(faction, building_type, "spawn_amount", spawn_per_wave)))
 	spawner_current_health = spawner_max_health
 	# Grootte uit de SSOT (base_size). Voor gebouwen telt die vanaf een fabriek: 1 = even groot als een fabriek.
@@ -379,6 +381,34 @@ func _interval_for(room_empty: bool) -> float:
 	return spawn_interval_seconds
 
 
+## Bouwtijd van de fabriek zelf (base_spawn_rate op unit_factory); de unit-rijen gaan voor.
+var _factory_interval: float = 3.0
+## De unit die de fabriek nu aan het bouwen is (light, heavy of medium).
+var _next_unit_type: String = "light"
+
+
+## Welke unit wordt de volgende? Meestal het type van de fabriek, met world/factory_type_swap_chance het
+## andere (light <-> heavy) en met world/factory_commando_chance een commando, als die types bestaan.
+func _pick_next_type() -> String:
+	var t: String = spawn_unit_type
+	if randf() < clampf(Ssot.get_number("world", "factory_type_swap_chance", 0.0), 0.0, 1.0):
+		var other: String = "heavy" if spawn_unit_type == "light" else ("light" if spawn_unit_type == "heavy" else "")
+		if other != "" and EnemyStats.exists(faction, other):
+			t = other
+	if randf() < clampf(Ssot.get_number("world", "factory_commando_chance", 0.0), 0.0, 1.0) \
+			and EnemyStats.exists(faction, "medium"):
+		t = "medium"
+	return t
+
+
+## Bouwtijd (seconden) voor dit unit-type: eigen vijand-rij, dan unit_<type>, dan de fabriek.
+func _type_interval(unit_type: String) -> float:
+	for row in [EnemyStats.enemy_row(faction, unit_type), EnemyStats.unit_row(unit_type)]:
+		if StatCalc.applies(row, "spawn_rate"):
+			return maxf(0.2, StatCalc.value(row, "spawn_rate", _factory_interval))
+	return maxf(0.2, _factory_interval)
+
+
 func _on_spawn_timer_timeout() -> void:
 	if is_destroyed: return
 	# Na het laden liep de klok één keer korter; bij een productieboost loopt hij sneller.
@@ -458,16 +488,8 @@ func spawn_single_enemy() -> void:
 	if "faction" in inst:
 		inst.faction = faction
 	if "unit_type" in inst:
-		inst.unit_type = spawn_unit_type
-		# Per unit een kleine kans op het andere type (light <-> heavy, factory_type_swap_chance)
-		# of op een commando (factory_commando_chance). Alleen als dat type voor deze factie bestaat.
-		if randf() < clampf(Ssot.get_number("world", "factory_type_swap_chance", 0.0), 0.0, 1.0):
-			var other: String = "heavy" if spawn_unit_type == "light" else ("light" if spawn_unit_type == "heavy" else "")
-			if other != "" and EnemyStats.exists(faction, other):
-				inst.unit_type = other
-		if randf() < clampf(Ssot.get_number("world", "factory_commando_chance", 0.0), 0.0, 1.0) \
-				and EnemyStats.exists(faction, "medium"):
-			inst.unit_type = "medium"
+		# De unit die al gekozen was (_pick_next_type: soms het andere type of een commando).
+		inst.unit_type = _next_unit_type
 	# Eeuwige fabriek: de hoeveelste unit dit is, voor minder loot per unit (loot_factory_falloff).
 	if total_enemies_to_spawn == -1 and "factory_order" in inst:
 		inst.factory_order = enemies_spawned_count
@@ -480,6 +502,11 @@ func spawn_single_enemy() -> void:
 	inst.add_to_group("targets")
 	inst.add_to_group("enemies")
 	enemies_spawned_count += 1
+	# Meteen de volgende kiezen; de klok loopt dan op de bouwtijd van die unit.
+	_next_unit_type = _pick_next_type()
+	spawn_interval_seconds = _type_interval(_next_unit_type)
+	if is_instance_valid(spawn_timer) and not spawn_timer.is_stopped():
+		spawn_timer.start(_current_interval())
 
 
 ## Schade die de speler krijgt als hij tegen dit gebouw aan vliegt (base_damage). Leeg = 10.

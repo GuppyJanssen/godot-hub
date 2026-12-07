@@ -44,6 +44,8 @@ const MAX_MINES := 40
 ## Mijnen: standaard afstand in een muur/boog/ring en standaard vormen (SSOT neutral_mine overschrijft).
 const MINE_SPACING := 160.0  # groter dan de ontploffingsstraal (140): een muur gaat niet in één keer af
 const MINE_WALL_GAP_CHANCE := 0.5
+const MINE_ROWS := 2
+const MINE_ROW_GAP := 0.8
 const DEFAULT_MINE_SHAPES := "muur:0.45/boog:0.25/ring:0.15/veld:0.15"
 const DONE_KEY := "neutrals_done"
 const SEED_ASTEROIDS := 7001
@@ -364,7 +366,7 @@ static func _place_white_hole(parent: Node, ring: int, room: int, first_visit: b
 ##   neutral_spawn_shapes   kansen per vorm, bijv. "muur:0.45/boog:0.25/ring:0.15/veld:0.15"
 ##                          muur = rechte lijn met soms een gat erin; boog = halve cirkel rond een plek;
 ##                          ring = cirkel om een plek heen (die plek is dan "bewaakt"); veld = losse groep.
-##   neutral_count_min/max  aantal mijnen per veld (hooguit MAX_MINES)
+##   neutral_count_min/max  aantal mijnen per rij (muur, boog en ring hebben MINE_ROWS rijen; hooguit MAX_MINES per rij)
 ##   neutral_orbit_size     afstand tussen twee mijnen in een muur/boog/ring (leeg = MINE_SPACING)
 static func _place_mines(parent: Node, ring: int, room: int) -> void:
 	if not Ssot.has_row(MINE_ROW) or not allowed(MINE_ROW, ring) or is_safe_room(ring, room):
@@ -381,26 +383,39 @@ static func _place_mines(parent: Node, ring: int, room: int) -> void:
 	var center := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
 	var shape: String = _pick_mine_shape(rng, Ssot.get_text(MINE_ROW, "neutral_spawn_shapes", DEFAULT_MINE_SHAPES))
 	var points: Array[Vector2] = []
+	# Muur, boog en ring zijn twee rijen dik (Daan, 6 dec (11): anders voelt het niet als een barrière).
+	# De tweede rij ligt MINE_ROW_GAP × spacing verder en schuift een halve stap op (zigzag), zodat er
+	# nergens een rechte doorgang is. 'count' = mijnen per rij.
+	var rows: int = MINE_ROWS if shape != "veld" else 1
 	match shape:
 		"muur":
-			# Rechte lijn door het middelpunt; met kans MINE_WALL_GAP_CHANCE een gat van 2 mijnen.
+			# Rechte lijn door het middelpunt; met kans MINE_WALL_GAP_CHANCE een gat van 2 mijnen breed.
 			var dir := Vector2.from_angle(rng.randf() * PI)
+			var side: Vector2 = dir.orthogonal()
 			var gap_at: int = rng.randi_range(1, maxi(1, count - 3)) if rng.randf() < MINE_WALL_GAP_CHANCE else -99
-			for i in count:
-				if i == gap_at or i == gap_at + 1:
-					continue
-				points.append(center + dir * (float(i) - float(count - 1) * 0.5) * spacing)
+			for row in rows:
+				var shift: float = 0.5 * float(row % 2)
+				for i in count:
+					if i == gap_at or i == gap_at + 1:
+						continue
+					points.append(center + dir * (float(i) + shift - float(count - 1) * 0.5) * spacing \
+							+ side * float(row) * spacing * MINE_ROW_GAP)
 		"boog", "ring":
 			var arc: float = PI if shape == "boog" else TAU
 			var radius: float = maxf(spacing * 2.0, spacing * float(count) / arc)
 			var start: float = rng.randf() * TAU
-			for i in count:
-				var t: float = (float(i) / float(maxi(1, count - 1))) if shape == "boog" else float(i) / float(count)
-				points.append(center + Vector2.from_angle(start + arc * t) * radius)
+			for row in rows:
+				var row_radius: float = radius + float(row) * spacing * MINE_ROW_GAP
+				var step: float = (arc / float(maxi(1, count - 1))) if shape == "boog" else arc / float(count)
+				var offset: float = step * 0.5 * float(row % 2)
+				for i in count:
+					points.append(center + Vector2.from_angle(start + offset + step * float(i)) * row_radius)
 		_:
 			var spread: float = 160.0 + 30.0 * count
 			for i in count:
 				points.append(center + Vector2.from_angle(rng.randf() * TAU) * spread * sqrt(rng.randf()))
+	if points.size() > MAX_MINES * MINE_ROWS:
+		points.resize(MAX_MINES * MINE_ROWS)
 	for i in points.size():
 		var mine := SpaceMine.new()
 		mine.name = "neutral_mine_%d" % i

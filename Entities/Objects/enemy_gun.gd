@@ -89,6 +89,7 @@ static func fire(shooter: Node2D, weapon: SsotWeapon, target_pos: Vector2, muzzl
 		bullet.bounce_left = weapon.bounce_count
 		bullet.bounce_damage_multiplier = weapon.bounce_damage_multiplier
 		bullet.damage_over_time = weapon.damage_over_time
+		bullet.damage_over_time_seconds = weapon.damage_over_time_seconds
 		bullet.knockback_force = weapon.knockback_force
 		bullet.explosion_damage = weapon.explosion_damage
 		bullet.explosion_radius = weapon.explosion_radius

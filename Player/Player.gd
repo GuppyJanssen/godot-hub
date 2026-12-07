@@ -567,6 +567,7 @@ func _load_weapon_stats(weapon_key: String) -> void:
 		"bounce_count": w.bounce_count,
 		"bounce_damage_multiplier": w.bounce_damage_multiplier,
 		"damage_over_time": w.damage_over_time,
+		"damage_over_time_seconds": w.damage_over_time_seconds,
 		"knockback_force": w.knockback_force,
 		"explosion_damage": w.explosion_damage,
 		"explosion_radius": w.explosion_radius,
@@ -664,6 +665,7 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 		bullet.bounce_left = int(current_weapon_stats.get("bounce_count", 0))
 		bullet.bounce_damage_multiplier = float(current_weapon_stats.get("bounce_damage_multiplier", 1.0))
 		bullet.damage_over_time = float(current_weapon_stats.get("damage_over_time", 0.0))
+		bullet.damage_over_time_seconds = float(current_weapon_stats.get("damage_over_time_seconds", DamageOverTime.DEFAULT_SECONDS))
 		bullet.knockback_force = float(current_weapon_stats.get("knockback_force", 0.0))
 		bullet.explosion_damage = float(current_weapon_stats.get("explosion_damage", 0.0))
 		bullet.explosion_radius = float(current_weapon_stats.get("explosion_radius", 0.0))

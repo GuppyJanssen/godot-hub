@@ -4,8 +4,10 @@ class_name SpaceMine
 ##
 ## Komt een schip te dichtbij (de speler of een unit van welke factie ook), dan gaat de mijn knipperen
 ## en ontploft hij na ARM_TIME. De ontploffing raakt alles binnen de straal: speler, units, gebouwen,
-## andere neutrals (en dus ook andere mijnen: kettingreactie). Kapotschieten kan niet (kogels gaan
-## erdoorheen), maar een explosie ernaast laat hem wel ontploffen.
+## andere neutrals (en dus ook andere mijnen: kettingreactie). Sinds 6 dec (11, Daan) gaat hij ook af
+## als er een asteroïde of wrakstuk tegenaan komt (laag 2) of als een kogel hem raakt (HitBox, groep
+## "projectiles"). Vijanden weten waar mijnen zitten en sturen eromheen (groep "mines", zie
+## test_body._compute_separation).
 ##
 ## SSoT, rij neutral_mine (leeg = standaard):
 ##   behavior_kamikaze_trigger   afstand waarop hij afgaat (90)
@@ -23,6 +25,8 @@ class_name SpaceMine
 const ROW := "neutral_mine"
 const ARM_TIME := 0.6
 const DRAW_RADIUS := 12.0
+## Hoe dichtbij een kogel moet komen om de mijn te raken (de mijn zelf, niet de afstand waarop hij afgaat).
+const BULLET_HIT_RADIUS := 18.0
 
 var ring: int = 0
 var room: int = 0
@@ -37,8 +41,9 @@ func _ready() -> void:
 		queue_free()
 		return
 	add_to_group("neutrals")
+	add_to_group("mines")
 	collision_layer = 0
-	collision_mask = 1 | 4  # units/gebouwen en de speler
+	collision_mask = 1 | 2 | 4  # units/gebouwen, asteroïden en wrakstukken (laag 2) en de speler
 	monitorable = false
 	var circle := CircleShape2D.new()
 	circle.radius = maxf(10.0, Ssot.get_number(ROW, "behavior_kamikaze_trigger", 90.0))
@@ -46,6 +51,19 @@ func _ready() -> void:
 	shape.shape = circle
 	add_child(shape)
 	body_entered.connect(_on_body_entered)
+	# Kleine eigen raakvorm voor kogels (Area2D op laag 1, zoals WeaponOutput).
+	var hitbox := Area2D.new()
+	hitbox.name = "HitBox"
+	hitbox.collision_layer = 0
+	hitbox.collision_mask = 1
+	hitbox.monitorable = false
+	var hit_shape := CollisionShape2D.new()
+	var hit_circle := CircleShape2D.new()
+	hit_circle.radius = BULLET_HIT_RADIUS
+	hit_shape.shape = hit_circle
+	hitbox.add_child(hit_shape)
+	hitbox.area_entered.connect(_on_area_entered)
+	add_child(hitbox)
 	z_index = -4
 	var path: String = PlaceholderArt.placeholder_path("Neutral", "mine")
 	if path != "":
@@ -56,9 +74,15 @@ func _ready() -> void:
 func _on_body_entered(body: Node) -> void:
 	if _done or _armed_left >= 0.0:
 		return
-	if body == Game.active_player or body.is_in_group("enemies"):
+	if body == Game.active_player or body.is_in_group("enemies") or body is NeutralBody:
 		_armed_left = ARM_TIME
 		Sfx.play("mine_beep", global_position)
+
+
+## Een kogel raakt de mijn zelf: meteen af (de kogel vliegt gewoon door; de ontploffing doet de rest).
+func _on_area_entered(area: Area2D) -> void:
+	if not _done and is_instance_valid(area) and area.is_in_group("projectiles"):
+		take_damage()
 
 
 ## Een explosie ernaast (of iets anders dat schade doet): meteen afgaan.

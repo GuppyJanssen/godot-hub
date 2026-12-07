@@ -8,7 +8,7 @@ class_name DamageOverTime
 ## stapelt dus niets op (anders werd een snelle sproeier veel te sterk).
 ##
 ## SSOT (wapenrij): base_damage_over_time = schade per seconde (leeg/0 = geen DoT).
-## Duur: nog geen kolom, DEFAULT_SECONDS (keuze Claude, nog bekijken).
+## Duur: kolom damage_over_time_duration (seconden; leeg = DEFAULT_SECONDS).
 ##
 ## Ontwikkelaarsnotities:
 ## - Eén node per doel per damage type ("DoT_<type>"), dus weinig nodes, ook met veel druppels.

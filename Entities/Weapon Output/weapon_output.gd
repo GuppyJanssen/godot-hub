@@ -43,6 +43,8 @@ var bounce_left: int = 0
 var bounce_damage_multiplier: float = 1.0
 ## Schade per seconde na een treffer, een paar seconden lang (DamageOverTime). 0 = geen.
 var damage_over_time: float = 0.0
+## Hoe lang de schade over tijd duurt (seconden, kolom damage_over_time_duration).
+var damage_over_time_seconds: float = DamageOverTime.DEFAULT_SECONDS
 var knockback_force: float = 0.0
 var explosion_damage: float = 0.0
 var explosion_radius: float = 0.0
@@ -324,7 +326,7 @@ func _on_body_entered(body: Node2D) -> void:
 			DamageCalc.mark_attacker(body, shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
 			body.take_damage(DamageCalc.scaled(damage * armor, damage_type, body), true, impact_direction)
 			if damage_over_time > 0.0:
-				DamageOverTime.apply(body, damage_over_time, DamageOverTime.DEFAULT_SECONDS, damage_type,
+				DamageOverTime.apply(body, damage_over_time, damage_over_time_seconds, damage_type,
 						shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
 		if knockback_force > 0.0:
 			if body.has_method("apply_knockback"):
@@ -605,6 +607,7 @@ func get_run_state() -> Dictionary:
 		"bounce": bounce_left,
 		"bounce_mult": bounce_damage_multiplier,
 		"dot": damage_over_time,
+		"dot_s": damage_over_time_seconds,
 		"knockback": knockback_force,
 		"explosion_damage": explosion_damage,
 		"explosion_radius": explosion_radius,
@@ -636,6 +639,7 @@ func apply_run_state(data: Dictionary) -> void:
 	bounce_left = maxi(0, SaveSystem._safe_int(data.get("bounce", 0)))
 	bounce_damage_multiplier = clampf(SaveSystem._safe_float(data.get("bounce_mult", 1.0)), 0.1, 10.0)
 	damage_over_time = clampf(SaveSystem._safe_float(data.get("dot", 0.0)), 0.0, DamageOverTime.MAX_DPS)
+	damage_over_time_seconds = clampf(SaveSystem._safe_float(data.get("dot_s", DamageOverTime.DEFAULT_SECONDS)), 0.0, DamageOverTime.MAX_SECONDS)
 	knockback_force = maxf(0.0, SaveSystem._safe_float(data.get("knockback", 0.0)))
 	explosion_damage = maxf(0.0, SaveSystem._safe_float(data.get("explosion_damage", 0.0)))
 	explosion_radius = maxf(0.0, SaveSystem._safe_float(data.get("explosion_radius", 0.0)))
