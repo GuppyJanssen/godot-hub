@@ -510,3 +510,15 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   save-plek); wrakstukken nemen de trefferflits niet meer over; itemnaam onder het vak niet afgekapt.
 - **HUD:** AlarmBar volgt het LocationLabel (`follow`). Raket-placeholder in de stijl van de kogels
   (canvas 126 × 121, OWN_SPRITE_HEIGHT_FACTOR 1). Skill tree: kinderen van zichtbare skills staan als "?" (hint_ahead).
+
+## Toegevoegd op 6 december 2026 (12) (e7410c5)
+
+- **Wrakken kapotschieten:** units schieten op hun doel ook als er een wrak of asteroïde tussen ligt; de kogel
+  raakt dan het wrak (kogels botsen met laag 2) en maakt de weg vrij.
+- **Bouwtijd per unit:** basic_spawner kiest vooraf de volgende unit (`_pick_next_type`) en wacht de base_spawn_rate
+  van die unit (`_type_interval`: vijand-rij, dan unit_<type>, dan de fabriek). Units: light 3, heavy 7, medium 9.
+- **Mijnen:** muur/boog/ring zijn MINE_ROWS (2) rijen dik, zigzag (MINE_ROW_GAP 0.8); neutral_count_min/max = per rij
+  (8-16). Groep "mines": units ontwijken ze (`test_body._mine_avoidance`, sterker dan de formatie). Mijnen gaan af
+  door asteroïden/wrakstukken (laag 2) en door een kogel op de mijn zelf (HitBox, BULLET_HIT_RADIUS 18).
+- **DoT-duur:** kolom damage_over_time_duration (na base_damage_over_time); zuursproeier 2.
+- **Wrakken:** neutral_wreck faction_loot_chance 0.6.
