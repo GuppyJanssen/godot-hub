@@ -1550,6 +1550,9 @@ func alarm_level() -> float:
 
 ## Flashbang: een paar seconden de speler én andere units niet zien (zie _update_unit_target).
 func blind(seconds: float) -> void:
+	# Daan 7 dec: een unit zonder ogen (spore, scan_radius 0) is al blind; een flits doet daar niets.
+	if scan_radius <= 0.0:
+		return
 	_blind_left = maxf(_blind_left, clampf(seconds, 0.0, 60.0))
 	_unit_target = null
 
