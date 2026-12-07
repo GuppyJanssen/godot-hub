@@ -372,7 +372,7 @@ func _load_weapon() -> void:
 	if weapon_id != "" and rank < 0:
 		rank = EnemyRank.roll()
 	_weapon = SsotWeapon.from_ssot(weapon_id, false, EnemyRank.bonuses(weapon_id, rank)) if weapon_id != "" else null
-	# Tweede wapen voor dichtbij (keuze Claude, 7 dec; kolom weapon_close op de vijand-, factie- of
+	# Tweede wapen voor dichtbij (idee Daan uit de gedragstabel, gebouwd 7 dec; kolom weapon_close op de vijand-, factie- of
 	# typerij, bijv. Apex-heavy: raketwerper ver weg, gatling dichtbij). Leeg = alleen het hoofdwapen.
 	var close_id: String = EnemyStats.text(stat_faction, unit_type, "weapon_close", "").strip_edges()
 	_close_weapon = SsotWeapon.from_ssot(close_id, false, {}) if _weapon != null and close_id != "" and Ssot.has_row(close_id) else null
@@ -1183,7 +1183,7 @@ func _steer(target_velocity: Vector2, accel_scale: float, delta: float) -> void:
 	velocity = velocity.move_toward(target_velocity, rate * delta)
 
 
-## Vluchten bij weinig leven (keuze Claude, 7 dec; idee uit de gedragstabel: Cyborg-grunt "bij weinig
+## Vluchten bij weinig leven (idee Daan uit de gedragstabel, gebouwd 7 dec: Cyborg-grunt "bij weinig
 ## health terugtrekken + alarm"). Kolom behavior_flee_health = deel van de levens (0.25 = onder 25%);
 ## leeg/0 = nooit. De unit vliegt weg van zijn doel, naar zijn fabriek als die er nog is, iets trager
 ## (FLEE_SPEED_FACTOR), en roept één keer zijn factie te hulp (geeft het doel door). Geeft true als
@@ -1304,7 +1304,7 @@ func _wander(delta: float) -> void:
 		_wander_target = Vector2(
 				randf_range(_wander_area().position.x, _wander_area().end.x),
 				randf_range(_wander_area().position.y, _wander_area().end.y))
-		# Patrouille (keuze Claude, 7 dec; behavior_searching "patrol"): rondjes om de eigen fabriek,
+		# Patrouille (idee Daan uit de gedragstabel, gebouwd 7 dec; behavior_searching "patrol"): rondjes om de eigen fabriek,
 		# met stappen van PATROL_STEP radialen. Zonder fabriek gewoon zwerven.
 		if behavior_searching == "patrol" and _guards_home():
 			var patrol_radius: float = maxf(80.0, Ssot.get_number("world", "factory_guard_radius", 300.0))

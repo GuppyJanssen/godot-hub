@@ -541,8 +541,10 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - **Floor Manager** (`Systems/floor_manager.gd`, item_floor_manager): werkt meteen en de hele run
   (RunState.extra["floor_manager"]); bij binnenkomen en kamer leeg: loot zonder afstandsgrens naar je toe
   (item_duration, standaard 4 s), wapens/modules/items naar een ring om je heen. Placeholder Items/item_floor_manager.png.
-  **SSoT-rij nog toevoegen** (zonder rij valt hij nergens; F1 > Eenmalig item werkt wel).
-- **Keuzes Claude (nog bekijken):** tweede wapen dichtbij (kolom weapon_close), vluchten (behavior_flee_health),
-  behavior_searching "patrol" (Cyborgs en Bio-Flare heavy), tweede cooldown-zeshoek (oranje) voor skills.
-- **Nog in de sheet te zetten (kolommen/rij, kan alleen met zichtbaar browserpaneel):** damage_over_time_duration,
-  weapon_close, behavior_flee_health, world room_tower_chance / formation_spacing / formation_spread, rij item_floor_manager.
+- **Uit Daans gedragstabel (Open punten):** tweede wapen dichtbij (kolom weapon_close), vluchten bij weinig leven
+  (behavior_flee_health), behavior_searching "patrol" (Cyborgs en Bio-Flare heavy). Keuze Claude: tweede
+  cooldown-zeshoek (oranje) voor skills.
+- **Sheet (7 dec):** nieuwe kolommen damage_over_time_duration, weapon_close (Units AC), behavior_flee_health (Units AM),
+  room_tower_chance, formation_spacing, formation_spread (met notities); rij item_floor_manager (SSoT rij 33).
+  SSoT 363 kolommen; CSV = sheet (c6ebb44b). Apex-heavy (enemy_b_heavy) raket + gatling dichtbij, Cyborg-grunt vlucht onder 0.3.
+- **Valkuil sheet:** een verborgen browsertabblad remt setTimeout tot ~1 per minuut: wacht in JS met een MessageChannel-slaap.
