@@ -1,7 +1,7 @@
 # CLAUDE.md – godot-hub (2D space rogue-lite)
 
 Claude Code leest dit bestand aan het begin van elke sessie in deze map.
-Houd het kort en actueel. Bijgewerkt: 7 december 2026 (ronde 17: munitie voor opgeraapte wapens, Wild Aliens + koningin, element-effecten zichtbaar, wit gat meer rotzooi).
+Houd het kort en actueel. Bijgewerkt: 7 december 2026 (ronde 18: tabblad Player onder elkaar, itemvak onder de loot, geen friendly fire van lokdoelen, Brainstorm verwerken).
 
 - Ontwerp: https://claude.ai/artifact/JjvwFyx6Jtb8dEDUjxFCj9
 - Ideeën, planning en takenlijst: https://claude.ai/artifact/Cvi6x9PXQSMgAGeYU4JHJB
@@ -623,6 +623,21 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   Open punten: tests per onderwerp (Daan 7 dec), 167-175 nieuw.
 - **Sheet-tip:** een tab wisselen met een echte klik (find + left_click) is betrouwbaarder dan een JS-klik; opmaak
   van een rij kopiëren lukt met Paint format (rij selecteren, knop, rijkop van de doelrij klikken).
+
+## Toegevoegd op 7 december 2026 (18) (91db979 en verder)
+
+- **Lokdoel/verliefde vijand (Decoy.ALLY_SIDE):** bommen (WeaponOutput._explode) en golven (PushWave) van hun kant raken
+  de speler niet meer, en ook geen player_allies.
+- **Itemvak:** ItemSlotHud.follow = CurrencyContainer; staat rechtsboven onder de loot-lijst (BELOW_LOOT_GAP).
+- **RunState.full_ammo** is geen static meer (warning STATIC_CALLED_ON_INSTANCE).
+- **Sheet, tabblad Player:** onder elkaar (A groep, B kolomnaam, C waarde, D uitleg), groepen met kleur. SSoT rij 6:
+  `=IFERROR(IF(INDEX(Player!$C:$C,MATCH(X$4,Player!$B:$B,0))="","",INDEX(...)),"")`. Nieuwe stat = regel in de groep.
+- **Brainstorm-tabblad** (gid 2142862482): elke ronde verwerken en leegmaken (kopregel blijft); verslag in het
+  projectdocument brainstorm-verwerkt.md. Verwerkte opmerkingen in Open punten weghalen.
+- **Sheet-tips:** opmaak meegeven met plakken: ClipboardEvent met `text/html` (tabel met inline background-color).
+  Een "Invalid range"-venster (bereik groter dan het tabblad) blokkeert alles tot je OK klikt.
+- CSV = sheet (c253c009). Daan: Hyper Overdrive +10% bereik per level; unit_medium/heavy levens 30/50; rij "Further"
+  met dubbel id skill_range (vraag in Open punten; het spel neemt de laatste).
 
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).
