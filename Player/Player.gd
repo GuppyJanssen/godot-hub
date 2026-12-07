@@ -738,6 +738,16 @@ func _fire_push_wave(dmg: float, speed_mult: float, range_mult: float, size_mult
 
 
 ## Voor het mikkruis (cooldown-zeshoek): 0..1, 1 = alt fire klaar (of dit wapen heeft er geen).
+## Cooldown van skills met een eigen wachttijd (nu: Lokdoel), 0..1 (1 = klaar), voor de tweede zeshoek
+## om het vizier (Crosshair). Later ook andere skills en items met een cooldown.
+var _decoy_cooldown_total: float = 0.0
+
+func skill_cooldown() -> float:
+	if _decoy_cooldown_total <= 0.0 or _decoy_cooldown_left <= 0.0:
+		return 1.0
+	return clampf(1.0 - _decoy_cooldown_left / _decoy_cooldown_total, 0.0, 1.0)
+
+
 func alt_fire_cooldown() -> float:
 	return _alt_fire.cooldown_fraction() if is_instance_valid(_alt_fire) else 1.0
 
@@ -980,6 +990,7 @@ func _try_drop_decoy() -> void:
 	if _decoy_cooldown_left > 0.0 or _stat("decoy_health", 0.0) <= 0.0:
 		return
 	_decoy_cooldown_left = clampf(_stat("decoy_cooldown", 0.0), 1.0, 120.0) if _stat("decoy_cooldown", 0.0) > 0.0 else Decoy.DEFAULT_COOLDOWN
+	_decoy_cooldown_total = _decoy_cooldown_left
 	Decoy.spawn(self, Callable(self, "_stat"))
 
 

@@ -53,6 +53,8 @@ const COOLDOWN_RADIUS := 18.0
 const COOLDOWN_WIDTH := 2.0
 const COOLDOWN_COLOR := Color(0.55, 0.9, 1.0, 0.75)
 const COOLDOWN_BACK_COLOR := Color(1.0, 1.0, 1.0, 0.12)
+const SKILL_HEX_SCALE := 1.4
+const SKILL_COOLDOWN_COLOR := Color(1.0, 0.8, 0.35, 0.75)
 ## Seconden tussen twee zoekrondes naar een lock-on-doel.
 const LOCK_SEARCH_INTERVAL := 0.12
 ## Straal van een doel zonder body_radius (gebouwen e.d.).
@@ -176,10 +178,13 @@ func _draw() -> void:
 		draw_circle(target, TARGET_RADIUS * k, TARGET_COLOR)
 	if player.has_method("alt_fire_cooldown"):
 		_draw_cooldown_hexagon(point, float(player.call("alt_fire_cooldown")), k)
+	# Tweede, grotere zeshoek: skills/items met een cooldown (Lokdoel), in een eigen kleur.
+	if player.has_method("skill_cooldown"):
+		_draw_cooldown_hexagon(point, float(player.call("skill_cooldown")), k * SKILL_HEX_SCALE, SKILL_COOLDOWN_COLOR)
 
 
 ## Zeshoek die met de klok mee volloopt (vanaf boven). Vol (1) = niets tekenen.
-func _draw_cooldown_hexagon(center: Vector2, fraction: float, k: float) -> void:
+func _draw_cooldown_hexagon(center: Vector2, fraction: float, k: float, color: Color = COOLDOWN_COLOR) -> void:
 	if fraction >= 1.0:
 		return
 	var corners: Array[Vector2] = []
@@ -192,7 +197,7 @@ func _draw_cooldown_hexagon(center: Vector2, fraction: float, k: float) -> void:
 		if filled <= 0.0:
 			break
 		var part: float = minf(1.0, filled)
-		draw_line(corners[i], corners[i].lerp(corners[i + 1], part), COOLDOWN_COLOR, COOLDOWN_WIDTH * k)
+		draw_line(corners[i], corners[i].lerp(corners[i + 1], part), color, COOLDOWN_WIDTH * k)
 		filled -= 1.0
 
 

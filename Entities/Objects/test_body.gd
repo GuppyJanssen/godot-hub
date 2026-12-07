@@ -101,6 +101,8 @@ const CHARM_FOLLOW_DISTANCE := 220.0
 var body_radius: float = 30.0
 
 const SIGHT_CHECK_SECONDS := 0.2
+## Tweede wapen: gebruiken binnen dit deel van zijn eigen bereik.
+const CLOSE_WEAPON_SHARE := 0.9
 ## Waar een zwervende vijand naartoe mag: de kamer, met een rand van WANDER_MARGIN pixels.
 const WANDER_MARGIN := 100.0
 
@@ -182,6 +184,8 @@ var weapon_id: String = ""
 var rank: int = -1
 var _rank_badge: RankBadge = null
 var _weapon: SsotWeapon = null
+## Tweede wapen voor dichtbij (weapon_close), of null.
+var _close_weapon: SsotWeapon = null
 var _fire_cooldown: float = 0.0
 var _weapon_label: Label = null
 
@@ -367,6 +371,10 @@ func _load_weapon() -> void:
 	if weapon_id != "" and rank < 0:
 		rank = EnemyRank.roll()
 	_weapon = SsotWeapon.from_ssot(weapon_id, false, EnemyRank.bonuses(weapon_id, rank)) if weapon_id != "" else null
+	# Tweede wapen voor dichtbij (keuze Claude, 7 dec; kolom weapon_close op de vijand-, factie- of
+	# typerij, bijv. Apex-heavy: raketwerper ver weg, gatling dichtbij). Leeg = alleen het hoofdwapen.
+	var close_id: String = EnemyStats.text(stat_faction, unit_type, "weapon_close", "").strip_edges()
+	_close_weapon = SsotWeapon.from_ssot(close_id, false, {}) if _weapon != null and close_id != "" and Ssot.has_row(close_id) else null
 	_update_rank_badge()
 	if weapon_id == "":
 		return
@@ -410,16 +418,20 @@ func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 	if _weapon == null:
 		return
 	_fire_cooldown -= delta
-	if _fire_cooldown > 0.0 or distance > _weapon.weapon_range or not _can_shoot_at(target):
+	# Dichtbij het tweede wapen (als de unit er een heeft), anders het hoofdwapen.
+	var gun: SsotWeapon = _weapon
+	if _close_weapon != null and distance <= _close_weapon.weapon_range * CLOSE_WEAPON_SHARE:
+		gun = _close_weapon
+	if _fire_cooldown > 0.0 or distance > gun.weapon_range or not _can_shoot_at(target):
 		return
 	# Bom of raket: friendly fire telt mee. Te veel eigen units bij het doel? Even wachten.
-	if _weapon.explosion_radius > 0.0 and _weapon.explosion_damage > 0.0 \
-			and not TargetPicker.aoe_ok(self, faction, target.global_position, _weapon.explosion_radius,
-					_weapon.explosion_damage, _weapon.damage_type):
+	if gun.explosion_radius > 0.0 and gun.explosion_damage > 0.0 \
+			and not TargetPicker.aoe_ok(self, faction, target.global_position, gun.explosion_radius,
+					gun.explosion_damage, gun.damage_type):
 		_fire_cooldown = SIGHT_CHECK_SECONDS
 		return
-	_fire_cooldown = EnemyGun.fire_interval(_weapon, stat_faction, unit_type)
-	EnemyGun.fire(self, _weapon, target.global_position, body_radius + 8.0)
+	_fire_cooldown = EnemyGun.fire_interval(gun, stat_faction, unit_type)
+	EnemyGun.fire(self, gun, target.global_position, body_radius + 8.0)
 
 
 # Jaagt deze vijand nu op de speler? Jagers alleen als ze hem zien; de rest na het alarm.
@@ -938,7 +950,9 @@ func _physics_process(delta: float) -> void:
 	
 	_ai_state = ""
 	_since_hit += delta
-	if _update_escort(player, delta):
+	if _update_flee(player, target, delta):
+		facing = velocity
+	elif _update_escort(player, delta):
 		facing = velocity
 	elif fighting_unit or _chases_player():
 		_ai_state = ("doel: " + str(target.name)) if fighting_unit else "jaagt op speler"
@@ -1168,6 +1182,43 @@ func _steer(target_velocity: Vector2, accel_scale: float, delta: float) -> void:
 	velocity = velocity.move_toward(target_velocity, rate * delta)
 
 
+## Vluchten bij weinig leven (keuze Claude, 7 dec; idee uit de gedragstabel: Cyborg-grunt "bij weinig
+## health terugtrekken + alarm"). Kolom behavior_flee_health = deel van de levens (0.25 = onder 25%);
+## leeg/0 = nooit. De unit vliegt weg van zijn doel, naar zijn fabriek als die er nog is, iets trager
+## (FLEE_SPEED_FACTOR), en roept één keer zijn factie te hulp (geeft het doel door). Geeft true als
+## dit deze frame de beweging regelt.
+const FLEE_SPEED_FACTOR := 0.85
+var _flee_called: bool = false
+
+func _update_flee(player: Node2D, threat: Node2D, delta: float) -> bool:
+	if _charmed or passive or behavior_agro == "kamikaze" or max_health <= 0:
+		return false
+	var share: float = clampf(EnemyStats.value(stat_faction, unit_type, "behavior_flee_health", 0.0), 0.0, 1.0)
+	if share <= 0.0 or float(current_health) > float(max_health) * share:
+		return false
+	if not is_instance_valid(threat):
+		threat = player
+	if not is_instance_valid(threat):
+		return false
+	if not _flee_called:
+		_flee_called = true
+		if threat == player:
+			if _player_in_sight:
+				_broadcast(player.global_position)
+		else:
+			_broadcast(threat)
+	var away: Vector2 = (global_position - threat.global_position).normalized()
+	if home_position.is_finite() and global_position.distance_to(home_position) > 80.0:
+		var to_home: Vector2 = (home_position - global_position).normalized()
+		if to_home.dot(away) > -0.2:
+			away = (away + to_home * 1.5).normalized()  # naar huis, als dat niet recht op het gevaar af is
+	_ai_state = "vlucht"
+	_steer(away * movement_speed * FLEE_SPEED_FACTOR, 1.0, delta)
+	if _weapon != null:
+		_try_shoot(threat, global_position.distance_to(threat.global_position), delta)  # schiet terug
+	return true
+
+
 ## Formatie-regel 1: richting weg van factiegenoten die te dichtbij zijn (lengte 0..1 per buur, max 1).
 func _compute_separation() -> Vector2:
 	# Mijnen tellen sterker mee (tot MINE_AVOID_STRENGTH) dan factiegenoten (tot 1).
@@ -1243,14 +1294,23 @@ func _apply_size(size: float) -> void:
 
 
 # Rustig rondzwerven: steeds een nieuw punt in de kamer kiezen.
+const PATROL_STEP := 0.7
+var _patrol_angle: float = randf() * TAU
+
 func _wander(delta: float) -> void:
 	_wander_timer -= delta
 	if _wander_timer <= 0.0 or global_position.distance_to(_wander_target) < 20.0:
 		_wander_target = Vector2(
 				randf_range(_wander_area().position.x, _wander_area().end.x),
 				randf_range(_wander_area().position.y, _wander_area().end.y))
+		# Patrouille (keuze Claude, 7 dec; behavior_searching "patrol"): rondjes om de eigen fabriek,
+		# met stappen van PATROL_STEP radialen. Zonder fabriek gewoon zwerven.
+		if behavior_searching == "patrol" and _guards_home():
+			var patrol_radius: float = maxf(80.0, Ssot.get_number("world", "factory_guard_radius", 300.0))
+			_patrol_angle += PATROL_STEP
+			_wander_target = _reachable(home_position + Vector2.from_angle(_patrol_angle) * patrol_radius)
 		# Bewaker: blijf bij de eigen fabriek, zolang die er nog is (hersenloze units zwerven gewoon).
-		if _guards_home():
+		elif _guards_home():
 			var guard: float = maxf(40.0, Ssot.get_number("world", "factory_guard_radius", 300.0))
 			_wander_target = _reachable(home_position + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(guard * 0.3, guard))
 		_wander_timer = randf_range(3.0, 6.0)
