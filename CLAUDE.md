@@ -489,3 +489,24 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - **Valkuilen sheet:** nooit twee bewerk-wachtrijen tegelijk (cellen schuiven door elkaar); rijen verplaatsen met
   Kopiëren + Plakken speciaal → Alleen waarden (gewoon Plakken/Ctrl+V werkt niet in de ingebouwde browser); hele rijen
   selecteren als "SSoT!172:175" (laatste kolom is MS, niet LT); tekst die met = begint wordt een formule.
+
+## Toegevoegd op 6 december 2026 (11) (687482e)
+
+- **Alarm:** `DamageCalc.PLAYER_SIDE` ("player") markeert treffers van de speler (kogels, golf, beam, rammen,
+  boeggolf, lokdoel). Geen markering = neutraal: geen alarm meer bij mijnen, asteroïden of zuur van een andere
+  factie. Gealarmeerde units jagen alleen op de speler als ze hem zien (`_chases_player`); anders volgen ze
+  sporen (`_leads`). Eigen geluid `faction_alert` voor "vijandige factie gezien"; `scout_alarm` is nu kort piep-piep.
+- **Schieten:** `test_body._can_shoot_at` negeert de groep "neutrals" (wrakken, asteroïden) in de zichtlijn.
+- **Formaties** (test_body): `_compute_separation` (afstand tot factiegenoten, world/formation_spacing, standaard 90)
+  en `_formation_point` (linie naast het doel, world/formation_spread, standaard 160). Nog geen kolommen.
+- **DamageOverTime** (`Systems/damage_over_time.gd`): wapenkolom base_damage_over_time = dps, DEFAULT_SECONDS 2,
+  ververst zonder stapelen. Zuursproeier als tuinslang (burst 4, 0,12 s, snel en klein) met DoT 4.
+- **Zuurwolk bij slopen:** basic_spawner leest explosion_cloud_* en base_corrosive_damage via EnemyStats.text
+  (gebouw-, factie-, typerij); ingevuld op faction_a (Units AG:AJ rij 13).
+- **Mijnen:** vormen muur/boog/ring/veld (neutral_mine neutral_spawn_shapes, afstand neutral_orbit_size 160),
+  kans 0.15, 10-24 mijnen. Ionenwolk 16-18 (kamers zijn 7680 × 4320).
+- **Fabrieken:** world/factory_type_swap_chance 0.4 (grunts en heavy's door elkaar).
+- **Bugs:** `Game.should_load_run` gaat uit na de eerste kamer (kamerwissel na Continue zette je op de oude
+  save-plek); wrakstukken nemen de trefferflits niet meer over; itemnaam onder het vak niet afgekapt.
+- **HUD:** AlarmBar volgt het LocationLabel (`follow`). Raket-placeholder in de stijl van de kogels
+  (canvas 126 × 121, OWN_SPRITE_HEIGHT_FACTOR 1). Skill tree: kinderen van zichtbare skills staan als "?" (hint_ahead).

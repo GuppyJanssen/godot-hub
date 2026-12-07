@@ -110,7 +110,8 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 ### Vijanden
 | id | Wanneer | Status | Aangesloten |
 | --- | --- | --- | --- |
-| scout_alarm | Scout of toren slaat alarm | P | ja |
+| scout_alarm | Speler gezien (scout, toren, gebouw geraakt): kort piep-piep | P | ja |
+| faction_alert | Vijandige factie gezien: één zachte ping (6 dec (11)) | P | ja |
 | enemy_alert | Vijand ziet de speler | – | nee |
 | commando_charge | Commando laadt op | – | nee |
 | spore_swarm_loop | Zwerm spores (loop) | – | nee |
