@@ -534,5 +534,193 @@
  "Alleen in een venster (zet Volledig scherm uit)": {
   "nl": "Alleen in een venster (zet Volledig scherm uit)",
   "en": "Window mode only (turn off Fullscreen)"
+ },
+ "Op slot: zet eerst punten in %s.": {
+  "nl": "Op slot: zet eerst punten in %s.",
+  "en": "Locked: put points into %s first."
+ },
+ "Op slot: zet eerst punten in de skill ervoor.": {
+  "nl": "Op slot: zet eerst punten in de skill ervoor.",
+  "en": "Locked: put points into the previous skill first."
+ },
+ "Op slot: tegenpool van %s. Je kunt maar één van de twee hebben (pas open als die op 0 staat).": {
+  "nl": "Op slot: tegenpool van %s. Je kunt maar één van de twee hebben (pas open als die op 0 staat).",
+  "en": "Locked: opposite of %s. You can only have one of the two (opens when that one is at 0)."
+ },
+ "Achter de negatieve deur %s: vul die eerst tot %d, of kijk er met je zichtbereik overheen.": {
+  "nl": "Achter de negatieve deur %s: vul die eerst tot %d, of kijk er met je zichtbereik overheen.",
+  "en": "Behind the negative door %s: fill it to %d first, or look past it with your vision range."
+ },
+ "Op slot: ": {
+  "nl": "Op slot: ",
+  "en": "Locked: "
+ },
+ "Prijs klopt niet in de sheet.": {
+  "nl": "Prijs klopt niet in de sheet.",
+  "en": "Price is wrong in the sheet."
+ },
+ "Niet genoeg %s.": {
+  "nl": "Niet genoeg %s.",
+  "en": "Not enough %s."
+ },
+ "%d van %d gekocht (maximum of te weinig loot).": {
+  "nl": "%d van %d gekocht (maximum of te weinig loot).",
+  "en": "Bought %d of %d (maximum or not enough loot)."
+ },
+ "Keepium-slot: zet eerst punten in deze skill.": {
+  "nl": "Keepium-slot: zet eerst punten in deze skill.",
+  "en": "Keepium slot: put points into this skill first."
+ },
+ "Keepium-slot staat vast tot het eind van de run.": {
+  "nl": "Keepium-slot staat vast tot het eind van de run.",
+  "en": "Keepium slot is locked until the end of the run."
+ },
+ "Keepium-slot leeg: %d keepium terug.": {
+  "nl": "Keepium-slot leeg: %d keepium terug.",
+  "en": "Keepium slot emptied: %d keepium back."
+ },
+ "Keepium-slot gevuld (%d keepium).": {
+  "nl": "Keepium-slot gevuld (%d keepium).",
+  "en": "Keepium slot filled (%d keepium)."
+ },
+ "Niet genoeg keepium (nodig: %d).": {
+  "nl": "Niet genoeg keepium (nodig: %d).",
+  "en": "Not enough keepium (needed: %d)."
+ },
+ "Auto-vullen: zet eerst punten in deze skill.": {
+  "nl": "Auto-vullen: zet eerst punten in deze skill.",
+  "en": "Auto-fill: put points into this skill first."
+ },
+ " Slot meteen gevuld.": {
+  "nl": " Slot meteen gevuld.",
+  "en": " Slot filled right away."
+ },
+ " Nu niet genoeg keepium; na de volgende run opnieuw geprobeerd.": {
+  "nl": " Nu niet genoeg keepium; na de volgende run opnieuw geprobeerd.",
+  "en": " Not enough keepium now; will try again after the next run."
+ },
+ "De vrijspeelprijs klopt niet in de sheet.": {
+  "nl": "De vrijspeelprijs klopt niet in de sheet.",
+  "en": "The unlock price is wrong in the sheet."
+ },
+ "Niet genoeg %s om vrij te spelen.": {
+  "nl": "Niet genoeg %s om vrij te spelen.",
+  "en": "Not enough %s to unlock."
+ },
+ "Soort: ": {
+  "nl": "Soort: ",
+  "en": "Type: "
+ },
+ " · Tier %d": {
+  "nl": " · Tier %d",
+  "en": " · Tier %d"
+ },
+ " · Negatieve deur": {
+  "nl": " · Negatieve deur",
+  "en": " · Negative door"
+ },
+ "Eén keer betalen; daarna kun je er punten in zetten.": {
+  "nl": "Eén keer betalen; daarna kun je er punten in zetten.",
+  "en": "Pay once; after that you can add points."
+ },
+ "Klik: +%d level%s kopen.": {
+  "nl": "Klik: +%d level%s kopen.",
+  "en": "Click: buy +%d level%s."
+ },
+ "Negatieve deur: vol bij %d. Loopt terug met %d punten per %d minuten.": {
+  "nl": "Negatieve deur: vol bij %d. Loopt terug met %d punten per %d minuten.",
+  "en": "Negative door: full at %d. Drops %d points every %d minutes."
+ },
+ "Overcharge: %d van %d skills boven 100. Levels boven 100 kosten %s× zoveel.": {
+  "nl": "Overcharge: %d van %d skills boven 100. Levels boven 100 kosten %s× zoveel.",
+  "en": "Overcharge: %d of %d skills above 100. Levels above 100 cost %s× as much."
+ },
+ "leeg": {
+  "nl": "leeg",
+  "en": "empty"
+ },
+ "betaald": {
+  "nl": "betaald",
+  "en": "paid"
+ },
+ "Koopstap ×%d": {
+  "nl": "Koopstap ×%d",
+  "en": "Buy step ×%d"
+ },
+ "Koopstap ×%d: +%d": {
+  "nl": "Koopstap ×%d: +%d",
+  "en": "Buy step ×%d: +%d"
+ },
+ "te weinig %s": {
+  "nl": "te weinig %s",
+  "en": "not enough %s"
+ },
+ "nu niet te koop": {
+  "nl": "nu niet te koop",
+  "en": "not for sale right now"
+ },
+ "Stap wisselen: de knop, Q / E of L1 / R1 (×1, ×10, ×25, ×50)": {
+  "nl": "Stap wisselen: de knop, Q / E of L1 / R1 (×1, ×10, ×25, ×50)",
+  "en": "Change step: the button, Q / E or L1 / R1 (×1, ×10, ×25, ×50)"
+ },
+ "Slot": {
+  "nl": "Slot",
+  "en": "Slot"
+ },
+ "gevuld": {
+  "nl": "gevuld",
+  "en": "filled"
+ },
+ "%d Keepium per run": {
+  "nl": "%d Keepium per run",
+  "en": "%d Keepium per run"
+ },
+ "aan": {
+  "nl": "aan",
+  "en": "on"
+ },
+ "uit": {
+  "nl": "uit",
+  "en": "off"
+ },
+ "Normal: loopt na de run niet terug. Hard: loopt langzamer terug.": {
+  "nl": "Normal: loopt na de run niet terug. Hard: loopt langzamer terug.",
+  "en": "Normal: doesn't decay after the run. Hard: decays more slowly."
+ },
+ "Slot: aanklikken, K, Shift+klik of driehoek. Auto: aanklikken, L, Ctrl+klik of vierkantje.": {
+  "nl": "Slot: aanklikken, K, Shift+klik of driehoek. Auto: aanklikken, L, Ctrl+klik of vierkantje.",
+  "en": "Slot: click, K, Shift+click or triangle. Auto: click, L, Ctrl+click or square."
+ },
+ "Keepium": {
+  "nl": "Keepium",
+  "en": "Keepium"
+ },
+ "Keepium-slot gevuld. Klik: leeg maken (K / driehoek)": {
+  "nl": "Keepium-slot gevuld. Klik: leeg maken (K / driehoek)",
+  "en": "Keepium slot filled. Click: empty (K / triangle)"
+ },
+ "Keepium-slot leeg. Klik: vullen (K / driehoek)": {
+  "nl": "Keepium-slot leeg. Klik: vullen (K / driehoek)",
+  "en": "Keepium slot empty. Click: fill (K / triangle)"
+ },
+ "AUTO": {
+  "nl": "AUTO",
+  "en": "AUTO"
+ },
+ "fout in de prijs (sheet)": {
+  "nl": "fout in de prijs (sheet)",
+  "en": "price error (sheet)"
+ },
+ "Volgende koopstap (×1, ×10, ×25, ×50). Ook Q / E of L1 / R1.": {
+  "nl": "Volgende koopstap (×1, ×10, ×25, ×50). Ook Q / E of L1 / R1.",
+  "en": "Next buy step (×1, ×10, ×25, ×50). Also Q / E or L1 / R1."
+ },
+ "vol": {
+  "nl": "vol",
+  "en": "full"
+ },
+ "Auto-vullen %s. Klik: aan/uit (L / vierkantje)": {
+  "nl": "Auto-vullen %s. Klik: aan/uit (L / vierkantje)",
+  "en": "Auto-fill %s. Click: on/off (L / square)"
  }
 }

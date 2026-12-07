@@ -366,8 +366,8 @@ func _has_paid_ancestor(skill_id: String) -> bool:
 ## Uitleg voor de popup: welke skill eerst punten moet hebben.
 func _needs_parent_text(skill_id: String) -> String:
 	var parent_id: String = _parents.get(skill_id, "")
-	return "Op slot: zet eerst punten in %s." % Ssot.get_text(parent_id, "ingame_name", parent_id) \
-			if _nodes.has(parent_id) and _nodes[parent_id].discovered else "Op slot: zet eerst punten in de skill ervoor."
+	return tr("Op slot: zet eerst punten in %s.") % Ssot.get_text(parent_id, "ingame_name", parent_id) \
+			if _nodes.has(parent_id) and _nodes[parent_id].discovered else tr("Op slot: zet eerst punten in de skill ervoor.")
 
 
 func _door_open(skill_id: String) -> bool:
@@ -422,7 +422,7 @@ func _exclusive_text(skill_id: String) -> String:
 	var rival: String = _exclusive_rival(skill_id)
 	if rival == "":
 		return ""
-	return "Op slot: tegenpool van %s. Je kunt maar één van de twee hebben (pas open als die op 0 staat)." % \
+	return tr("Op slot: tegenpool van %s. Je kunt maar één van de twee hebben (pas open als die op 0 staat).") % \
 			Ssot.get_text(rival, "ingame_name", rival)
 
 
@@ -431,7 +431,7 @@ func _door_needed_text(skill_id: String) -> String:
 	var door: String = _blocking_door(skill_id)
 	if door == "":
 		return ""
-	return "Achter de negatieve deur %s: vul die eerst tot %d, of kijk er met je zichtbereik overheen." % [
+	return tr("Achter de negatieve deur %s: vul die eerst tot %d, of kijk er met je zichtbereik overheen.") % [
 			Ssot.get_text(door, "ingame_name", door), SkillDecay.door_full_points(_difficulty())]
 
 
@@ -595,8 +595,8 @@ func _try_buy(skill_id: String) -> void:
 	if qty <= 0:
 		if mini(buy_amount, max_level - current_level) > 0:
 			var missing: String = str(plan.get("missing", ""))
-			_keepium_message = "Prijs klopt niet in de sheet." if CostText.is_invalid(plan["cost"]) \
-					else "Niet genoeg %s." % LootResources.display_name(missing)
+			_keepium_message = tr("Prijs klopt niet in de sheet.") if CostText.is_invalid(plan["cost"]) \
+					else tr("Niet genoeg %s.") % LootResources.display_name(missing)
 			_update_popup()
 			Sfx.play_ui("ui_error")
 		return
@@ -619,7 +619,7 @@ func _try_buy(skill_id: String) -> void:
 	if not current_meta.discovered_skills.has(skill_id):
 		current_meta.discovered_skills.append(skill_id)
 		print("SKILL TREE: ontdekt: ", skill_id)
-	_keepium_message = "" if qty == buy_amount else "%d van %d gekocht (maximum of te weinig loot)." % [qty, buy_amount]
+	_keepium_message = "" if qty == buy_amount else tr("%d van %d gekocht (maximum of te weinig loot).") % [qty, buy_amount]
 
 	_save_meta()
 	update_skill_tree_visuals()
@@ -675,22 +675,22 @@ func _has_keepium(skill_id: String) -> bool:
 func _toggle_keepium(skill_id: String) -> void:
 	var entry: Variant = current_meta.skills_data.get(skill_id)
 	if not entry is Dictionary or _level_of(skill_id) <= 0:
-		_keepium_message = "Keepium-slot: zet eerst punten in deze skill."
+		_keepium_message = tr("Keepium-slot: zet eerst punten in deze skill.")
 		_update_popup()
 		return
 	var cost: int = SkillDecay.keepium_cost(skill_id)
 	if bool(entry.get("keepium", false)):
 		if RunState.active:
-			_keepium_message = "Keepium-slot staat vast tot het eind van de run."
+			_keepium_message = tr("Keepium-slot staat vast tot het eind van de run.")
 		else:
 			entry.erase("keepium")
 			current_meta.add_amount("keepium", cost)
-			_keepium_message = "Keepium-slot leeg: %d keepium terug." % cost
+			_keepium_message = tr("Keepium-slot leeg: %d keepium terug.") % cost
 	elif current_meta.try_spend("keepium", cost):
 		entry["keepium"] = true
-		_keepium_message = "Keepium-slot gevuld (%d keepium)." % cost
+		_keepium_message = tr("Keepium-slot gevuld (%d keepium).") % cost
 	else:
-		_keepium_message = "Niet genoeg keepium (nodig: %d)." % cost
+		_keepium_message = tr("Niet genoeg keepium (nodig: %d).") % cost
 	_save_meta()
 	SkillEffects.refresh_from_save()
 	update_skill_tree_visuals()
@@ -702,21 +702,21 @@ func _toggle_keepium(skill_id: String) -> void:
 func _toggle_keepium_auto(skill_id: String) -> void:
 	var entry: Variant = current_meta.skills_data.get(skill_id)
 	if not entry is Dictionary or _level_of(skill_id) <= 0:
-		_keepium_message = "Auto-vullen: zet eerst punten in deze skill."
+		_keepium_message = tr("Auto-vullen: zet eerst punten in deze skill.")
 		_update_popup()
 		return
 	if bool(entry.get("keepium_auto", false)):
 		entry.erase("keepium_auto")
-		_keepium_message = "Auto-vullen uit."
+		_keepium_message = tr("Auto-vullen uit.")
 	else:
 		entry["keepium_auto"] = true
-		_keepium_message = "Auto-vullen aan."
+		_keepium_message = tr("Auto-vullen aan.")
 		if not bool(entry.get("keepium", false)):
 			if current_meta.try_spend("keepium", SkillDecay.keepium_cost(skill_id)):
 				entry["keepium"] = true
-				_keepium_message += " Slot meteen gevuld."
+				_keepium_message += tr(" Slot meteen gevuld.")
 			else:
-				_keepium_message += " Nu niet genoeg keepium; na de volgende run opnieuw geprobeerd."
+				_keepium_message += tr(" Nu niet genoeg keepium; na de volgende run opnieuw geprobeerd.")
 	_save_meta()
 	SkillEffects.refresh_from_save()
 	update_skill_tree_visuals()
@@ -753,19 +753,19 @@ func _select(skill_id: String) -> void:
 func _try_unlock(skill_id: String) -> void:
 	var cost: Dictionary = _unlock_cost(skill_id)
 	if CostText.is_invalid(cost):
-		_keepium_message = "De vrijspeelprijs klopt niet in de sheet."
+		_keepium_message = tr("De vrijspeelprijs klopt niet in de sheet.")
 		_update_popup()
 		return
 	# CostText.spend controleert eerst alles en schrijft dan pas af: nooit half betalen.
 	if not CostText.spend(current_meta, cost):
-		_keepium_message = "Niet genoeg %s om vrij te spelen." % LootResources.display_name(CostText.first_missing(current_meta, cost))
+		_keepium_message = tr("Niet genoeg %s om vrij te spelen.") % LootResources.display_name(CostText.first_missing(current_meta, cost))
 		_update_popup()
 		return
 	current_meta.unlocked_skills.append(skill_id)
 	# Geselecteerd laten: het vak blijft staan, de volgende klik zet punten.
 	if not current_meta.discovered_skills.has(skill_id):
 		current_meta.discovered_skills.append(skill_id)
-	_keepium_message = "Vrijgespeeld! Klik opnieuw om punten te zetten."
+	_keepium_message = tr("Vrijgespeeld! Klik opnieuw om punten te zetten.")
 	print("SKILL TREE: vrijgespeeld: ", skill_id, " voor ", cost)
 	_save_meta()
 	update_skill_tree_visuals()
@@ -841,12 +841,12 @@ func _kind_text(skill_id: String) -> String:
 	var kind: String = Ssot.get_text(skill_id, KIND_COLUMN, "").strip_edges().to_lower()
 	if kind == "":
 		kind = FALLBACK_KIND.get(skill_id, "overig")
-	var text: String = "Soort: " + kind
+	var text: String = tr("Soort: ") + kind
 	var tier: int = roundi(Ssot.get_number(skill_id, "skill_tier", 0.0))
 	if tier > 0:
-		text += " · Tier %d" % tier
+		text += tr(" · Tier %d") % tier
 	if SkillDecay.is_door(skill_id):
-		text += " · Negatieve deur"
+		text += tr(" · Negatieve deur")
 	return text
 
 
@@ -880,9 +880,9 @@ func _update_popup() -> void:
 		data["kind_text"] = _kind_text(id)
 		data["description"] = Ssot.get_text(id, "skill_pop_up_info", Ssot.get_text(id, "description", ""))
 	else:
-		data["title"] = "Onbekende skill"
-		data["description"] = "Zet er een punt in om te ontdekken wat dit is." if unlocked \
-				else "Speel hem vrij om te ontdekken wat dit is."
+		data["title"] = tr("Onbekende skill")
+		data["description"] = tr("Zet er een punt in om te ontdekken wat dit is.") if unlocked \
+				else tr("Speel hem vrij om te ontdekken wat dit is.")
 	if unlocked and room > 0:
 		var plan: Dictionary = _buy_plan(id)
 		data["step_qty"] = int(plan["qty"])
@@ -892,42 +892,42 @@ func _update_popup() -> void:
 	# Status: eerst alle redenen waarom hij op slot zit (in woorden).
 	var lock_lines: Array = []
 	if not _has_paid_ancestor(id):
-		lock_lines.append(_needs_parent_text(id).trim_prefix("Op slot: "))
+		lock_lines.append(_needs_parent_text(id).trim_prefix(tr("Op slot: ")))
 	elif not _door_open(id):
 		lock_lines.append(_door_needed_text(id))
 	if _exclusive_rival(id) != "":
-		lock_lines.append(_exclusive_text(id).trim_prefix("Op slot: "))
+		lock_lines.append(_exclusive_text(id).trim_prefix(tr("Op slot: ")))
 	if not lock_lines.is_empty():
 		data["status_tone"] = "bad"
-		data["status_title"] = "OP SLOT"
+		data["status_title"] = tr("OP SLOT")
 		data["status_lines"] = lock_lines
-		data["hint"] = "Nu niet te kopen of vrij te spelen."
+		data["hint"] = tr("Nu niet te kopen of vrij te spelen.")
 	elif not unlocked:
 		data["status_tone"] = "warn"
-		data["status_title"] = "NOG VRIJ TE SPELEN"
+		data["status_title"] = tr("NOG VRIJ TE SPELEN")
 		data["status_lines"] = ["Eén keer betalen; daarna kun je er punten in zetten."]
-		data["hint"] = "Klik nog een keer om vrij te spelen." if _selected_id == id else "Klik om te selecteren (prijs hieronder)."
+		data["hint"] = tr("Klik nog een keer om vrij te spelen.") if _selected_id == id else tr("Klik om te selecteren (prijs hieronder).")
 	elif room <= 0:
 		data["status_tone"] = "info"
-		data["status_title"] = "MAXIMUM BEREIKT"
+		data["status_title"] = tr("MAXIMUM BEREIKT")
 		data["status_lines"] = ["Hoger kan alleen met Overcharge."] if _level_of(id) >= NORMAL_MAX \
 				and id != OVERCHARGE_ID and not SkillDecay.is_door(id) and not _can_overcharge(id) else []
 		data["hint"] = ""
 	else:
 		var qty: int = int(data.get("step_qty", 0))
 		data["status_tone"] = "ok" if qty > 0 else "warn"
-		data["status_title"] = "TE KOOP" if qty > 0 else "TE KOOP, MAAR TE WEINIG LOOT"
+		data["status_title"] = tr("TE KOOP") if qty > 0 else tr("TE KOOP, MAAR TE WEINIG LOOT")
 		data["status_lines"] = []
-		data["hint"] = "Klik: +%d level%s kopen." % [qty, "" if qty == 1 else "s"] if qty > 0 else ""
+		data["hint"] = tr("Klik: +%d level%s kopen.") % [qty, "" if qty == 1 else "s"] if qty > 0 else ""
 
 	# Extra: negatieve deur en overcharge.
 	var extra: Array = []
 	if SkillDecay.is_door(id):
-		extra.append("Negatieve deur: vol bij %d. Loopt terug met %d punten per %d minuten." % [
+		extra.append(tr("Negatieve deur: vol bij %d. Loopt terug met %d punten per %d minuten.") % [
 				SkillDecay.door_full_points(_difficulty()), roundi(SkillDecay.door_loss(SkillDecay.door_interval_seconds())),
 				roundi(SkillDecay.door_interval_seconds() / 60.0)])
 	elif _level_of(id) >= NORMAL_MAX and id != OVERCHARGE_ID:
-		extra.append("Overcharge: %d van %d skills boven 100. Levels boven 100 kosten %s× zoveel." % [
+		extra.append(tr("Overcharge: %d van %d skills boven 100. Levels boven 100 kosten %s× zoveel.") % [
 				_overcharge_used(), _overcharge_slots(), str(Ssot.get_number(SETTINGS_ROW, "overcharge_cost_multiplier", 2.5))])
 	data["extra_lines"] = extra
 
@@ -1023,11 +1023,11 @@ func _build_loadout_panel() -> void:
 	box.add_theme_constant_override("separation", 4)
 	_loadout_panel.add_child(box)
 	var title := Label.new()
-	title.text = "Loadout volgende run"
+	title.text = tr("Loadout volgende run")
 	title.add_theme_font_size_override("font_size", 16)
 	box.add_child(title)
 	var help := Label.new()
-	help.text = "Klik = volgend wapen, rechtsklik = vorig. Leeg mag."
+	help.text = tr("Klik = volgend wapen, rechtsklik = vorig. Leeg mag.")
 	help.add_theme_font_size_override("font_size", 12)
 	help.modulate = Color(1, 1, 1, 0.6)
 	box.add_child(help)
@@ -1066,5 +1066,5 @@ func _refresh_loadout() -> void:
 	var slots: Array = WeaponUnlocks.start_slots(current_meta)
 	for slot in _loadout_buttons.size():
 		var weapon_id: String = str(slots[slot])
-		var weapon_name: String = Ssot.get_text(weapon_id, "ingame_name", weapon_id) if weapon_id != "" else "leeg"
+		var weapon_name: String = Ssot.get_text(weapon_id, "ingame_name", weapon_id) if weapon_id != "" else tr("leeg")
 		_loadout_buttons[slot].text = "%s  %s" % [LOADOUT_ARROWS[slot], weapon_name]

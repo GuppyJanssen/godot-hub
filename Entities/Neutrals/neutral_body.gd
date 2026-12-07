@@ -410,6 +410,7 @@ func take_damage(amount: float, flash: bool = true, hit_dir: Vector2 = Vector2.Z
 	if _dead or amount <= 0.0:
 		return
 	hp -= amount
+	var by_player: bool = DamageCalc.take_hit_by(self) == DamageCalc.PLAYER_SIDE
 	if flash:
 		_flash = 0.06
 		# Geraakt: tik (de gap in Sfx.CATALOG voorkomt een ratel bij snelvuur).
@@ -418,6 +419,8 @@ func take_damage(amount: float, flash: bool = true, hit_dir: Vector2 = Vector2.Z
 		_dead = true
 		remove_from_group("saveable")
 		remove_from_group("neutrals")
+		if by_player and kind != "wreck":
+			EnergyHarvest.on_destroyed("neutral", global_position)  # skill Energy-oogst, mijlpaal 50
 		call_deferred("_break_apart", hit_dir)
 
 

@@ -139,7 +139,7 @@ func show_info(data: Dictionary, meta: MetaProgress) -> void:
 		bar.add_theme_stylebox_override("background", track)
 		_box.add_child(bar)
 		if int(data.get("room", 0)) > 0:
-			_make_clickable(bar, "buy", "Klik: één koopstap kopen")
+			_make_clickable(bar, "buy", tr("Klik: één koopstap kopen"))
 	var kind_text: String = str(data.get("kind_text", ""))
 	if kind_text != "" and expanded:
 		_box.add_child(_label(kind_text, 13, MUTED, INNER_W))
@@ -164,11 +164,11 @@ func show_info(data: Dictionary, meta: MetaProgress) -> void:
 		_box.add_child(_label(message, 14, WARN, INNER_W))
 	var pinned: bool = bool(data.get("pinned", 0.0))
 	if pinned and expanded:
-		_box.add_child(_label("Vastgezet. Klik op de achtergrond of druk Esc om los te laten.", 12, MUTED, INNER_W))
+		_box.add_child(_label(tr("Vastgezet. Klik op de achtergrond of druk Esc om los te laten."), 12, MUTED, INNER_W))
 	# Wisselknop. Alleen aan te klikken als het vak vastgezet is (anders loopt het met de muis mee);
 	# Tab of Select werkt altijd.
 	var toggle := Button.new()
-	toggle.text = ("Minder info" if expanded else "Meer info") + "  (Tab)"
+	toggle.text = (tr("Minder info") if expanded else tr("Meer info")) + "  (Tab)"
 	toggle.flat = true
 	toggle.focus_mode = Control.FOCUS_NONE
 	toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -203,56 +203,56 @@ func _build_details(data: Dictionary, meta: MetaProgress) -> void:
 	# 3. Status
 	var tone: String = str(data.get("status_tone", "info"))
 	var tone_color: Color = TONES.get(tone, INFO)
-	var status := _section("STATUS", tone_color)
+	var status := _section(tr("STATUS"), tone_color)
 	status.add_child(_label(str(data.get("status_title", "")), 16, tone_color, SECTION_W))
 	for line in data.get("status_lines", []):
 		status.add_child(_label("• " + str(line), 14, TEXT, SECTION_W))
 
 	# 4. Kosten (het hele vak aanklikken = één koopstap, zoals nog een keer op de skill klikken)
-	var costs := _section("KOSTEN", MUTED)
+	var costs := _section(tr("KOSTEN"), MUTED)
 	if unlock_needed_or_room(data):
 		_make_clickable(costs.get_parent() as Control, "buy",
-				"Klik: vrijspelen" if bool(data.get("unlock_needed", 0.0)) else "Klik: één koopstap kopen")
+				tr("Klik: vrijspelen") if bool(data.get("unlock_needed", 0.0)) else tr("Klik: één koopstap kopen"))
 	var unlock_needed: bool = bool(data.get("unlock_needed", 0.0))
 	var unlock_cost: Dictionary = data.get("unlock_cost", {})
 	if unlock_needed:
-		_cost_row(costs, "Vrijspelen (eenmalig)", unlock_cost, meta)
+		_cost_row(costs, tr("Vrijspelen (eenmalig)"), unlock_cost, meta)
 	else:
-		_text_row(costs, "Vrijspelen (eenmalig)", "betaald" if not unlock_cost.is_empty() else "niet nodig", MUTED)
-	_cost_row(costs, "Per level", data.get("per_point", {}), meta)
+		_text_row(costs, tr("Vrijspelen (eenmalig)"), tr("betaald") if not unlock_cost.is_empty() else tr("niet nodig"), MUTED)
+	_cost_row(costs, tr("Per level"), data.get("per_point", {}), meta)
 	var room: int = int(data.get("room", 0))
 	var step: int = int(data.get("step", 1))
 	if room <= 0:
-		_text_row(costs, "Koopstap ×%d" % step, "maximum bereikt", MUTED)
+		_text_row(costs, tr("Koopstap ×%d") % step, tr("maximum bereikt"), MUTED)
 	elif unlock_needed:
-		_text_row(costs, "Koopstap ×%d" % step, "eerst vrijspelen", MUTED)
+		_text_row(costs, tr("Koopstap ×%d") % step, tr("eerst vrijspelen"), MUTED)
 	elif int(data.get("step_qty", 0)) > 0:
-		_cost_row(costs, "Koopstap ×%d: +%d" % [step, int(data["step_qty"])], data.get("step_cost", {}), meta)
+		_cost_row(costs, tr("Koopstap ×%d: +%d") % [step, int(data["step_qty"])], data.get("step_cost", {}), meta)
 	else:
 		var missing: String = str(data.get("step_missing", ""))
-		_text_row(costs, "Koopstap ×%d" % step,
-				"te weinig %s" % LootResources.display_name(missing) if missing != "" else "nu niet te koop", BAD)
+		_text_row(costs, tr("Koopstap ×%d") % step,
+				tr("te weinig %s") % LootResources.display_name(missing) if missing != "" else tr("nu niet te koop"), BAD)
 	if room > 0 and not unlock_needed:
 		costs.add_child(_step_button(step))
-	costs.add_child(_label("Stap wisselen: de knop, Q / E of L1 / R1 (×1, ×10, ×25, ×50)", 12, MUTED, SECTION_W))
+	costs.add_child(_label(tr("Stap wisselen: de knop, Q / E of L1 / R1 (×1, ×10, ×25, ×50)"), 12, MUTED, SECTION_W))
 
 	# 5. Keepium-slot
 	var keep: Dictionary = data.get("keepium", {})
 	if not keep.is_empty():
-		var slot := _section("KEEPIUM-SLOT", KEEPIUM_COLOR)
+		var slot := _section(tr("KEEPIUM-SLOT"), KEEPIUM_COLOR)
 		var filled: bool = bool(keep.get("filled", 0.0))
-		_make_clickable(_text_row(slot, "Slot", "gevuld" if filled else "leeg", KEEPIUM_COLOR if filled else MUTED),
-				"keepium", "Klik: slot leeg maken" if filled else "Klik: slot vullen")
-		_text_row(slot, "Prijs", "%d Keepium per run" % int(keep.get("cost", 1)), TEXT)
-		_make_clickable(_text_row(slot, "Auto-vullen", "aan" if bool(keep.get("auto", 0.0)) else "uit", TEXT),
-				"keepium_auto", "Klik: auto-vullen aan/uit")
-		slot.add_child(_label("Normal: loopt na de run niet terug. Hard: loopt langzamer terug.", 13, MUTED, SECTION_W))
-		slot.add_child(_label("Slot: aanklikken, K, Shift+klik of driehoek. Auto: aanklikken, L, Ctrl+klik of vierkantje.", 12, MUTED, SECTION_W))
+		_make_clickable(_text_row(slot, tr("Slot"), tr("gevuld") if filled else tr("leeg"), KEEPIUM_COLOR if filled else MUTED),
+				"keepium", tr("Klik: slot leeg maken") if filled else tr("Klik: slot vullen"))
+		_text_row(slot, tr("Prijs"), tr("%d Keepium per run") % int(keep.get("cost", 1)), TEXT)
+		_make_clickable(_text_row(slot, tr("Auto-vullen"), tr("aan") if bool(keep.get("auto", 0.0)) else tr("uit"), TEXT),
+				"keepium_auto", tr("Klik: auto-vullen aan/uit"))
+		slot.add_child(_label(tr("Normal: loopt na de run niet terug. Hard: loopt langzamer terug."), 13, MUTED, SECTION_W))
+		slot.add_child(_label(tr("Slot: aanklikken, K, Shift+klik of driehoek. Auto: aanklikken, L, Ctrl+klik of vierkantje."), 12, MUTED, SECTION_W))
 
 	# 6. Extra (deur, overcharge)
 	var extra: Array = data.get("extra_lines", [])
 	if not extra.is_empty():
-		var extra_box := _section("EXTRA", INFO)
+		var extra_box := _section(tr("EXTRA"), INFO)
 		for line in extra:
 			extra_box.add_child(_label(str(line), 14, TEXT, SECTION_W))
 
@@ -269,10 +269,10 @@ func _build_compact(data: Dictionary, meta: MetaProgress) -> void:
 
 	var unlock_needed: bool = bool(data.get("unlock_needed", 0.0))
 	var can_click: bool = unlock_needed_or_room(data)
-	var tip: String = "Klik: vrijspelen" if unlock_needed else "Klik: één koopstap kopen"
+	var tip: String = tr("Klik: vrijspelen") if unlock_needed else tr("Klik: één koopstap kopen")
 	if unlock_needed:
-		_make_clickable(_compact_cost_row("Vrijspelen", data.get("unlock_cost", {}), meta), "buy", tip)
-	var per_level: HBoxContainer = _compact_cost_row("Per level", data.get("per_point", {}), meta)
+		_make_clickable(_compact_cost_row(tr("Vrijspelen"), data.get("unlock_cost", {}), meta), "buy", tip)
+	var per_level: HBoxContainer = _compact_cost_row(tr("Per level"), data.get("per_point", {}), meta)
 	if can_click:
 		_make_clickable(per_level, "buy", tip)
 	var step: int = int(data.get("step", 1))
@@ -280,12 +280,12 @@ func _build_compact(data: Dictionary, meta: MetaProgress) -> void:
 		if int(data.get("step_qty", 0)) > 0:
 			_make_clickable(_compact_cost_row("×%d  (+%d)" % [step, int(data["step_qty"])], data.get("step_cost", {}), meta), "buy", tip)
 		else:
-			_compact_text_row("×%d" % step, "te weinig loot", BAD)
+			_compact_text_row("×%d" % step, tr("te weinig loot"), BAD)
 		_box.add_child(_step_button(step))
 
 	var keep: Dictionary = data.get("keepium", {})
 	if not keep.is_empty():
-		var row := _compact_row("Keepium")
+		var row := _compact_row(tr("Keepium"))
 		# Vakje + woord samen één klikvlak (vullen / leeg maken).
 		var slot_click := HBoxContainer.new()
 		slot_click.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -304,11 +304,11 @@ func _build_compact(data: Dictionary, meta: MetaProgress) -> void:
 		box.add_theme_stylebox_override("panel", box_style)
 		slot_click.add_child(box)
 		# Woord naast het vakje, zodat het ook zonder kleur te lezen is.
-		slot_click.add_child(_label("vol" if filled else "leeg", 13, MUTED, 0.0))
-		_make_clickable(slot_click, "keepium", "Keepium-slot gevuld. Klik: leeg maken (K / driehoek)" if filled \
-				else "Keepium-slot leeg. Klik: vullen (K / driehoek)")
+		slot_click.add_child(_label(tr("vol") if filled else tr("leeg"), 13, MUTED, 0.0))
+		_make_clickable(slot_click, "keepium", tr("Keepium-slot gevuld. Klik: leeg maken (K / driehoek)") if filled \
+				else tr("Keepium-slot leeg. Klik: vullen (K / driehoek)"))
 		var auto_on: bool = bool(keep.get("auto", 0.0))
-		var tag := _label("AUTO", 11, TEXT if auto_on else Color(MUTED, 0.5), 0.0)
+		var tag := _label(tr("AUTO"), 11, TEXT if auto_on else Color(MUTED, 0.5), 0.0)
 		var tag_style := StyleBoxFlat.new()
 		tag_style.bg_color = Color(KEEPIUM_COLOR, 0.8) if auto_on else Color(0, 0, 0, 0)
 		tag_style.border_color = KEEPIUM_COLOR if auto_on else Color(MUTED, 0.4)
@@ -318,7 +318,7 @@ func _build_compact(data: Dictionary, meta: MetaProgress) -> void:
 		tag_style.content_margin_right = 4
 		tag.add_theme_stylebox_override("normal", tag_style)
 		row.add_child(tag)
-		_make_clickable(tag, "keepium_auto", "Auto-vullen %s. Klik: aan/uit (L / vierkantje)" % ("aan" if auto_on else "uit"))
+		_make_clickable(tag, "keepium_auto", tr("Auto-vullen %s. Klik: aan/uit (L / vierkantje)") % (tr("aan") if auto_on else tr("uit")))
 
 
 ## Rij met een vast-breed kopje links; geeft de rij terug.
@@ -343,7 +343,7 @@ func _compact_text_row(name_text: String, value: String, color: Color) -> HBoxCo
 ## Geeft de rij terug (om hem klikbaar te maken).
 func _compact_cost_row(name_text: String, cost: Dictionary, meta: MetaProgress) -> HBoxContainer:
 	if CostText.is_invalid(cost):
-		return _compact_text_row(name_text, "fout in de prijs", BAD)
+		return _compact_text_row(name_text, tr("fout in de prijs"), BAD)
 	if cost.is_empty():
 		return _compact_text_row(name_text, "gratis", OK)
 	var row := _compact_row(name_text)
@@ -460,7 +460,7 @@ func _text_row(parent: Control, name_text: String, value: String, color: Color) 
 ## Kopje met daaronder per grondstof: blokje in de grondstofkleur, aantal, naam en wat je hebt.
 func _cost_row(parent: Control, name_text: String, cost: Dictionary, meta: MetaProgress) -> void:
 	if CostText.is_invalid(cost):
-		_text_row(parent, name_text, "fout in de prijs (sheet)", BAD)
+		_text_row(parent, name_text, tr("fout in de prijs (sheet)"), BAD)
 		return
 	if cost.is_empty():
 		_text_row(parent, name_text, "gratis", OK)
@@ -520,7 +520,7 @@ func _step_button(step: int) -> Button:
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.add_theme_font_size_override("font_size", 13)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	button.tooltip_text = "Volgende koopstap (×1, ×10, ×25, ×50). Ook Q / E of L1 / R1."
+	button.tooltip_text = tr("Volgende koopstap (×1, ×10, ×25, ×50). Ook Q / E of L1 / R1.")
 	button.mouse_filter = Control.MOUSE_FILTER_STOP if _pinned else Control.MOUSE_FILTER_IGNORE
 	button.pressed.connect(func() -> void: _request("step_next"))
 	return button

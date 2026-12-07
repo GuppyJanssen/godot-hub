@@ -242,7 +242,7 @@ func is_hidden() -> bool:
 
 ## Sluier (Daan, 6 dec): ben je vanaf 'from' te zien? Ook onzichtbaar word je gespot als een vijand
 ## dichterbij komt dan item_power van item_invisibility (pixels, standaard 150), of kort nadat je
-## geschoten hebt (HIDDEN_SHOT_REVEAL seconden; nog geen kolom). Niet onzichtbaar = altijd te zien.
+## geschoten hebt (item_side_seconds van item_invisibility; leeg = HIDDEN_SHOT_REVEAL). Niet onzichtbaar = altijd te zien.
 ## Nevelwapen (weapon_type "spray"): verschil per druppel (factor op snelheid, bereik, grootte).
 const SPRAY_SPEED_RANGE := Vector2(0.65, 1.15)
 const SPRAY_RANGE_RANGE := Vector2(0.7, 1.1)
@@ -333,6 +333,7 @@ func _physics_process(delta: float) -> void:
 	_decoy_cooldown_left = maxf(0.0, _decoy_cooldown_left - delta)
 	_update_bow_wave(delta)
 	MagnetItems.tick(self, delta)  # magneet-items (7 dec), rekent zelf maar 20x per seconde
+	EnergyHarvest.tick(self, velocity.length(), _stat("speed", 300.0), delta)  # zonnewind (Energy-oogst)
 
 	# 1. Draaien naar de muis, met de draaisnelheid uit de SSOT.
 	var turn_speed: float = _stat("rotation_speed", 10.0)
@@ -618,7 +619,8 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 
 	can_fire = false
 	if _hidden_left > 0.0:
-		_reveal_left = HIDDEN_SHOT_REVEAL  # schieten verraadt je, ook met de sluier
+		# schieten verraadt je, ook met de sluier (item_invisibility, kolom item_side_seconds, 7 dec)
+		_reveal_left = clampf(Ssot.get_number("item_invisibility", "item_side_seconds", HIDDEN_SHOT_REVEAL), 0.0, 10.0)
 
 	var bullets_to_spawn: int = 1 if single else maxi(1, int(current_weapon_stats.get("bullet_per_shot", 1)))
 	var spread_rad: float = 0.0 if single else deg_to_rad(maxf(0.0, float(current_weapon_stats.get("bullet_spread", 0.0))))
@@ -826,6 +828,24 @@ func add_energy_fraction(fraction: float) -> int:
 	return stats.current_energy - before
 
 
+## Energy erbij in losse punten (Energy-oogst, EnergyHarvest). Halve punten worden bewaard tot er een heel
+## punt is. Geeft hoeveel hele punten er nu bij kwamen.
+var _harvest_accumulator: float = 0.0
+
+func add_energy_points(points: float) -> int:
+	if stats == null or points <= 0.0 or not is_finite(points) or stats.current_energy >= stats.max_energy:
+		return 0
+	_harvest_accumulator += minf(points, 100000.0)
+	var whole: int = int(_harvest_accumulator)
+	if whole <= 0:
+		return 0
+	_harvest_accumulator -= whole
+	var before: int = stats.current_energy
+	stats.current_energy = mini(stats.max_energy, stats.current_energy + whole)
+	_publish_status()
+	return stats.current_energy - before
+
+
 ## Ionenwolk (IonCloud): zolang dit elk frame wordt aangeroepen, laadt het schild niet op.
 func block_shield_regen() -> void:
 	_shield_delay_left = maxf(_shield_delay_left, 0.1)
@@ -1012,6 +1032,12 @@ var _bow_tick_left: float = 0.0
 var _bow_hit_at: Dictionary = {}
 var _bow_fx: BowWaveFx = null
 
+## Een stat uit de skill-mijlpalen, of de standaard als hij 0 / leeg is (stats tellen op vanaf 0).
+func _stat_or(stat_name: String, fallback: float, lo: float, hi: float) -> float:
+	var v: float = _stat(stat_name, 0.0)
+	return clampf(v if v > 0.0 else fallback, lo, hi)
+
+
 func _update_bow_wave(delta: float) -> void:
 	_bow_tick_left -= delta
 	if _bow_tick_left > 0.0:
@@ -1019,7 +1045,12 @@ func _update_bow_wave(delta: float) -> void:
 	_bow_tick_left = BOW_TICK
 	var push: float = clampf(_stat("bow_wave_push", 0.0), 0.0, 5000.0)
 	var speed: float = velocity.length()
-	if push <= 0.0 or speed < BOW_MIN_SPEED:
+	# 7 dec: snelheid, bereik en kegel ook uit de mijlpalen (bow_wave_min_speed, bow_wave_reach,
+	# bow_wave_cone in graden); 0 / leeg = de standaard BOW_* hieronder.
+	var min_speed: float = _stat_or("bow_wave_min_speed", BOW_MIN_SPEED, 10.0, 2000.0)
+	var reach: float = _stat_or("bow_wave_reach", BOW_REACH, 20.0, 1000.0)
+	var cone_dot: float = cos(deg_to_rad(_stat_or("bow_wave_cone", rad_to_deg(acos(BOW_CONE_DOT)), 5.0, 180.0)))
+	if push <= 0.0 or speed < min_speed:
 		if _bow_fx != null:
 			_bow_fx.set_state(false, Vector2.RIGHT, 0.0, 0.0, 0.0)
 		return
@@ -1028,9 +1059,9 @@ func _update_bow_wave(delta: float) -> void:
 	# Zichtbare golven (Daan 7 dec), alleen uiterlijk: Player/bow_wave_fx.gd.
 	if _bow_fx == null:
 		_bow_fx = BowWaveFx.new()
-		_bow_fx.reach = BOW_REACH
-		_bow_fx.cone_degrees = rad_to_deg(acos(BOW_CONE_DOT))
 		add_child(_bow_fx)
+	_bow_fx.reach = reach
+	_bow_fx.cone_degrees = rad_to_deg(acos(cone_dot))
 	_bow_fx.set_state(true, direction, push, damage, clampf(_stat("bow_wave_bullet_push", 0.0), 0.0, 1.0))
 	var now: float = Time.get_ticks_msec() / 1000.0
 	var hit_any: bool = false
@@ -1039,7 +1070,7 @@ func _update_bow_wave(delta: float) -> void:
 			continue
 		var offset: Vector2 = (node as Node2D).global_position - global_position
 		var distance: float = offset.length()
-		if distance > BOW_REACH or distance < 1.0 or offset.dot(direction) < distance * BOW_CONE_DOT:
+		if distance > reach or distance < 1.0 or offset.dot(direction) < distance * cone_dot:
 			continue
 		if node.has_method("apply_knockback"):
 			node.apply_knockback(offset / distance * push)
@@ -1059,7 +1090,7 @@ func _update_bow_wave(delta: float) -> void:
 				continue
 			var b_offset: Vector2 = (bullet as Node2D).global_position - global_position
 			var b_distance: float = b_offset.length()
-			if b_distance > BOW_REACH or b_distance < 1.0 or b_offset.dot(direction) < b_distance * BOW_CONE_DOT:
+			if b_distance > reach or b_distance < 1.0 or b_offset.dot(direction) < b_distance * cone_dot:
 				continue
 			bullet.push_by_wave(b_offset / b_distance, bullet_push)
 			hit_any = true

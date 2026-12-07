@@ -22,10 +22,14 @@ class_name Decoy
 
 const ALLY_SIDE := "player"
 const RADIUS := 18.0
+## Standaard als de mijlpaal decoy_speed / decoy_range leeg is (7 dec: nu instelbaar in skill_milestones).
 const KAMIKAZE_SPEED := 280.0
 const KAMIKAZE_REACH := 40.0
 const SHOOT_RANGE := 600.0
 const LOW_HEALTH := 0.3
+## Uit de mijlpalen (decoy_speed, decoy_range), anders de standaard hierboven.
+var kamikaze_speed: float = KAMIKAZE_SPEED
+var shoot_range: float = SHOOT_RANGE
 ## Standaarden als een mijlpaal leeg is (de stats tellen op vanaf 0, dus 0 = niet ingevuld).
 const DEFAULT_HEALTH := 40.0
 const DEFAULT_LIFETIME := 20.0
@@ -69,6 +73,10 @@ static func spawn(player: Node2D, stat_reader: Callable) -> void:
 	d.current_health = d.max_health
 	d.mode = clampi(roundi(float(stat_reader.call("decoy_mode", 0.0))), 0, 2)
 	d.blast = clampf(float(stat_reader.call("decoy_blast", 0.0)), 0.0, 100000.0)
+	var spd: float = float(stat_reader.call("decoy_speed", 0.0))
+	var rng: float = float(stat_reader.call("decoy_range", 0.0))
+	d.kamikaze_speed = clampf(spd if spd > 0.0 else KAMIKAZE_SPEED, 20.0, 3000.0)
+	d.shoot_range = clampf(rng if rng > 0.0 else SHOOT_RANGE, 50.0, 3000.0)
 	d._life = clampf(life if life > 0.0 else DEFAULT_LIFETIME, 2.0, 120.0)
 	d.position = player.global_position  # vóór add_child, zodat _ready (geluid) al op de goede plek is
 	scene.add_child(d)
@@ -117,11 +125,11 @@ func _physics_process(delta: float) -> void:
 		if to.length() <= KAMIKAZE_REACH:
 			_finish(true)
 			return
-		velocity = to.normalized() * KAMIKAZE_SPEED
+		velocity = to.normalized() * kamikaze_speed
 		move_and_slide()
 	elif mode >= 2 and target != null and _weapon != null:
 		_fire_left -= delta
-		if _fire_left <= 0.0 and global_position.distance_to(target.global_position) <= SHOOT_RANGE:
+		if _fire_left <= 0.0 and global_position.distance_to(target.global_position) <= shoot_range:
 			_fire_left = maxf(0.1, _weapon.fire_interval)
 			EnemyGun.fire(self, _weapon, target.global_position, RADIUS + 6.0)
 	queue_redraw()

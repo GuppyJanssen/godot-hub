@@ -515,11 +515,15 @@ func get_contact_damage() -> float:
 
 
 # --- SCHADE OPVANGEN EN PERMANENTE VERNIETIGING ---
+## Kwam de laatste treffer van de speler? (Energy-oogst: alleen wat jij sloopt.)
+var _last_hit_player: bool = false
+
 func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZERO) -> void:
 	if is_destroyed or spawner_current_health <= 0: return
 	# Wie raakte? Elke schutter markeert zichzelf (DamageCalc.mark_attacker); de speler als PLAYER_SIDE,
 	# geen markering = iets neutraals. Alleen de speler laat de factie alarm slaan (Daan, 6 dec (11)).
-	if DamageCalc.take_hit_by(self) == DamageCalc.PLAYER_SIDE:
+	_last_hit_player = DamageCalc.take_hit_by(self) == DamageCalc.PLAYER_SIDE
+	if _last_hit_player:
 		_alarm_from_player_hit()
 	if hit_dir != Vector2.ZERO:
 		last_hit_dir = hit_dir
@@ -556,6 +560,8 @@ func _deferred_destruction() -> void:
 		return  # nooit twee keer (zie take_damage)
 	_destruction_done = true
 	Sfx.play("factory_destroyed", global_position)
+	if _last_hit_player:
+		EnergyHarvest.on_destroyed("building", global_position)  # skill Energy-oogst (7 dec)
 	print("SPAWNER: ", my_id, " is volledig BESCHOTEN en VERNIETIGD!")
 	
 	# BINGO: Haal de node direct administratief uit de groepen. 

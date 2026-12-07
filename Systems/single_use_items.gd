@@ -224,7 +224,9 @@ static func _white_screen(player: Node2D, strength: float = 0.9) -> void:
 	layer.add_child(rect)
 	scene.add_child(layer)
 	var tween: Tween = rect.create_tween()
-	tween.tween_property(rect, "color:a", 0.0, FLASH_SCREEN_SECONDS).set_ease(Tween.EASE_IN)
+	# Duur: kolom item_side_seconds van item_flashbang (7 dec), leeg = FLASH_SCREEN_SECONDS.
+	var seconds: float = clampf(Ssot.get_number("item_flashbang", "item_side_seconds", FLASH_SCREEN_SECONDS), 0.1, 5.0)
+	tween.tween_property(rect, "color:a", 0.0, seconds).set_ease(Tween.EASE_IN)
 	tween.tween_callback(layer.queue_free)
 
 
