@@ -548,3 +548,10 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   room_tower_chance, formation_spacing, formation_spread (met notities); rij item_floor_manager (SSoT rij 33).
   SSoT 363 kolommen; CSV = sheet (c6ebb44b). Apex-heavy (enemy_b_heavy) raket + gatling dichtbij, Cyborg-grunt vlucht onder 0.3.
 - **Valkuil sheet:** een verborgen browsertabblad remt setTimeout tot ~1 per minuut: wacht in JS met een MessageChannel-slaap.
+
+## Werkafspraken (7 dec)
+- Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).
+- Claude gebruikt de sheet zelf (alle tabbladen) in de ingebouwde browser; Godot kan hij niet starten, Daan test.
+- Ideeën uit de tabellen in Open punten zijn van Daan/Maik; eigen voorstellen van Claude heten "keuze Claude, nog bekijken".
+- Bij alles wat nieuw is: placeholder-sprite + rij voor Maik (Open punten sectie 3), placeholder-geluid + rij voor Karel (sectie 2).
+- Co-op: alleen idee; als het doorgaat in één keer voor couch, LAN en online.

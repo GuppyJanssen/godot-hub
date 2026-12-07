@@ -1,9 +1,12 @@
-# Geluid en muziek – Last Sojourner
+# Geluid en muziek – afspraken en volledige lijst (stand 7 dec 2026, ronde 13)
 
-Afspraken en de volledige lijst van geluiden (Claude, 6 dec 2026). Zelfde inhoud als het projectdocument `claude/plan-geluid.md`.
+Afspraken en de volledige lijst van geluiden. Zelfde inhoud staat in de repo als `Audio/LEESMIJ.md`; bij elk nieuw geluid beide bijwerken, plus de tabel "Geluiden die nog moeten" (sheet-tabblad **Open punten**, sectie 2 "Geluid en muziek (Karel)").
 
-**Karel** maakt of zoekt de echte muziek en geluiden (Daan, 6 dec). De placeholders van Claude blijven tot zijn versies er zijn.
-Bijhouden wat nog moet: tabel "Geluiden die nog moeten" op het tabblad **Open punten** van de SSOT-sheet ("VOOR KAREL", rij 336; tabel vanaf rij 344). Zet in kolom C "klaar" zodra je bestand erin staat. Dezelfde tabel staat in het projectdocument `open-punten.md`.
+Werkafspraak (Daan, 6 dec): Claude maakt bij alles wat nieuw is meteen een geluid als dat nodig is (id in `Sfx.CATALOG`, aanroep in de code, placeholder of fallback) en zet een rij in Karels tabel.
+
+**Karel** maakt of zoekt de echte muziek en geluiden. De placeholders van Claude blijven tot zijn versies er zijn. Zet in kolom C van zijn tabel "klaar" zodra je bestand erin staat.
+
+Geschiedenis: 6 dec (5) pauze, wisselen, schild leeg, item gebruiken, pantser, ontploffingen, alarm, winkel, loops, asteroïden/wrakken, mijnen, game-over. (6/7) teleport_home, curse_beep. (8) flashbang, cleanse. (9) decoy_drop, love_potion, bow_wave. (11) scout_alarm korter (piep-piep), nieuw faction_alert. (13) alle stille geluiden kregen een placeholder en zijn aangesloten; muziek front, boss en run_start.
 
 ## Bestandsformaat
 
@@ -14,49 +17,49 @@ Bijhouden wat nog moet: tabel "Geluiden die nog moeten" op het tabblad **Open pu
 - Het geluid begint meteen (hooguit 5 ms stilte vooraan), met een korte fade-out aan het eind.
 - Piek rond -3 dBFS, nooit clippen. Onderling ongeveer even luid maken; fijnregelen gebeurt in de code (kolom vol).
 - Loops (id eindigt op `_loop`): naadloos, 2-10 s, zonder fade-in of fade-out.
-- Varianten: `<id>_1.wav`, `<id>_2.wav` ... (tot 8). Het spel kiest er willekeurig één. Aanrader voor schieten, treffers en loot, dan klinkt het minder herhalend.
+- Varianten: `<id>_1.wav`, `<id>_2.wav` ... (tot 8). Het spel kiest er willekeurig één.
 
 ### Muziek
 - **Ogg Vorbis (.ogg), 44,1 kHz, stereo**, kwaliteit 5-6 (ongeveer 160-192 kbps). Geen MP3.
-- Naadloos te herhalen: het einde loopt over in het begin, geen stilte vooraan of achteraan.
-- Lengte 1-3 minuten (de placeholders zijn 32 en 48 s).
+- Naadloos te herhalen: het einde loopt over in het begin.
+- Lengte 1-3 minuten (placeholders: menu 32 s, ambient_space 48 s, front en boss 40 s).
 - Rond -16 LUFS, zodat de muziek onder de effecten blijft.
 - Stingers (`game_over`, `run_start`): eenmalig, 2-8 s.
 
 ### Namen en rechten
-- Kleine letters en underscores, precies het id uit de lijst hieronder. Geen spaties of hoofdletters.
-- Alleen eigen werk of geluid dat commercieel gebruikt mag worden (bijvoorbeeld CC0). Zet bron en licentie in `Audio/CREDITS.md`.
+- Kleine letters en underscores, precies het id uit de lijst. Geen spaties of hoofdletters.
+- Alleen eigen werk of geluid dat commercieel gebruikt mag worden (bijvoorbeeld CC0). Bron en licentie in `Audio/CREDITS.md`.
 
 ## Mappen
 | Map | Wat |
 | --- | --- |
 | `Audio/SFX/<id>.wav` | Echte geluiden. Gaan altijd voor de placeholder. |
 | `Audio/Music/<id>.ogg` | Echte muziek. Gaat altijd voor de placeholder. |
-| `Audio/Placeholders/SFX/` | Placeholders van Claude (blijven staan als reserve). |
+| `Audio/Placeholders/SFX/` | Placeholders van Claude (blijven als reserve). |
 | `Audio/Placeholders/Music/` | Placeholder-muziek van Claude. |
 
-Een echt geluid erin zetten: het bestand met de juiste naam in `Audio/SFX/` of `Audio/Music/` zetten, daarna in Godot **Project > Reload Current Project**. Er hoeft geen code te veranderen.
+Een echt geluid erin zetten: bestand met de juiste naam in `Audio/SFX/` of `Audio/Music/`, daarna in Godot **Project > Reload Current Project**. Geen code nodig.
 
 ## Hoe het werkt (code)
-- Autoload `Sfx` (`Systems/sfx.gd`). `Sfx.play(id, positie)` voor de wereld, `Sfx.play_ui(id)` voor menu's, `Sfx.attach_loop(id, object)` voor doorlopend geluid, `Sfx.play_music(id)` voor muziek.
-- Alle id's staan in `CATALOG` (effecten) en `MUSIC` in dat script, met volume, maximaal aantal tegelijk en een fallback.
-- Geen bestand? Dan klinkt de fallback (bijvoorbeeld `shoot_gatling` → `shoot_default`). Geen fallback: stilte, met één waarschuwing in de uitvoer.
-- Alle knoppen in menu's krijgen vanzelf `ui_click` en `ui_hover`.
-- Volume: instellingen Volume (alles), Muziek en Effecten (bussen Master, Music, SFX).
+- Autoload `Sfx` (`Systems/sfx.gd`): `Sfx.play(id, positie)` (wereld), `Sfx.play_ui(id)` (menu's), `Sfx.attach_loop(id, object)` (doorlopend), `Sfx.play_music(id)` (muziek, crossfade).
+- Alle id's in `CATALOG` (effecten) en `MUSIC`, met volume, aantal tegelijk (voices), tussentijd (gap), toonhoogte-variatie en fallback.
+- Geen bestand? Dan de fallback; geen fallback = stilte met één waarschuwing.
+- Alle knoppen krijgen vanzelf `ui_click` en `ui_hover`.
+- Volume: Instellingen Volume (alles), Muziek en Effecten.
 
 ## Lijst
-Status: **P** = placeholder van Claude staat erin, **→ x** = nog geen bestand, gebruikt x, **–** = nog geen bestand (stil). Aangesloten = het spel roept het nu al aan.
+Status: **P** = placeholder van Claude, **→ x** = nog geen bestand, gebruikt x, **–** = stil. Aangesloten = het spel roept het aan.
 
 ### Menu en HUD
 | id | Wanneer | Status | Aangesloten |
 | --- | --- | --- | --- |
 | ui_click | Knop indrukken | P | ja (alle knoppen) |
 | ui_hover | Knop aanwijzen of focus | P | ja (alle knoppen) |
-| ui_back | Terug / annuleren (rondje), pauzemenu dicht | P | ja (pauze dicht) |
-| ui_error | Kan niet (te weinig loot) | P | ja (skill tree) |
+| ui_back | Terug / annuleren, pauzemenu dicht | P | ja |
+| ui_error | Kan niet (te weinig loot) | P | ja |
 | ui_buy | Gekocht (algemeen) | P | via fallback |
 | ui_pause | Pauzemenu open | → ui_click | ja |
-| ui_slider | Volume-schuif (voorbeeldgeluid) | → ui_hover | nee |
+| ui_slider | Volumeschuif (tikje) | P | ja (7 dec) |
 | skill_buy | Skill gekocht | → ui_buy | ja |
 
 ### Schieten
@@ -66,7 +69,7 @@ Status: **P** = placeholder van Claude staat erin, **→ x** = nog geen bestand,
 | shoot_pistol, shoot_gatling, shoot_laserbeam, shoot_orb_bomb, shoot_sticky_orb_bomb, shoot_railgun, shoot_missile, shoot_acid_sprayer, shoot_magnet_cannon, shoot_radiation_mortar, shoot_bouncy_ball | Schot per wapen | → shoot_default | ja |
 | shoot_shotgun | Schot shotgun | P | ja |
 | shoot_wave_cannon | Duwgolf | P | ja |
-| alt_fire | Alt fire (eigen geluid) | → shoot_default | nee |
+| alt_fire | Alt fire loslaten | P | ja (7 dec) |
 | energy_empty | Schieten zonder energy | → ui_error | ja |
 
 Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
@@ -77,18 +80,18 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 | player_hurt | Romp geraakt | P | ja |
 | player_shield_hit | Alleen schild geraakt | → hit_shield | ja |
 | shield_down | Schild leeg | P | ja |
-| shield_regen | Schild laadt weer | – | nee |
-| low_health | Weinig leven (waarschuwing) | – | nee |
+| shield_regen | Schild laadt weer (één keer per keer) | P | ja (7 dec) |
+| low_health | Onder low_health_fraction gezakt | P | ja (7 dec) |
 | player_death | Speler dood | P | ja |
 | weapon_swap / module_swap | Wisselen | → ui_click | ja |
-| item_use | Item gebruiken (Q / R1) | P | ja |
-| teleport_home | Rode laarzen en de vloek Onrust: teleport | P | ja |
-| curse_beep | Vloek Onrust: piep elke seconde vlak voor de teleport | P | ja |
+| item_use | Item gebruiken (Q / R1), ook Floor Manager | P | ja |
+| teleport_home | Rode laarzen, Sprongpoort, vloek Onrust | P | ja |
+| curse_beep | Vloek Onrust: piep vlak voor de teleport | P | ja |
 | flashbang | Flitsgranaat | P | ja |
-| cleanse | Vloek opgeheven (Zuivering, fontein Engelenplaneet) | P | ja |
+| cleanse | Vloek opgeheven | P | ja |
 | decoy_drop | Lokdoel valt uit het schip | P | ja |
-| love_potion | Liefdesdrankje (roze flits) | P | ja |
-| bow_wave | Boeggolf duwt vijanden opzij | P | ja |
+| love_potion | Liefdesdrankje | P | ja |
+| bow_wave | Boeggolf duwt vijanden (en op 150 kogels) | P | ja |
 | grabber_grab / grabber_throw | Grijper | – | nee |
 | dash | Dash/boost (later) | – | nee |
 
@@ -97,30 +100,31 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 | --- | --- | --- | --- |
 | hit_enemy | Vijand of fabriek geraakt | P | ja |
 | hit_shield | Treffer helemaal op een schild | P | ja |
-| hit_armor | Kogel ketst af op pantser (Apex Frame) | P | ja |
-| bullet_bounce | Kogel stuitert | → hit_shield | nee |
-| explosion_small | Kleine ontploffing (kamikaze-spore) | P | ja |
+| hit_armor | Kogel ketst af op pantser | P | ja |
+| bullet_bounce | Kogel stuitert | P | ja (7 dec) |
+| explosion_small | Kleine ontploffing | P | ja |
 | explosion_big | Grote ontploffing | P | via fallback |
 | enemy_death_light / _medium / _heavy | Unit dood | → explosion_small / explosion_big | ja |
 | factory_destroyed | Fabriek kapot | → explosion_big | ja |
-| rocket_launch / rocket_explode | Raket (ontploffen: ook orb bomb en sticky via explosion_small) | → shoot_missile / explosion_small | launch nee, explode ja |
-| acid_hiss | Zuurwolk | – | nee |
-| push_hit | Golfkanon raakt | → hit_enemy | nee |
+| rocket_launch | Raket gelanceerd | P | ja (7 dec) |
+| rocket_explode | Raket ontploft | → explosion_small | ja |
+| acid_hiss | Zuur sist (schade over tijd) | P | ja (7 dec) |
+| push_hit | Golfkanon raakt iets | P | ja (7 dec) |
 
 ### Vijanden
 | id | Wanneer | Status | Aangesloten |
 | --- | --- | --- | --- |
 | scout_alarm | Speler gezien (scout, toren, gebouw geraakt): kort piep-piep | P | ja |
-| faction_alert | Vijandige factie gezien: één zachte ping (6 dec (11)) | P | ja |
-| enemy_alert | Vijand ziet de speler | – | nee |
-| commando_charge | Commando laadt op | – | nee |
-| spore_swarm_loop | Zwerm spores (loop) | – | nee |
+| faction_alert | Vijandige factie gezien: één zachte ping | P | ja (6 dec (11)) |
+| enemy_alert | Gealarmeerde vijand krijgt je (weer) in zicht | P | ja (7 dec) |
+| commando_charge | Commando laadt op | P | nee (gedrag bestaat nog niet) |
+| spore_swarm_loop | Zoemende zwerm spores (max 3 tegelijk) | P | ja (7 dec) |
 
 ### Loot en winkel
 | id | Wanneer | Status | Aangesloten |
 | --- | --- | --- | --- |
 | loot_pickup | Loot oppakken | P | ja |
-| loot_merge | Loot klontert samen | – | nee |
+| loot_merge | Loot klontert samen (heel zacht, -24 dB) | P | ja (7 dec) |
 | weapon_pickup | Wapen oppakken of ruilen | P | ja |
 | module_pickup / item_pickup | Module / item oppakken | → weapon_pickup | ja |
 | shop_buy / shop_deny | Winkel | → ui_buy / ui_error | ja |
@@ -128,10 +132,11 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 ### Wereld
 | id | Wanneer | Status | Aangesloten |
 | --- | --- | --- | --- |
-| room_cleared | Kamer leeggeschoten, deuren open | P | ja |
-| room_enter | Kamer binnenkomen | – | nee |
-| black_hole_loop / white_hole_loop | Zwart / wit gat (loop), ook Event Horizon | P | ja |
-| ion_cloud_loop / ion_zap | Ionenwolk | P / – | loop ja, zap nee |
+| room_cleared | Kamer leeggeschoten | P | ja |
+| room_enter | Kamer binnenkomen | P | ja (7 dec) |
+| black_hole_loop / white_hole_loop | Zwart / wit gat, ook Event Horizon | P | ja |
+| ion_cloud_loop | Ionenwolk (loop) | P | ja |
+| ion_zap | Vonk als je in de ionenwolk zit | P | ja (7 dec) |
 | asteroid_hit / asteroid_break | Asteroïde (break ook komeet en wrakstuk) | → hit_enemy / explosion_small | ja |
 | mine_beep / mine_explode | Mijn | P / → explosion_small | ja |
 | wreck_hit | Wrakstuk geraakt | → hit_shield | ja |
@@ -143,8 +148,8 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 | ambient_space | Gewone kamers, testkamer | P (48 s) | ja |
 | shop | Winkelplaneet | → ambient_space | ja |
 | combat | Gevecht (later wisselend) | → ambient_space | nee |
-| safe_room | Safe rooms | → ambient_space | nee |
-| front | Front-kamer | → ambient_space | nee |
-| boss | Eindbaas | → ambient_space | nee |
-| game_over | Stinger bij doodgaan (game-over-scherm) | P | ja |
-| run_start | Stinger bij nieuwe run | – | nee |
+| safe_room | Safe rooms (ook de Engelenplaneet) | → ambient_space | ja |
+| front | Front-kamer (twee facties) | P (40 s, gespannen) | ja (7 dec) |
+| boss | Boss room | P (40 s, zwaar) | ja (7 dec) |
+| game_over | Stinger bij doodgaan | P | ja |
+| run_start | Stinger bij een nieuwe run | P (4 s) | ja (7 dec) |
