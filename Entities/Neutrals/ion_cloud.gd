@@ -17,6 +17,8 @@ class_name IonCloud
 ## - Uiterlijk: Placeholders/Neutral/ion_cloud.png als die er is, anders zachte cirkels met vonkjes.
 ##   Sinds 6 dec (Daan): geen rand meer, en het plaatje wordt scherp (nearest) vergroot zonder te draaien,
 ##   zodat de pixel-art niet wazig wordt. Vonkjes groeien mee met de wolk.
+##   Sinds 7 dec (Daan): de wolk is 4× zo groot (formaat 16-18), dus het plaatje is nu 512 × 512 in plaats
+##   van 128 × 128. Zo blijven de pixels even klein als eerst (niet blokkerig). Echt plaatje van Maik: ca. 512 × 512.
 
 const ROW := "neutral_ion_cloud"
 const BASE_RADIUS := 120.0

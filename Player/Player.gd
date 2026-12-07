@@ -34,6 +34,9 @@ var _weapon_wheel: Node = null
 const PLAYER_ROW := "player_base"
 ## Afstand tussen twee lopen, in pixels (vorm van het schip, geen balanswaarde).
 const MUZZLE_SPACING := 14.0
+## Hoe ver voor het midden van het schip de kogels verschijnen (pixels, schaalt mee met het schip).
+## Daan 7 dec: de loop mocht verder naar voren (kogels kwamen uit het midden). Alleen uiterlijk, geen balans.
+const MUZZLE_FORWARD := 26.0
 ## Ondergrens voor de tijd tussen schoten, ook met F1 of skills.
 const MIN_FIRE_INTERVAL := 0.02
 ## Rand van de speler als de sprite ontbreekt; anders rekent SpriteFit hem uit (body_radius).
@@ -621,6 +624,7 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 	var dmg: float = float(current_weapon_stats.get("damage", 1.0)) * damage_mult
 	var muzzles: int = 1 if single else (Game.debug_muzzle_count if Game.debug_muzzle_count > 0 else maxi(1, int(current_weapon_stats.get("muzzle_count", 1))))
 	var side: Vector2 = global_transform.y.normalized()
+	var forward: Vector2 = global_transform.x * MUZZLE_FORWARD  # neus van het schip (met schaal)
 
 	# Golfkanon (weapon_type "push"): één waaier van duwkracht in plaats van kogels.
 	var is_push: bool = float(current_weapon_stats.get("is_push", 0.0)) == 1.0
@@ -639,7 +643,7 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 	for shot in range(bullets_to_spawn * muzzles):
 		var i: int = shot % bullets_to_spawn
 		var m: int = floori(float(shot) / bullets_to_spawn)
-		var muzzle_offset: Vector2 = side * ((m - (muzzles - 1) / 2.0) * MUZZLE_SPACING)
+		var muzzle_offset: Vector2 = forward + side * ((m - (muzzles - 1) / 2.0) * MUZZLE_SPACING)
 		var bullet = weapon_output_scene.instantiate()
 
 		var final_spread: float = 0.0

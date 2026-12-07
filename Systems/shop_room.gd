@@ -38,6 +38,8 @@ const DEFAULT_MODULE_PRICE := "olrite 15"
 const RING_RADIUS := 540.0  # Daan 7 dec: nog meer ruimte tussen de vakken (was 390)
 ## Meer dan één zeldzaam vak: in een klein kringetje in het midden.
 const RARE_RADIUS := 110.0
+## Hoe ver het bordje "WINKEL" boven de bovenste rij vakken staat (pixels, alleen indeling).
+const SIGN_LIFT := 260.0
 const MAX_SLOTS := 10
 const FACTION_LETTERS := ["a", "b", "c", "d", "e", "f", "g", "h", "i"]
 
@@ -106,7 +108,8 @@ static func _add_sign(parent: Node) -> void:
 	board.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	board.add_theme_font_size_override("font_size", 48)
 	board.size = Vector2(600, 70)
-	board.position = RoomBounds.size() / 2.0 + Vector2(-300, -RING_RADIUS - 110.0)
+	# Daan 7 dec: iets hoger op de planeet (was -RING_RADIUS - 110). Alleen indeling, geen balans.
+	board.position = RoomBounds.size() / 2.0 + Vector2(-300, -RING_RADIUS - SIGN_LIFT)
 	parent.add_child(board)
 	GameCamera.fit_world_label(board)
 
