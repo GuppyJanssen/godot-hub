@@ -329,6 +329,7 @@ func _beam_damage(hits: Array, amount: float, damage_type: String) -> void:
 			continue
 		if body.has_method("on_hit_info"):
 			body.on_hit_info(amount, damage_type)
+		DamageCalc.mark_attacker(body, DamageCalc.PLAYER_SIDE)
 		body.take_damage(DamageCalc.scaled(amount, damage_type, body), true, dir)
 
 

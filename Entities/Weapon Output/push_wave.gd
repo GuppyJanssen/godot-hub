@@ -178,8 +178,7 @@ func _hit(target: Node2D, direction: Vector2, edge_distance: float = 0.0) -> voi
 	if damage > 0.0:
 		if target.has_method("on_hit_info"):
 			target.on_hit_info(damage, damage_type)
-		if from_enemy:
-			DamageCalc.mark_attacker(target, shooter_faction)
+		DamageCalc.mark_attacker(target, shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
 		target.take_damage(DamageCalc.scaled(damage, damage_type, target), true, direction)
 	var force: float = push_force * _push_factor(edge_distance)
 	if force > 0.0 and is_instance_valid(target):

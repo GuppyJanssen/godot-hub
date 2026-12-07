@@ -197,6 +197,12 @@ func update_skill_tree_visuals() -> void:
 	_refresh_loadout()
 	var vision_range: int = _vision_range()
 	var on_path: Dictionary = _ancestors_of_owned()
+	# Eerst: welke skills liggen in je zicht? (nodig om ook de stap erna te kunnen tonen)
+	var in_view_of: Dictionary = {}
+	for skill_id in _nodes:
+		var pid: String = _parents.get(skill_id, "")
+		if pid == "" or _level_of(skill_id) > 0 or _viewpoint_within(skill_id, vision_range):
+			in_view_of[skill_id] = true
 
 	for skill_id in _nodes:
 		var node: SkillTreeNode = _nodes[skill_id]
@@ -205,13 +211,16 @@ func update_skill_tree_visuals() -> void:
 		# Zicht (Daan, 6 dec): je ziet alleen wat NU binnen je zichtbereik ligt, gerekend vanaf skills
 		# met punten (en het midden). Een skill die je ooit kocht maar die door verval buiten je zicht
 		# valt, wordt weer een donker vakje met "?" tot je hem weer kunt zien.
-		var in_view: bool = is_root or _level_of(skill_id) > 0 or _viewpoint_within(skill_id, vision_range)
+		var in_view: bool = in_view_of.has(skill_id)
 		var discovered: bool = (is_root or _is_discovered(skill_id)) and in_view
-		var visible_now: bool = in_view or on_path.has(skill_id)
+		# Eén stap voorbij je zicht (Daan, 6 dec (11)): kinderen van een skill die je ziet staan er als
+		# donker vakje met "?", zodat je ziet dat een tak verder gaat. Wat erachter zit blijft geheim.
+		var hint_ahead: bool = not in_view and in_view_of.has(parent_id)
+		var visible_now: bool = in_view or hint_ahead or on_path.has(skill_id)
 		# Daan (28 nov): punten zetten kan als de skill vrijgespeeld is en binnen je zichtbereik ligt.
 		# Daan (29 nov): ook een voorouder binnen je zichtbereik moet NU punten hebben (de root ook);
 		# zonder punten in de root kun je dus niets erachter kopen of vrijspelen.
-		var reachable: bool = visible_now and _has_paid_ancestor(skill_id) and _door_open(skill_id) \
+		var reachable: bool = (in_view or on_path.has(skill_id)) and _has_paid_ancestor(skill_id) and _door_open(skill_id) \
 				and _exclusive_rival(skill_id) == ""
 		var buyable: bool = reachable and _is_unlocked(skill_id)
 		node.visible = visible_now

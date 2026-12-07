@@ -108,7 +108,8 @@ const CATALOG := {
 	"acid_hiss": {"vol": -10.0, "voices": 3, "gap": 0.1},
 	"push_hit": {"vol": -8.0, "voices": 4, "fallback": "hit_enemy"},
 	# --- Vijanden ---
-	"scout_alarm": {"voices": 2, "gap": 0.5},
+	"scout_alarm": {"voices": 1, "gap": 1.0},  # speler gezien: kort piep-piep (6 dec (11))
+	"faction_alert": {"vol": -8.0, "voices": 1, "gap": 1.5},  # vijandige factie gezien: één zachte ping
 	"enemy_alert": {"vol": -6.0, "voices": 2, "gap": 0.3},
 	"commando_charge": {"vol": -6.0, "voices": 2},
 	"spore_swarm_loop": {"vol": -10.0, "voices": 3},

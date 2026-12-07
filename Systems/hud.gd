@@ -53,6 +53,7 @@ func _ready() -> void:
 	# Alarmbalkje bovenin (Daan, 6 dec): zichtbaar zolang vijanden in deze kamer alarm hebben.
 	var alarm_bar := AlarmBar.new()
 	alarm_bar.name = "AlarmBar"
+	alarm_bar.follow = location_label
 	add_child(alarm_bar)
 
 	_build_resource_rows()

@@ -40,7 +40,11 @@ const MINE_ROW := "neutral_mine"
 const ION_ROW := "neutral_ion_cloud"
 const SEED_MINES := 7005
 const SEED_ION := 7006
-const MAX_MINES := 30
+const MAX_MINES := 40
+## Mijnen: standaard afstand in een muur/boog/ring en standaard vormen (SSOT neutral_mine overschrijft).
+const MINE_SPACING := 160.0  # groter dan de ontploffingsstraal (140): een muur gaat niet in één keer af
+const MINE_WALL_GAP_CHANCE := 0.5
+const DEFAULT_MINE_SHAPES := "muur:0.45/boog:0.25/ring:0.15/veld:0.15"
 const DONE_KEY := "neutrals_done"
 const SEED_ASTEROIDS := 7001
 const SEED_COMET := 7002
@@ -356,7 +360,12 @@ static func _place_white_hole(parent: Node, ring: int, room: int, first_visit: b
 # --- MIJNENVELD EN IONENWOLK ---
 
 ## Mijnenveld: elke keer uit de seed; wat ontplofte onthoudt RunState (SpaceMine.mark_dead).
-## Een veld = een losse groep mijnen rond één plek, iets uit elkaar.
+## Vormen (Daan, 6 dec (11): mijnen bakenen gebieden af, als een soort muur). SSOT neutral_mine:
+##   neutral_spawn_shapes   kansen per vorm, bijv. "muur:0.45/boog:0.25/ring:0.15/veld:0.15"
+##                          muur = rechte lijn met soms een gat erin; boog = halve cirkel rond een plek;
+##                          ring = cirkel om een plek heen (die plek is dan "bewaakt"); veld = losse groep.
+##   neutral_count_min/max  aantal mijnen per veld (hooguit MAX_MINES)
+##   neutral_orbit_size     afstand tussen twee mijnen in een muur/boog/ring (leeg = MINE_SPACING)
 static func _place_mines(parent: Node, ring: int, room: int) -> void:
 	if not Ssot.has_row(MINE_ROW) or not allowed(MINE_ROW, ring) or is_safe_room(ring, room):
 		return
@@ -367,17 +376,61 @@ static func _place_mines(parent: Node, ring: int, room: int) -> void:
 	var low: int = clampi(roundi(Ssot.get_number(MINE_ROW, "neutral_count_min", 5.0)), 1, MAX_MINES)
 	var high: int = clampi(roundi(Ssot.get_number(MINE_ROW, "neutral_count_max", 12.0)), low, MAX_MINES)
 	var count: int = rng.randi_range(low, high)
+	var spacing: float = clampf(Ssot.get_number(MINE_ROW, "neutral_orbit_size", MINE_SPACING), 40.0, 600.0)
 	var area: Rect2 = _area().grow(-150.0)
 	var center := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
-	var spread: float = 160.0 + 30.0 * count
-	for i in count:
+	var shape: String = _pick_mine_shape(rng, Ssot.get_text(MINE_ROW, "neutral_spawn_shapes", DEFAULT_MINE_SHAPES))
+	var points: Array[Vector2] = []
+	match shape:
+		"muur":
+			# Rechte lijn door het middelpunt; met kans MINE_WALL_GAP_CHANCE een gat van 2 mijnen.
+			var dir := Vector2.from_angle(rng.randf() * PI)
+			var gap_at: int = rng.randi_range(1, maxi(1, count - 3)) if rng.randf() < MINE_WALL_GAP_CHANCE else -99
+			for i in count:
+				if i == gap_at or i == gap_at + 1:
+					continue
+				points.append(center + dir * (float(i) - float(count - 1) * 0.5) * spacing)
+		"boog", "ring":
+			var arc: float = PI if shape == "boog" else TAU
+			var radius: float = maxf(spacing * 2.0, spacing * float(count) / arc)
+			var start: float = rng.randf() * TAU
+			for i in count:
+				var t: float = (float(i) / float(maxi(1, count - 1))) if shape == "boog" else float(i) / float(count)
+				points.append(center + Vector2.from_angle(start + arc * t) * radius)
+		_:
+			var spread: float = 160.0 + 30.0 * count
+			for i in count:
+				points.append(center + Vector2.from_angle(rng.randf() * TAU) * spread * sqrt(rng.randf()))
+	for i in points.size():
 		var mine := SpaceMine.new()
 		mine.name = "neutral_mine_%d" % i
 		mine.ring = ring
 		mine.room = room
-		var p: Vector2 = center + Vector2.from_angle(rng.randf() * TAU) * spread * sqrt(rng.randf())
-		mine.position = p.clamp(area.position, area.end)
+		mine.position = points[i].clamp(area.position, area.end)
 		parent.add_child(mine)
+
+
+static func _pick_mine_shape(rng: RandomNumberGenerator, text: String) -> String:
+	var weights: Dictionary = {}
+	for part in text.split("/", false):
+		var pair: PackedStringArray = part.split(":")
+		if pair.size() != 2:
+			continue
+		var key: String = pair[0].strip_edges().to_lower()
+		var value: String = pair[1].strip_edges().replace(",", ".")
+		if key in ["muur", "boog", "ring", "veld"] and value.is_valid_float():
+			weights[key] = maxf(0.0, value.to_float())
+	var total: float = 0.0
+	for key in weights:
+		total += float(weights[key])
+	if total <= 0.0:
+		return "veld"
+	var roll: float = rng.randf() * total
+	for key in weights:
+		roll -= float(weights[key])
+		if roll <= 0.0:
+			return key
+	return "veld"
 
 
 static func _place_ion_clouds(parent: Node, ring: int, room: int) -> void:

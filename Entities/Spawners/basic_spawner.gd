@@ -490,9 +490,9 @@ func get_contact_damage() -> float:
 # --- SCHADE OPVANGEN EN PERMANENTE VERNIETIGING ---
 func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZERO) -> void:
 	if is_destroyed or spawner_current_health <= 0: return
-	# Wie raakte? Een andere factie markeert zichzelf (DamageCalc.mark_attacker); geen markering = de
-	# speler (of een asteroïde). De speler valt een gebouw aan: de factie slaat alarm (Daan, 6 dec).
-	if DamageCalc.take_hit_by(self) == "":
+	# Wie raakte? Elke schutter markeert zichzelf (DamageCalc.mark_attacker); de speler als PLAYER_SIDE,
+	# geen markering = iets neutraals. Alleen de speler laat de factie alarm slaan (Daan, 6 dec (11)).
+	if DamageCalc.take_hit_by(self) == DamageCalc.PLAYER_SIDE:
 		_alarm_from_player_hit()
 	if hit_dir != Vector2.ZERO:
 		last_hit_dir = hit_dir
@@ -555,9 +555,26 @@ func _deferred_destruction() -> void:
 		print("SPAWNER: ", my_id, " laat ", count, " blokjes vallen.")
 		# Wrakstukken: echte stukken van dit gebouw (Wreckage, world/wreck_pieces "building").
 		Wreckage.shatter(self, active_scene, faction, "building", last_hit_dir)
+		# Zuurwolk bij het slopen (Daan, 6 dec (11): Vanguard-gebouwen). Zelfde kolommen als de spore:
+		# explosion_cloud_duration / _radius / _growth en base_corrosive_damage, gezocht op de gebouwrij,
+		# dan de factierij (faction_a), dan het type (EnemyStats.text). Leeg of 0 = geen wolk.
+		CorrosiveCloud.spawn(active_scene, global_position,
+				_cloud_number("explosion_cloud_duration", 0.0),
+				_cloud_number("explosion_cloud_radius", 160.0),
+				_cloud_number("base_corrosive_damage", 0.0),
+				_cloud_number("explosion_cloud_growth", 3.0))
 		
 	# Wis de node nu veilig aan de start van het volgende frame
 	queue_free()
+
+
+## Getal voor de zuurwolk: gebouwrij, factierij of typerij (eerste die iets invult). Begrensd,
+## zodat een typfout in de sheet geen kamervullende wolk van een uur maakt.
+func _cloud_number(column: String, fallback: float) -> float:
+	var raw: String = EnemyStats.text(faction, building_type, column, "").strip_edges().replace(",", ".")
+	if not raw.is_valid_float():
+		return fallback
+	return clampf(raw.to_float(), 0.0, 5000.0)
 
 
 # Maakt het gebouw groter of kleiner. We schalen de onderdelen (sprite, botsvorm) en niet het

@@ -41,6 +41,8 @@ var pierce_left: int = 0
 var bounce_left: int = 0
 ## Schade × dit getal bij elke stuit (rand of doel). Zie SsotWeapon.bounce_damage_multiplier.
 var bounce_damage_multiplier: float = 1.0
+## Schade per seconde na een treffer, een paar seconden lang (DamageOverTime). 0 = geen.
+var damage_over_time: float = 0.0
 var knockback_force: float = 0.0
 var explosion_damage: float = 0.0
 var explosion_radius: float = 0.0
@@ -68,7 +70,7 @@ const ROCKET_ACCEL := 1.5
 ## Healthbalkje boven een projectiel met levens (altijd zichtbaar sinds 6 dec; uiterlijk, geen balans).
 const HEALTH_BAR_WIDTH := 22.0
 ## Een eigen kogelplaatje (raket) is iets hoger dan een gewone kogel, anders is hij te klein.
-const OWN_SPRITE_HEIGHT_FACTOR := 1.6
+const OWN_SPRITE_HEIGHT_FACTOR := 1.0  # zelfde canvas als de gewone kogels (126 × 121); 6 dec (11): was 1.6, te groot
 const HEALTH_BAR_HEIGHT := 3.0
 ## Vermenigvuldiger tegen schilden (sticky orb bomb = anti-schild). 1 = normaal.
 var shield_break: float = 1.0
@@ -319,9 +321,11 @@ func _on_body_entered(body: Node2D) -> void:
 			if body.has_method("on_hit_info"):
 				body.on_hit_info(damage, damage_type)
 			# Resistances en zwaktes van het doel tellen mee (DamageCalc).
-			if from_enemy:
-				DamageCalc.mark_attacker(body, shooter_faction)
+			DamageCalc.mark_attacker(body, shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
 			body.take_damage(DamageCalc.scaled(damage * armor, damage_type, body), true, impact_direction)
+			if damage_over_time > 0.0:
+				DamageOverTime.apply(body, damage_over_time, DamageOverTime.DEFAULT_SECONDS, damage_type,
+						shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
 		if knockback_force > 0.0:
 			if body.has_method("apply_knockback"):
 				body.apply_knockback(impact_direction * knockback_force)
@@ -386,8 +390,7 @@ func _explode() -> void:
 		var push: Vector2 = (victim.global_position - center).normalized()
 		if victim.has_method("on_hit_info"):
 			victim.on_hit_info(explosion_damage, damage_type)
-		if from_enemy:
-			DamageCalc.mark_attacker(victim, shooter_faction)
+		DamageCalc.mark_attacker(victim, shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
 		if shield_break != 1.0:
 			DamageCalc.mark_shield_bonus(victim, shield_break)
 		victim.take_damage(DamageCalc.scaled(explosion_damage, damage_type, victim), true, push)
@@ -601,6 +604,7 @@ func get_run_state() -> Dictionary:
 		"pierce": pierce_left,
 		"bounce": bounce_left,
 		"bounce_mult": bounce_damage_multiplier,
+		"dot": damage_over_time,
 		"knockback": knockback_force,
 		"explosion_damage": explosion_damage,
 		"explosion_radius": explosion_radius,
@@ -631,6 +635,7 @@ func apply_run_state(data: Dictionary) -> void:
 	pierce_left = maxi(0, SaveSystem._safe_int(data.get("pierce", 0)))
 	bounce_left = maxi(0, SaveSystem._safe_int(data.get("bounce", 0)))
 	bounce_damage_multiplier = clampf(SaveSystem._safe_float(data.get("bounce_mult", 1.0)), 0.1, 10.0)
+	damage_over_time = clampf(SaveSystem._safe_float(data.get("dot", 0.0)), 0.0, DamageOverTime.MAX_DPS)
 	knockback_force = maxf(0.0, SaveSystem._safe_float(data.get("knockback", 0.0)))
 	explosion_damage = maxf(0.0, SaveSystem._safe_float(data.get("explosion_damage", 0.0)))
 	explosion_radius = maxf(0.0, SaveSystem._safe_float(data.get("explosion_radius", 0.0)))

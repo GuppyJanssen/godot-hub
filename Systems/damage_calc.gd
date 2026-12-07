@@ -57,6 +57,11 @@ const MAX_FACTOR := 10.0
 const SHIELD_COLUMN := "shield_damage_modifier"
 const LAST_TYPE_META := "last_damage_type"
 const HIT_BY_META := "hit_by_faction"
+## Markering voor een treffer van de speler (of zijn bondgenoten: lokdoel, verliefde vijanden).
+## Sinds 6 dec (11) wordt de speler expliciet gemarkeerd. Eerst betekende "geen markering" = de
+## speler; daardoor sloegen vijanden alarm over de speler bij een treffer van iets neutraals
+## (mijn, asteroïde, zuurwolk van een andere factie) en kwamen spores op de speler af.
+const PLAYER_SIDE := "player"
 const MAX_TYPES := 4
 const SHIELD_BONUS_META := "shield_bonus"
 const DEFAULT_OWN_RESISTANCE := 0.5
@@ -253,7 +258,7 @@ static func mark_attacker(target: Node, attacker_faction: String) -> void:
 		target.set_meta(HIT_BY_META, attacker_faction)
 
 
-## De factie die het doel net raakte ("" = de speler of iets neutraals), en vergeet het daarna.
+## De factie die het doel net raakte (PLAYER_SIDE = de speler, "" = iets neutraals), en vergeet het daarna.
 static func take_hit_by(target: Node) -> String:
 	if not is_instance_valid(target) or not target.has_meta(HIT_BY_META):
 		return ""

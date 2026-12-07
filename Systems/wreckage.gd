@@ -62,7 +62,11 @@ static func shatter(source: Node2D, parent: Node, faction: String, kind: String,
 	if not _safe_path(path):
 		return
 	var cells: Array = _cells(sprite.texture, path, count)
-	var tint: Color = source.modulate * sprite.modulate * sprite.self_modulate
+	# Kleur: de factiekleur (modulate van de unit) × self_modulate. NIET sprite.modulate: daar zit de
+	# witte trefferflits (4,4,4) in, en die is net aan bij de dodelijke treffer (6 dec (11): Vanguard-
+	# heavy-wrakken waren wit). Voor de zekerheid elke kleurwaarde op hooguit 1.
+	var tint: Color = source.modulate * sprite.self_modulate
+	tint = Color(minf(tint.r, 1.0), minf(tint.g, 1.0), minf(tint.b, 1.0), clampf(tint.a, 0.0, 1.0))
 	var world_scale: float = absf(sprite.global_scale.x)
 	var texture_center: Vector2 = Vector2(sprite.texture.get_size()) * 0.5
 	for cell in cells:

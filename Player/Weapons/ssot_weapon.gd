@@ -47,6 +47,8 @@ var bounce_count: int = 0
 ## Schade × dit getal bij elke stuit (kolom bounce_damage_multiplier, 1 = gelijk; stuiterbal 1.75,
 ## Daan 6 dec: elke stuit flink meer schade). Een vermenigvuldiger, geen _modifier-procent.
 var bounce_damage_multiplier: float = 1.0
+## Schade per seconde na een treffer (kolom base_damage_over_time; 0/leeg = geen). Zie DamageOverTime.
+var damage_over_time: float = 0.0
 var knockback_force: float = 0.0
 var recoil_force: float = 0.0
 var explosion_damage: float = 0.0
@@ -91,6 +93,7 @@ static func from_ssot(weapon_id: String, for_player: bool = true, rank_bonuses: 
 	w.pierce_count = roundi(_stat(weapon_id, "pierce_count", 0.0, for_player))
 	w.bounce_count = roundi(_stat(weapon_id, "bounce_count", 0.0, for_player))
 	w.bounce_damage_multiplier = clampf(Ssot.get_number(weapon_id, "bounce_damage_multiplier", 1.0), 0.1, 10.0)
+	w.damage_over_time = clampf(Ssot.get_number(weapon_id, "base_damage_over_time", 0.0), 0.0, 10000.0)
 	w.knockback_force = _stat(weapon_id, "knockback_force", 0.0, for_player)
 	w.recoil_force = _stat(weapon_id, "recoil_force", 0.0, for_player)
 	w.explosion_damage = maxf(0.0, _stat(weapon_id, "explosion_damage", 0.0, for_player))

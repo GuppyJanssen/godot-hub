@@ -105,6 +105,19 @@ const SIGHT_CHECK_SECONDS := 0.2
 const WANDER_MARGIN := 100.0
 
 var _sight_timer: float = 0.0
+## Formaties (Daan, 6 dec (11): geen kluitjes, iets slimmer). Twee eenvoudige regels:
+##  1. Afstand houden: units van dezelfde factie binnen world/formation_spacing duwen elkaar zachtjes
+##     opzij (_separation, elke SIGHT_CHECK_SECONDS opnieuw uitgerekend, niet elk frame).
+##  2. Uitwaaieren: wie op een doel of spoor afgaat, mikt op een vaste plek naast het doel
+##     (_formation_side × world/formation_spread, haaks op de vliegrichting). Zo komen ze in een
+##     brede linie aan in plaats van in één rij. Dichtbij het doel valt dat weg (FORMATION_CLOSE).
+## Nog geen kolommen in de sheet: standaarden hieronder (keuze Claude, nog bekijken).
+const DEFAULT_FORMATION_SPACING := 90.0
+const DEFAULT_FORMATION_SPREAD := 160.0
+const FORMATION_PUSH := 0.6
+const FORMATION_CLOSE := 260.0
+var _separation: Vector2 = Vector2.ZERO
+var _formation_side: float = 0.0
 ## Loopt af na een treffer; bij 0 slaat de vijand alarm. -1 = er loopt niets.
 var _hit_alarm_timer: float = -1.0
 ## Seconden tot het alarm van een andere vijand binnenkomt (communicatievertraging). -1 = niets onderweg.
@@ -208,6 +221,7 @@ func _ready() -> void:
 	# eronder zit als vloer en neemt hij de snelheid van die "vloer" over, waardoor units naar beneden
 	# schoten (Daan, 26 nov). Zo is er geen boven/onder meer.
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	_formation_side = randf_range(-1.0, 1.0)
 	collision_mask |= 2  # ook tegen asteroïden en kometen (laag 2) botsen
 	add_to_group("targets")
 	add_to_group("enemies")
@@ -393,7 +407,7 @@ func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 	if _weapon == null:
 		return
 	_fire_cooldown -= delta
-	if _fire_cooldown > 0.0 or distance > _weapon.weapon_range or not _can_see(target):
+	if _fire_cooldown > 0.0 or distance > _weapon.weapon_range or not _can_shoot_at(target):
 		return
 	# Bom of raket: friendly fire telt mee. Te veel eigen units bij het doel? Even wachten.
 	if _weapon.explosion_radius > 0.0 and _weapon.explosion_damage > 0.0 \
@@ -414,9 +428,13 @@ func _chases_player() -> bool:
 	var player: Node2D = Game.active_player
 	if is_instance_valid(player) and player.has_method("is_hidden_from") and player.is_hidden_from(global_position):
 		return false
-	if behavior_searching == "hunt":
+	# 6 dec (11, Daan): alarm betekent niet meer dat ze weten waar je bent. Op de speler af vliegen
+	# doen ze alleen als ze hem zelf zien. Anders gaan ze naar de plekken waar hij gezien is (_leads,
+	# zelf gezien of doorgekregen van scouts en torens) en daarna zoeken (zwerven). Blinde units
+	# (spores) zien zelf niets: die volgen alleen wat hun factie doorgeeft.
+	if behavior_searching == "hunt" or alerted:
 		return _player_in_sight
-	return alerted
+	return false
 
 
 # Deze vijand ziet de speler: onthouden en (hooguit eens per SHARE_INTERVAL) doorgeven aan de eigen
@@ -609,6 +627,10 @@ func _update_unit_target(player: Node2D) -> void:
 		_share_unit_left -= SIGHT_CHECK_SECONDS
 		if seen != _unit_target or _share_unit_left <= 0.0:
 			_share_unit_left = SHARE_INTERVAL
+			if seen != _unit_target and scan_radius > 0.0:
+				# Eigen geluid voor "vijandige factie gezien" (Daan, 6 dec (11)): anders dan het
+				# alarm over de speler (scout_alarm), zodat je hoort wie er alarm slaat.
+				Sfx.play("faction_alert", global_position)
 			_broadcast(seen)
 		_unit_target = seen
 		return
@@ -875,6 +897,7 @@ func _physics_process(delta: float) -> void:
 			if _unseen >= _forget_time():
 				_forget_alarm()
 		_update_unit_target(player)
+		_separation = _compute_separation()
 	
 	var to_player: Vector2 = player.global_position - global_position
 	var distance: float = to_player.length()
@@ -931,13 +954,14 @@ func _physics_process(delta: float) -> void:
 				elif _weapon != null:
 					keep = minf(keep, _weapon.weapon_range * 0.6)
 				var target_velocity: Vector2 = Vector2.ZERO
-				if distance > keep + 40.0 or not _can_see(target):
+				if distance > keep + 40.0 or not _can_shoot_at(target):
 					target_velocity = direction * movement_speed       # dichterbij, of terug in zicht
 				elif distance < keep - 40.0:
 					target_velocity = -direction * movement_speed      # te dichtbij: afstand nemen
 				_steer(target_velocity, 1.0, delta)
 			_:
-				_steer(direction * movement_speed, 1.0, delta)
+				var aim: Vector2 = _formation_point(target.global_position) - global_position
+				_steer(aim.normalized() * movement_speed, 1.0, delta)
 		if behavior_agro != "kamikaze":
 			_try_shoot(target, distance, delta)
 	elif _charmed:
@@ -953,7 +977,8 @@ func _physics_process(delta: float) -> void:
 		_ai_state = "spoor (%d)" % _leads.size()
 		if to_seen.length() < LAST_SEEN_REACHED:
 			_leads.remove_at(lead)
-		_steer(to_seen.normalized() * movement_speed, 1.0, delta)
+		var to_spot: Vector2 = _formation_point(_leads[lead]) - global_position if lead < _leads.size() else to_seen
+		_steer(to_spot.normalized() * movement_speed, 1.0, delta)
 		facing = velocity
 	elif _investigating:
 		# Een kogel gezien: kijken waar hij vandaan kwam.
@@ -1122,10 +1147,44 @@ func _spawn_escort() -> void:
 ## schiet voorbij; veel friction = scherp draaien. Per factie in de SSoT via friction_modifier op de
 ## factie-rij (EnemyStats.value telt type + factie op).
 func _steer(target_velocity: Vector2, accel_scale: float, delta: float) -> void:
+	# Formatie-regel 1: zachtjes afstand houden van factiegenoten (geen kluitjes).
+	if _separation != Vector2.ZERO:
+		target_velocity += _separation * movement_speed * FORMATION_PUSH
 	var rate: float = acceleration * accel_scale
 	if velocity.dot(target_velocity) < velocity.length_squared():
 		rate += friction
 	velocity = velocity.move_toward(target_velocity, rate * delta)
+
+
+## Formatie-regel 1: richting weg van factiegenoten die te dichtbij zijn (lengte 0..1 per buur, max 1).
+func _compute_separation() -> Vector2:
+	if faction == "" or behavior_agro == "kamikaze":
+		return Vector2.ZERO  # spores mogen zwermen
+	var spacing: float = clampf(Ssot.get_number("world", "formation_spacing", DEFAULT_FORMATION_SPACING), 0.0, 600.0)
+	if spacing <= 0.0:
+		return Vector2.ZERO
+	var reach: float = spacing + body_radius
+	var push := Vector2.ZERO
+	for other in get_tree().get_nodes_in_group("enemies"):
+		if other == self or not other is Node2D or not "faction" in other or other.faction != faction:
+			continue
+		var away: Vector2 = global_position - (other as Node2D).global_position
+		var d: float = away.length()
+		if d < 0.01 or d > reach:
+			continue
+		push += away / d * (1.0 - d / reach)
+	return push.limit_length(1.0)
+
+
+## Formatie-regel 2: het punt waar deze unit naartoe vliegt, iets naast het doel (brede linie).
+func _formation_point(goal: Vector2) -> Vector2:
+	var to_goal: Vector2 = goal - global_position
+	var d: float = to_goal.length()
+	if d < FORMATION_CLOSE or d < 0.01:
+		return goal
+	var spread: float = clampf(Ssot.get_number("world", "formation_spread", DEFAULT_FORMATION_SPREAD), 0.0, 1000.0)
+	var fade: float = clampf((d - FORMATION_CLOSE) / FORMATION_CLOSE, 0.0, 1.0)
+	return goal + to_goal.orthogonal() / d * spread * _formation_side * fade
 
 
 ## Een duw (pixels per seconde) die uitdooft met de friction van deze vijand. Kogels en rammen.
@@ -1247,9 +1306,24 @@ func _can_see(player: Node2D) -> bool:
 	return _has_line_of_sight(player.global_position, player)
 
 
+## Mag deze vijand op 'target' schieten? Zoals _can_see, maar wrakstukken en asteroïden (groep
+## "neutrals") houden een schot niet tegen: dan schiet hij er gewoon doorheen of maakt hij ze kapot
+## (Daan, 6 dec (11): units bleven stilstaan als er een wrak tussen lag). Muren houden het wel tegen.
+func _can_shoot_at(target: Node2D) -> bool:
+	if _blind_left > 0.0 or not is_instance_valid(target):
+		return false
+	if target == Game.active_player:
+		if target.has_method("is_hidden_from") and target.is_hidden_from(global_position):
+			return false
+		if _charmed or _lure_active():
+			return false
+	return _has_line_of_sight(target.global_position, target, true)
+
+
 # Een denkbeeldige lijn van de vijand naar een punt. Andere vijanden, loot en de speler zelf
-# blokkeren het zicht niet; al het andere (later bijvoorbeeld asteroïden) wel.
-func _has_line_of_sight(point: Vector2, target: Node) -> bool:
+# blokkeren het zicht niet; al het andere (asteroïden, wrakstukken) wel, behalve met
+# ignore_neutrals (voor schieten).
+func _has_line_of_sight(point: Vector2, target: Node, ignore_neutrals: bool = false) -> bool:
 	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
 	var exclude: Array[RID] = [get_rid()]
 	for _attempt in 8:
@@ -1262,7 +1336,8 @@ func _has_line_of_sight(point: Vector2, target: Node) -> bool:
 		if target != null and collider == target:
 			return true
 		if collider is Node and (collider == Game.active_player or collider.is_in_group("enemies")
-				or collider.is_in_group("targets") or collider.is_in_group("loot")):
+				or collider.is_in_group("targets") or collider.is_in_group("loot")
+				or (ignore_neutrals and collider.is_in_group("neutrals"))):
 			exclude.append(hit.get("rid"))
 			continue
 		return false
@@ -1339,8 +1414,11 @@ func _forget_time() -> float:
 func alarm_level() -> float:
 	if not alerted or _charmed or passive or current_health <= 0:
 		return -1.0
-	if _player_in_sight or scan_radius <= 0.0:
+	if _player_in_sight:
 		return 1.0
+	if scan_radius <= 0.0:
+		# Blind (spore): telt alleen mee zolang hij een spoor volgt, als "zoeken" (half balkje).
+		return 0.5 if not _leads.is_empty() else -1.0
 	return clampf(1.0 - _unseen / _forget_time(), 0.0, 1.0)
 
 
@@ -1453,11 +1531,12 @@ func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZER
 	
 	# Geraakt worden is een duidelijk teken: een vijand die kan kijken, weet zo dat de speler er is.
 	# Hij slaat pas alarm na hit_alarm_delay seconden, zodat je hem nog stil kunt uitschakelen.
-	# Een treffer van een andere factie zegt niets over de speler: dan geen alarm.
+	# Een treffer van een andere factie of van iets neutraals (mijn, asteroïde, zuurwolk) zegt niets
+	# over de speler: dan geen alarm (6 dec (11)).
 	var hit_by_faction: String = DamageCalc.take_hit_by(self)
 	_last_hit_by = hit_by_faction
 	_since_hit = 0.0
-	if hit_by_faction == "" and not passive and scan_radius > 0.0 and not alerted and not _exploding and _hit_alarm_timer < 0.0:
+	if hit_by_faction == DamageCalc.PLAYER_SIDE and not passive and scan_radius > 0.0 and not alerted and not _exploding and _hit_alarm_timer < 0.0:
 		_hit_alarm_timer = hit_alarm_delay
 	
 	# Een treffer geeft een tollende vijand een zetje, linksom of rechtsom.
@@ -1545,7 +1624,7 @@ func _loot_scale_extra() -> float:
 	if factory_order > 0:
 		var falloff: float = clampf(Ssot.get_number("world", "loot_factory_falloff", 1.0), 0.0, 1.0)
 		f *= pow(falloff, float(mini(factory_order, 1000)))
-	if _last_hit_by != "" and _last_hit_by != faction:
+	if _last_hit_by != "" and _last_hit_by != faction and _last_hit_by != DamageCalc.PLAYER_SIDE:
 		f *= clampf(Ssot.get_number("world", "loot_other_faction_factor", 1.0), 0.0, 1.0)
 	return f
 

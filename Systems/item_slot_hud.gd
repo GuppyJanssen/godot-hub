@@ -70,7 +70,13 @@ func _draw() -> void:
 		if tex != null:
 			draw_texture_rect(tex, box.grow(-ICON_PADDING), false)
 		var label: String = ItemSlots.display_name(id)
-		draw_string(font, Vector2(box.position.x, box.end.y + 18.0), label, HORIZONTAL_ALIGNMENT_CENTER, SLOT_SIZE, 13, Color.WHITE)
+		# Naam onder het vak, gecentreerd. Niet afkappen op de vakbreedte (6 dec (11): "Rode laarzen"
+		# werd "Rode laarz"); wel binnen het scherm houden, want het vak staat rechtsonder.
+		var text_width: float = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		var x: float = box.get_center().x - text_width * 0.5
+		var screen_right: float = get_viewport_rect().size.x - global_position.x - 4.0
+		x = clampf(x, -global_position.x + 4.0, maxf(-global_position.x + 4.0, screen_right - text_width))
+		draw_string(font, Vector2(x, box.end.y + 18.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 
 
 func _texture(id: String) -> Texture2D:

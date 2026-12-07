@@ -32,7 +32,7 @@ var _sparks: PackedVector2Array = PackedVector2Array()
 
 
 func setup(new_size: float, drift_angle: float) -> void:
-	size = clampf(new_size, 0.3, 8.0)
+	size = clampf(new_size, 0.3, 24.0)  # 6 dec (11): kamers zijn 7680 × 4320, wolk mag veel groter
 	_drift = Vector2.from_angle(drift_angle) * clampf(Ssot.get_number(ROW, "base_speed", 12.0), 0.0, 200.0)
 
 

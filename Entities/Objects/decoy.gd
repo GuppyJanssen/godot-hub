@@ -159,6 +159,7 @@ func _finish(explode: bool) -> void:
 		for node in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("factories"):
 			if is_instance_valid(node) and node is Node2D and node.has_method("take_damage") \
 					and (node as Node2D).global_position.distance_to(global_position) <= radius:
+				DamageCalc.mark_attacker(node, DamageCalc.PLAYER_SIDE)
 				node.take_damage(roundi(blast), true, ((node as Node2D).global_position - global_position).normalized())
 	queue_free()
 

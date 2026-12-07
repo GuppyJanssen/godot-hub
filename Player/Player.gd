@@ -566,6 +566,7 @@ func _load_weapon_stats(weapon_key: String) -> void:
 		"pierce_count": w.pierce_count,
 		"bounce_count": w.bounce_count,
 		"bounce_damage_multiplier": w.bounce_damage_multiplier,
+		"damage_over_time": w.damage_over_time,
 		"knockback_force": w.knockback_force,
 		"explosion_damage": w.explosion_damage,
 		"explosion_radius": w.explosion_radius,
@@ -662,6 +663,7 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 		bullet.pierce_left = int(current_weapon_stats.get("pierce_count", 0))
 		bullet.bounce_left = int(current_weapon_stats.get("bounce_count", 0))
 		bullet.bounce_damage_multiplier = float(current_weapon_stats.get("bounce_damage_multiplier", 1.0))
+		bullet.damage_over_time = float(current_weapon_stats.get("damage_over_time", 0.0))
 		bullet.knockback_force = float(current_weapon_stats.get("knockback_force", 0.0))
 		bullet.explosion_damage = float(current_weapon_stats.get("explosion_damage", 0.0))
 		bullet.explosion_radius = float(current_weapon_stats.get("explosion_radius", 0.0))
@@ -778,6 +780,7 @@ func _on_player_hitbox_body_entered(body: Node2D) -> void:
 		var hit_direction: Vector2 = (body.global_position - global_position).normalized()
 		if body.has_method("on_hit_info"):
 			body.on_hit_info(ram_damage, ram_type)
+		DamageCalc.mark_attacker(body, DamageCalc.PLAYER_SIDE)
 		body.take_damage(DamageCalc.scaled(ram_damage, ram_type, body), true, hit_direction)
 
 	# 3. Terugstoot voor jezelf, duw voor de vijand.
@@ -913,6 +916,10 @@ const SNAPSHOT_MAX_SPEED := 5000.0
 
 
 func _force_continue_position() -> void:
+	# Bugfix 6 dec (11): Continue geldt alleen voor de eerste kamer. should_load_run bleef eerst de hele
+	# sessie aan, waardoor elke kamerwissel de speler naar de oude save-plek zette (Daan: "ik kom steeds
+	# linksboven uit", en Center/Mirror deed niets meer).
+	Game.should_load_run = false
 	var run_data: Dictionary = SaveSystem.read_json(SaveSystem.slot_file(SaveSystem.RUN_FILE))
 	if not (run_data.has("player_x") and run_data.has("player_y")):
 		return
@@ -1000,6 +1007,7 @@ func _update_bow_wave(delta: float) -> void:
 		var id: int = node.get_instance_id()
 		if damage > 0.0 and node.has_method("take_damage") and now - float(_bow_hit_at.get(id, -99.0)) >= BOW_HIT_INTERVAL:
 			_bow_hit_at[id] = now
+			DamageCalc.mark_attacker(node, DamageCalc.PLAYER_SIDE)
 			node.take_damage(roundi(damage), true, offset / distance)
 	if hit_any:
 		Sfx.play("bow_wave", global_position)
