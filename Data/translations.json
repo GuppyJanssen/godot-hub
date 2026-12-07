@@ -722,5 +722,9 @@
  "Auto-vullen %s. Klik: aan/uit (L / vierkantje)": {
   "nl": "Auto-vullen %s. Klik: aan/uit (L / vierkantje)",
   "en": "Auto-fill %s. Click: on/off (L / square)"
+ },
+ "Magneet (?)": {
+  "nl": "Magneet (?)",
+  "en": "Magnet (?)"
  }
 }

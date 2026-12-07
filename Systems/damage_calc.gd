@@ -127,7 +127,8 @@ static func factor(damage_type: String, target: Node) -> float:
 		elif own.has(part):
 			f = minf(f, own_resistance)  # basisfactie: eigen element is altijd een weerstand
 		total += f
-	return total / float(parts.size())
+	# Elementreactie "vulnerable" (7 dec): het doel krijgt even meer schade.
+	return total / float(parts.size()) * ElementReactions.damage_factor(target)
 
 
 ## Hybride factie = twee letters uit dezelfde driehoek ("ab", "de", "ig").

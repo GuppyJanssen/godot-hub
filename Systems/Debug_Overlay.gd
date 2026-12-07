@@ -106,8 +106,24 @@ func _fit_to_screen() -> void:
 	_scroll.custom_minimum_size = Vector2(PANEL_WIDTH, height)
 
 
+## Het F1-paneel opnieuw opbouwen. Altijd uitgesteld (call_deferred) en hooguit één keer per frame:
+## werd dit midden in een scènewissel of een knop-signaal aangeroepen, dan gaf Godot de fout "Parent node
+## is busy setting up children" (Daan, 7 dec: 33 fouten in Debugger > Errors).
+var _rebuild_pending: bool = false
+
 func _update_dashboard() -> void:
+	if _rebuild_pending:
+		return
+	_rebuild_pending = true
+	_rebuild_dashboard.call_deferred()
+
+
+func _rebuild_dashboard() -> void:
+	_rebuild_pending = false
+	if not is_instance_valid(vbox):
+		return
 	for child in vbox.get_children():
+		vbox.remove_child(child)
 		child.queue_free()
 		
 	var title = Label.new()

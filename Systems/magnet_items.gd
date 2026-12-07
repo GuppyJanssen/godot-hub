@@ -2,7 +2,10 @@ class_name MagnetItems
 ## MagnetItems – de vier magneet-items (plan neutrals en items, deel 2; gebouwd 7 dec).
 ##
 ## Oppakken door eroverheen te vliegen (zoals elk item op de grond). Ze gaan NIET in het itemvak: ze werken
-## meteen en de rest van de run, net als Floor Manager. Twee keer dezelfde = twee keer zo sterk.
+## meteen. Twee keer dezelfde = twee keer zo sterk.
+## Daan 7 dec (16): je weet niet welke je krijgt. Op de grond wisselt het plaatje steeds tussen de vier
+## (WeaponPickup), en bij oppakken kiest de code er willekeurig één. Elke magneet werkt item_duration
+## seconden speeltijd (kolom op de magneetrij, leeg = DEFAULT_SECONDS = 5 minuten) en is dan op.
 ##   resource_magnet  (positief)  alle loot in de kamer vliegt naar je toe; je gewone loot-magneet wordt
 ##                                 ook sterker (base_magnet_radius erbij, magnet_speed_modifier erbij).
 ##   enemy_magnet     (negatief)  trekt alle vijanden in de kamer naar je toe.
@@ -20,7 +23,8 @@ class_name MagnetItems
 ##   base_magnet_speed       trekkracht (pixels/s²) voor vijanden, kogels (graden/s bocht) en neutrals
 ##   drop_weight / rarity_tier  dropkans (ItemDrops)
 ##
-## Opslaan: RunState.extra["magnets"] = {id: aantal}. Weg bij een nieuwe run.
+## Opslaan: RunState.extra["magnets"] = {id: [resterende seconden, ...]} (één getal per opgepakte magneet).
+## Weg bij een nieuwe run. Oude saves met {id: aantal} worden omgezet naar volle tijd.
 ##
 ## Ontwikkelaarsnotities:
 ## - Alles static. Player roept tick() aan in _physics_process; hier wordt maar TICK keer per seconde gerekend.
@@ -35,6 +39,7 @@ const MAX_STACK := 5
 const DEFAULT_RADIUS_BONUS := 150.0
 const DEFAULT_PULL := {"enemy_magnet": 260.0, "danger_magnet": 120.0, "neutral_magnet": 220.0}
 const PLAYER_ROW := "player_base"
+const DEFAULT_SECONDS := 300.0
 
 static var _tick_left: float = 0.0
 
@@ -43,14 +48,34 @@ static func is_magnet(id: String) -> bool:
 	return IDS.has(id)
 
 
-static func owned() -> Dictionary:
+## {id: [resterende seconden, ...]} uit de save, opgeschoond (onzin eruit, hooguit MAX_STACK per soort).
+static func _timers() -> Dictionary:
 	var raw: Variant = RunState.extra.get(EXTRA_KEY, {})
 	var out: Dictionary = {}
-	if raw is Dictionary:
-		for id in IDS:
-			var n: int = clampi(int((raw as Dictionary).get(id, 0)), 0, MAX_STACK)
-			if n > 0:
-				out[id] = n
+	if not raw is Dictionary:
+		return out
+	for id in IDS:
+		var value: Variant = (raw as Dictionary).get(id, null)
+		var list: Array = []
+		if value is Array:
+			for t in value:
+				var sec: float = float(t) if (t is float or t is int) else 0.0
+				if sec > 0.0:
+					list.append(minf(sec, 36000.0))
+		elif value is float or value is int:
+			for i in clampi(int(value), 0, MAX_STACK):
+				list.append(_duration(id))  # oude save: aantal -> volle tijd
+		if not list.is_empty():
+			out[id] = list.slice(0, MAX_STACK)
+	return out
+
+
+## Hoeveel van elke magneet nu werkt: {id: aantal}.
+static func owned() -> Dictionary:
+	var out: Dictionary = {}
+	var timers: Dictionary = _timers()
+	for id in timers:
+		out[id] = (timers[id] as Array).size()
 	return out
 
 
@@ -58,15 +83,57 @@ static func count(id: String) -> int:
 	return int(owned().get(id, 0))
 
 
-## Opgepakt: meteen aan, de rest van de run.
-static func activate(id: String) -> void:
-	if not is_magnet(id):
-		return
-	var list: Dictionary = owned()
-	list[id] = mini(MAX_STACK, int(list.get(id, 0)) + 1)
-	RunState.extra[EXTRA_KEY] = list
+## Kortste resterende tijd van deze soort (voor de HUD), 0 = niet actief.
+static func seconds_left(id: String) -> float:
+	var list: Array = _timers().get(id, [])
+	var best: float = 0.0
+	for t in list:
+		best = float(t) if best <= 0.0 else minf(best, float(t))
+	return best
+
+
+static func _duration(id: String) -> float:
+	return clampf(Ssot.get_number(id, "item_duration", DEFAULT_SECONDS), 5.0, 3600.0)
+
+
+## Opgepakt: een WILLEKEURIGE magneet (het id op de grond telt niet), meteen aan.
+static func activate(_picked_id: String) -> void:
+	var id: String = str(IDS[randi() % IDS.size()])
+	var timers: Dictionary = _timers()
+	var list: Array = timers.get(id, [])
+	if list.size() >= MAX_STACK:
+		list.sort()
+		list[0] = _duration(id)  # vol: de oudste begint opnieuw
+	else:
+		list.append(_duration(id))
+	timers[id] = list
+	RunState.extra[EXTRA_KEY] = timers
 	Sfx.play_ui("magnet_pickup")
 	ItemSlots.touch()
+	print("MAGNEET: ", id, " (", roundi(_duration(id)), " s).")
+
+
+## Tijd laten lopen (alleen als het spel loopt: Player._physics_process staat stil tijdens de pauze).
+static func _run_down(delta: float) -> void:
+	var timers: Dictionary = _timers()
+	if timers.is_empty():
+		return
+	var changed_count: bool = false
+	for id in timers.keys():
+		var list: Array = []
+		for t in timers[id]:
+			var left: float = float(t) - delta
+			if left > 0.0:
+				list.append(left)
+			else:
+				changed_count = true
+		if list.is_empty():
+			timers.erase(id)
+		else:
+			timers[id] = list
+	RunState.extra[EXTRA_KEY] = timers
+	if changed_count:
+		ItemSlots.touch()
 
 
 ## Voor loot_drop: hoeveel bereik erbij en met welke factor de trekkracht omhoog gaat.
@@ -94,6 +161,7 @@ static func tick(player: Node2D, delta: float) -> void:
 	_tick_left -= delta
 	if _tick_left > 0.0:
 		return
+	_run_down(TICK - _tick_left)  # de echt verstreken tijd sinds de vorige tik
 	_tick_left = TICK
 	var list: Dictionary = owned()
 	if list.is_empty() or not is_instance_valid(player) or player.get_tree() == null:

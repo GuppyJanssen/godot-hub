@@ -128,13 +128,33 @@ func _ready() -> void:
 	# Daarom luisteren we ook naar areas; die geven we door als de speler zelf.
 	area_entered.connect(_on_area_entered)
 	area_exited.connect(_on_area_exited)
-	# Leesbaar bij elke camerazoom.
-	GameCamera.fit_world_label(name_label)
-	GameCamera.fit_world_label(hint_label)
+	# Leesbaar bij elke camerazoom (schaal en plek: _layout_labels, vanuit _refresh_labels).
 	_refresh_labels()
 
 
+## Magneet op de grond (Daan 7 dec): het plaatje wisselt steeds tussen de vier magneten, want je weet
+## pas welke je krijgt als je hem oppakt (MagnetItems.activate kiest willekeurig).
+const MAGNET_CYCLE_SECONDS := 0.35
+var _magnet_cycle_left: float = 0.0
+var _magnet_cycle_index: int = 0
+
+func _cycle_magnet_icon(delta: float) -> void:
+	_magnet_cycle_left -= delta
+	if _magnet_cycle_left > 0.0:
+		return
+	_magnet_cycle_left = MAGNET_CYCLE_SECONDS
+	_magnet_cycle_index = (_magnet_cycle_index + 1) % MagnetItems.IDS.size()
+	var icon: Sprite2D = get_node_or_null("Icon") as Sprite2D
+	var path: String = PlaceholderArt.placeholder_path("Items", str(MagnetItems.IDS[_magnet_cycle_index]))
+	if icon != null and path != "":
+		var tex: Texture2D = load(path) as Texture2D
+		if tex != null:
+			icon.texture = tex
+
+
 func _process(delta: float) -> void:
+	if is_item and MagnetItems.is_magnet(weapon_id):
+		_cycle_magnet_icon(delta)
 	_delay = maxf(0.0, _delay - delta)
 	if not is_instance_valid(_player_inside):
 		_player_inside = null
@@ -340,6 +360,8 @@ func _already_have() -> bool:
 
 
 func _display_name(id: String) -> String:
+	if is_item and MagnetItems.is_magnet(id):
+		return tr("Magneet (?)")
 	if is_item:
 		return Ssot.get_text(id, "ingame_name", id)
 	if is_module:
@@ -414,6 +436,37 @@ func _refresh_labels(message: String = "") -> void:
 			text = KeyBindings.hint(InputDevice.SWAP_ITEM) + ": " + tr("ruil met ") + _display_name(current)
 	hint_label.text = text
 	hint_label.visible = text != ""
+	_layout_labels()
+
+
+## Naam boven het ding, knophint eronder (Daan 7 dec: "F: kopen" viel achter de naam en prijs).
+## Beide labels schalen mee met de camera (GameCamera.ui_scale). Het schalen gebeurt rond een vast punt:
+## de onderkant van de naam en de bovenkant van de hint. Zo groeien ze van elkaar af en nooit over elkaar.
+const LABEL_GAP := 24.0
+
+func _layout_labels() -> void:
+	var s: float = GameCamera.ui_scale()
+	if is_instance_valid(name_label):
+		name_label.reset_size()
+		var n: Vector2 = name_label.size
+		name_label.pivot_offset = Vector2(n.x * 0.5, n.y)
+		name_label.position = Vector2(-n.x * 0.5, -LABEL_GAP - n.y)
+		name_label.scale = Vector2.ONE * s
+	if is_instance_valid(hint_label):
+		if hint_label.get_theme_stylebox("normal") == null or not hint_label.has_theme_stylebox_override("normal"):
+			var box := StyleBoxFlat.new()
+			box.bg_color = Color(0.0, 0.0, 0.0, 0.7)
+			box.set_corner_radius_all(4)
+			box.content_margin_left = 6.0
+			box.content_margin_right = 6.0
+			hint_label.add_theme_stylebox_override("normal", box)
+			hint_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
+			hint_label.z_index = 10
+		hint_label.reset_size()
+		var h: Vector2 = hint_label.size
+		hint_label.pivot_offset = Vector2(h.x * 0.5, 0.0)
+		hint_label.position = Vector2(-h.x * 0.5, LABEL_GAP)
+		hint_label.scale = Vector2.ONE * s
 
 
 # --- ONTHOUDEN: de drie functies voor de groep "saveable" ---

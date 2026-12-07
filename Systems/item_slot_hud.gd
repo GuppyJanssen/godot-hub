@@ -1,6 +1,6 @@
 extends Control
 class_name ItemSlotHud
-## ItemSlotHud – het itemvak in beeld, rechtsonder (Daan, 5 dec). Zie ItemSlots.
+## ItemSlotHud – het itemvak in beeld, midden onderin (Daan 7 dec; was rechtsonder). Zie ItemSlots.
 ##
 ## Per vak: een vierkant met het plaatje van het item (Placeholders/Items/<id>.png of Maiks eigen
 ## sprite), de naam eronder en de toets erboven ("Q / R3", volgt de ingestelde toets).
@@ -25,16 +25,17 @@ const PASSIVE_ROW := 36.0
 var _seen_revision: int = -1
 var _seen_hint: String = ""
 var _textures: Dictionary = {}
+var _timer_redraw: float = 0.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var in_run: bool = is_instance_valid(Game.active_player)
 	visible = in_run
 	if not in_run:
@@ -43,9 +44,18 @@ func _process(_delta: float) -> void:
 	var passive_count: int = _passive().size()
 	var width: float = maxf(count * SLOT_SIZE + (count - 1) * GAP, passive_count * (PASSIVE_SIZE + 6.0))
 	var wanted := Vector2(width, SLOT_SIZE + 52.0 + PASSIVE_ROW)
-	if size != wanted:
+	var screen: Vector2 = get_viewport_rect().size
+	var wanted_pos := Vector2((screen.x - wanted.x) * 0.5, screen.y - MARGIN.y - wanted.y)
+	if size != wanted or position != wanted_pos:
 		size = wanted
-		position = get_viewport_rect().size - MARGIN - wanted
+		position = wanted_pos
+		queue_redraw()
+	# Magneten lopen af: één keer per seconde de resterende tijd opnieuw tekenen.
+	if not MagnetItems.owned().is_empty():
+		_timer_redraw -= delta
+		if _timer_redraw <= 0.0:
+			_timer_redraw = 1.0
+			queue_redraw()
 	var hint: String = KeyBindings.hint(InputDevice.USE_ITEM)
 	if ItemSlots.revision() != _seen_revision or hint != _seen_hint:
 		_seen_revision = ItemSlots.revision()
@@ -69,17 +79,24 @@ func _draw() -> void:
 	var passive: Array = _passive()
 	for i in passive.size():
 		var pid: String = str(passive[i][0])
-		var spot := Rect2(Vector2(size.x - (i + 1) * (PASSIVE_SIZE + 6.0), 0.0), Vector2(PASSIVE_SIZE, PASSIVE_SIZE))
+		var row_width: float = passive.size() * (PASSIVE_SIZE + 6.0) - 6.0
+		var spot := Rect2(Vector2((size.x - row_width) * 0.5 + i * (PASSIVE_SIZE + 6.0), 0.0), Vector2(PASSIVE_SIZE, PASSIVE_SIZE))
 		draw_rect(spot, Color(0.05, 0.07, 0.12, 0.6))
 		var ptex: Texture2D = _texture(pid)
 		if ptex != null:
 			draw_texture_rect(ptex, spot.grow(-3.0), false)
 		if int(passive[i][1]) > 1:
 			draw_string(font, spot.end + Vector2(-14.0, -2.0), "×" + str(passive[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
-	draw_string(font, Vector2(0, PASSIVE_ROW + 16), _seen_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.8))
+		if MagnetItems.is_magnet(pid):
+			var left: int = ceili(MagnetItems.seconds_left(pid))
+			draw_string(font, spot.position + Vector2(1.0, 10.0), "%d:%02d" % [int(left / 60.0), left % 60], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.9))
+	# Toets boven de vakken, gecentreerd.
+	var hint_width: float = font.get_string_size(_seen_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	draw_string(font, Vector2((size.x - hint_width) * 0.5, PASSIVE_ROW + 16), _seen_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.8))
 	for i in list.size():
 		var id: String = str(list[i])
-		var box := Rect2(Vector2(i * (SLOT_SIZE + GAP), PASSIVE_ROW + 24.0), Vector2(SLOT_SIZE, SLOT_SIZE))
+		var slots_width: float = list.size() * SLOT_SIZE + (list.size() - 1) * GAP
+		var box := Rect2(Vector2((size.x - slots_width) * 0.5 + i * (SLOT_SIZE + GAP), PASSIVE_ROW + 24.0), Vector2(SLOT_SIZE, SLOT_SIZE))
 		draw_rect(box, Color(0.05, 0.07, 0.12, 0.7))
 		draw_rect(box, Color(0.7, 0.8, 1.0, 0.9 if id != "" else 0.35), false, 2.0)
 		if id == "":

@@ -543,7 +543,8 @@ func _find_homing_target() -> Node2D:
 
 ## Kogel tegen kogel (Daan, 5 dec):
 ## - Projectiel met levens (projectile_health > 0: orb bomb, raket; van speler én vijand): een kogel
-##   van de andere kant haalt zijn schade eraf (eerst een schildje, mijlpaal bullet_shield). Op 0
+##   van de andere kant haalt er één leven af (7 dec: levens = aantal treffers; eerst een schildje,
+##   mijlpaal bullet_shield). Op 0
 ##   ontploft het projectiel. De kogel die raakt is op.
 ## - Plakbom: raakt een eigen (niet-plakkende) kogel hem, dan ontploft hij.
 ## Alleen voor deze paar projectielen, met een simpele afstandscheck (er zijn er nooit veel tegelijk).
@@ -568,8 +569,9 @@ func _check_bullet_contacts() -> void:
 			continue
 		if _projectile_max_health <= 0.0:
 			_projectile_max_health = projectile_health
-		var hit: float = float(node.get("damage")) if node.get("damage") != null else 1.0
-		projectile_health -= maxf(hit, 0.0)
+		# Daan 7 dec: levens = aantal treffers. Elke kogel haalt er precies één af, hoe sterk hij ook is
+		# (raket base_projectile_health 2: de eerste kogel overleeft hij, de tweede laat hem ontploffen).
+		projectile_health -= 1.0
 		queue_redraw()
 		if projectile_health <= 0.0:
 			_explode()

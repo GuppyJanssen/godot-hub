@@ -26,6 +26,8 @@ var regen_per_second: float = 0.0
 var regen_delay: float = 0.0
 var _delay_left: float = 0.0
 var _ring: Line2D = null
+## De eigenaar (zwak, want een schild leeft in de unit): voor het stroom-effect (ElementStatus).
+var _owner_ref: WeakRef = null
 
 
 ## Maakt een schild voor deze eenheid. Geeft altijd een schild terug (max 0 = doet niets).
@@ -35,6 +37,7 @@ static func create(owner: Node2D, faction: String, unit_type: String, ring_radiu
 	shield.current = shield.max_value
 	shield.regen_per_second = maxf(0.0, EnemyStats.value(faction, unit_type, "shield_regen_amount", 0.0))
 	shield.regen_delay = maxf(0.0, EnemyStats.value(faction, unit_type, "shield_regen_delay", 3.0))
+	shield._owner_ref = weakref(owner) if owner != null else null
 	if shield.max_value > 0.0 and is_instance_valid(owner):
 		shield._make_ring(owner, ring_radius)
 	return shield
@@ -47,8 +50,16 @@ func has_shield() -> bool:
 ## Vangt schade op. Geeft terug hoeveel schade er doorheen komt (voor de levens).
 ## 'shield_factor': hoe sterk deze treffer tegen schilden is (DamageCalc.shield_factor_for).
 ## 2 = het schild gaat twee keer zo snel leeg; wat erdoor komt telt weer als gewone schade.
+## Stroom-effect op de eigenaar (7 dec (16)): het schild vangt niets op en laadt niet op.
+func _shocked() -> bool:
+	if _owner_ref == null:
+		return false
+	var o: Variant = _owner_ref.get_ref()
+	return o is Node and ElementStatus.shock_active(o)
+
+
 func absorb(amount: float, shield_factor: float = 1.0) -> float:
-	if max_value <= 0.0 or amount <= 0.0:
+	if max_value <= 0.0 or amount <= 0.0 or _shocked():
 		return amount
 	_delay_left = regen_delay
 	var factor: float = maxf(0.01, shield_factor)
@@ -64,7 +75,7 @@ func block_regen() -> void:
 
 
 func update(delta: float) -> void:
-	if max_value <= 0.0 or current >= max_value:
+	if max_value <= 0.0 or current >= max_value or _shocked():
 		return
 	if _delay_left > 0.0:
 		_delay_left -= delta

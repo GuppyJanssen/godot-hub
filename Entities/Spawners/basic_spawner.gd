@@ -642,8 +642,8 @@ var _tower_alarmed: bool = false
 
 func _watch(delta: float) -> void:
 	_watch_left -= delta
-	if _watch_left > 0.0:
-		return
+	if _watch_left > 0.0 or ElementStatus.shock_active(self):
+		return  # stroom (7 dec (16)): even blind, geen alarm
 	_watch_left = WATCH_SECONDS
 	var radius: float = maxf(0.0, EnemyStats.value(faction, building_type, "behavior_scan_radius", 0.0))
 	if radius <= 0.0 or faction == "":
@@ -668,7 +668,7 @@ func _watch(delta: float) -> void:
 var _player_alarm_done: bool = false
 
 func _alarm_from_player_hit() -> void:
-	if _player_alarm_done or passive or faction == "" or not is_inside_tree():
+	if _player_alarm_done or passive or faction == "" or not is_inside_tree() or ElementStatus.shock_active(self):
 		return
 	_player_alarm_done = true
 	_tower_alarmed = true

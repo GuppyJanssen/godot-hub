@@ -268,6 +268,23 @@ func get_setting(setting_name: String) -> float:
 	return float(_settings.get(setting_name, DEFAULTS.get(setting_name, 0.0)))
 
 
+## Mogen er in deze driehoek al hybrides ontstaan? (Daan 7 dec: driehoek 1 na ongeveer 4 minuten,
+## driehoek 2 na 8, driehoek 3 na 12.) SSoT world/hybrid_start_minutes, tekst "4/8/12" (minuten
+## speeltijd van de oorlog per driehoek). Leeg of onzin = DEFAULT_HYBRID_MINUTES.
+const DEFAULT_HYBRID_MINUTES := [4.0, 8.0, 12.0]
+
+func _hybrids_allowed(hybrid: String) -> bool:
+	var t: int = triangle_of(hybrid)
+	if t < 0:
+		return false
+	var minutes: Array = DEFAULT_HYBRID_MINUTES.duplicate()
+	var parts: PackedStringArray = Ssot.get_text("world", "hybrid_start_minutes", "").split("/", false)
+	for i in mini(parts.size(), minutes.size()):
+		if parts[i].strip_edges().is_valid_float():
+			minutes[i] = clampf(parts[i].strip_edges().to_float(), 0.0, 600.0)
+	return war_time >= float(minutes[mini(t, minutes.size() - 1)]) * 60.0
+
+
 ## Is dit een hybride factie (twee letters)?
 static func is_hybrid(faction: String) -> bool:
 	return faction.length() == 2
@@ -428,7 +445,7 @@ func _apply_push(key: Vector2i, pushes: Dictionary, dt: float) -> bool:
 		room["contest"] = pair
 		room["contest_time"] = dt if pair != "" else 0.0
 	
-	if pair != "" and room["contest_time"] >= get_setting("hybrid_spawn_delay"):
+	if pair != "" and room["contest_time"] >= get_setting("hybrid_spawn_delay") and _hybrids_allowed(pair):
 		var start: float = maxf(room["strength"], get_setting("hybrid_start_strength"))
 		_set_owner(key, pair, start)
 		print("FACTIEOORLOG: ring ", key.x, " kamer ", key.y, " is hybride geworden: ", pair)

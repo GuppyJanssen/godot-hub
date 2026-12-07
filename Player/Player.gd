@@ -52,6 +52,10 @@ var _drift: Vector2 = Vector2.ZERO
 const BODY_LAYER := 4
 const NEUTRAL_LAYER := 2
 const MAX_DRIFT := 1500.0
+## Hoe lang een duw "vers" is (dan dooft hij langzaam), en hoeveel keer je afremming hij daarna uitdooft.
+const DRIFT_FRESH_SECONDS := 0.15
+const DRIFT_FREE_DECAY := 4.0
+var _drift_fresh: float = 0.0
 
 ## Golfkanon: tijd tot een golf weer kogels kan wegduwen (telt alleen als het spel loopt).
 ## Tijd tot het schild weer mag laden (na een treffer).
@@ -169,6 +173,19 @@ func _exit_tree() -> void:
 func external_push(push: Vector2) -> void:
 	if push.is_finite():
 		_drift = (_drift + push).limit_length(MAX_DRIFT)
+		_drift_fresh = DRIFT_FRESH_SECONDS
+
+
+## Zwart gat (7 dec): remt de duw en de eigen snelheid af, behalve het deel dat naar 'inward' wijst.
+## amount 0..1 = deel dat er deze frame af gaat.
+func damp_drift(inward: Vector2, amount: float) -> void:
+	if not inward.is_finite() or amount <= 0.0:
+		return
+	var a: float = clampf(amount, 0.0, 0.9)
+	var keep_in: Vector2 = inward * maxf(0.0, _drift.dot(inward))
+	_drift = keep_in + (_drift - keep_in) * (1.0 - a)
+	var v_in: Vector2 = inward * maxf(0.0, velocity.dot(inward))
+	velocity = v_in + (velocity - v_in) * (1.0 - a * 0.5)
 
 
 ## Een botsvorm voor het schip zelf, zodat je tegen asteroïden aan vliegt (en ze kunt duwen).
@@ -336,8 +353,13 @@ func _physics_process(delta: float) -> void:
 	EnergyHarvest.tick(self, velocity.length(), _stat("speed", 300.0), delta)  # zonnewind (Energy-oogst)
 	_update_heat(delta)
 
+	# Element-effecten op de speler (ElementStatus, 7 dec (16)): ijs = alles trager (draaien, vliegen,
+	# schieten), stroom = even onreactief (niet sturen, draaien of schieten).
+	var cold: float = ElementStatus.slow_factor(self)
+	var stunned: bool = ElementStatus.is_stunned(self)
+
 	# 1. Draaien naar de muis, met de draaisnelheid uit de SSOT.
-	var turn_speed: float = _stat("rotation_speed", 10.0)
+	var turn_speed: float = 0.0 if stunned else _stat("rotation_speed", 10.0) * cold
 	# Naar waar je met de muis heen wil mikken; het vizier zelf draait met het schip mee.
 	var aim_at: Vector2 = crosshair.target_point() if is_instance_valid(crosshair) else get_global_mouse_position()
 	var target_angle: float = (aim_at - global_position).angle()
@@ -346,14 +368,15 @@ func _physics_process(delta: float) -> void:
 	# 2. Bewegen (ijs/schaatsen): versnellen naar de topsnelheid, afremmen zonder invoer.
 	# WASD of de linker stick (move_*, zie InputDevice). De stick is analoog: half = halve kracht.
 	# De pijltjes kiezen wapens, dus die sturen niet meer.
-	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var input_dir: Vector2 = Vector2.ZERO if stunned else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if input_dir.length() > 1.0:
 		input_dir = input_dir.normalized()
 	_update_visual(input_dir != Vector2.ZERO)
 
 	var current_accel: float = _stat("acceleration", 1600.0) * Game.debug_acceleration_multiplier
 	var current_friction: float = _stat("friction", 300.0) * Game.debug_friction_multiplier
-	var current_max_speed: float = _stat("speed", 450.0) * Game.debug_max_speed_multiplier
+	var current_max_speed: float = _stat("speed", 450.0) * Game.debug_max_speed_multiplier * cold
+	current_accel *= cold
 	if input_dir != Vector2.ZERO:
 		velocity = velocity.move_toward(input_dir * current_max_speed, current_accel * delta)
 	else:
@@ -362,8 +385,12 @@ func _physics_process(delta: float) -> void:
 	var pre_slide: Vector2 = velocity
 	move_and_slide()
 	velocity -= _drift
-	# De duw van buitenaf dooft langzaam uit (half zo snel als je eigen afremming).
-	_drift = _drift.move_toward(Vector2.ZERO, maxf(current_friction, 1.0) * 0.5 * delta)
+	# De duw van buitenaf dooft uit: zolang hij nog duwt half zo snel als je eigen afremming, en zodra er
+	# niets meer duwt (je bent uit het zwarte/witte gat) veel sneller (Daan 7 dec: het effect bleef te
+	# lang doorwerken).
+	_drift_fresh = maxf(0.0, _drift_fresh - delta)
+	var drift_decay: float = 0.5 if _drift_fresh > 0.0 else DRIFT_FREE_DECAY
+	_drift = _drift.move_toward(Vector2.ZERO, maxf(current_friction, 1.0) * drift_decay * delta)
 	# Tegen een asteroïde aan vliegen duwt hem weg (zwaardere bewegen minder).
 	NeutralPopulator.push_neutrals(self, pre_slide, current_accel)
 
@@ -378,7 +405,7 @@ func _physics_process(delta: float) -> void:
 
 	# 5. Schieten (full-auto: knop vasthouden, semi: per klik). Niet tijdens het opladen van alt fire.
 	var alt_charging: bool = is_instance_valid(_alt_fire) and _alt_fire.is_charging()
-	if can_fire and not alt_charging:
+	if can_fire and not alt_charging and not stunned:
 		var weapon_is_auto: bool = float(current_weapon_stats.get("is_full_auto", 0.0)) == 1.0
 		if weapon_is_auto:
 			if Input.is_action_pressed("fire_primary"):
@@ -398,6 +425,8 @@ func _regenerate(delta: float) -> void:
 	# Schild: na de wachttijd 'shield_regen_amount' per seconde, zolang er energie is.
 	if _shield_delay_left > 0.0:
 		_shield_delay_left -= delta
+	elif ElementStatus.shock_active(self):
+		pass  # stroom: het schild laadt niet op zolang het effect loopt
 	elif stats.current_shield < stats.max_shield and (stats.current_energy > 0 or god):
 		# Geluid: het schild begint weer te laden (één keer per keer, niet elke frame).
 		if not _shield_regen_sounded:
@@ -717,6 +746,8 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 	if Game.debug_fire_rate_multiplier > 0.0:
 		fire_rate /= Game.debug_fire_rate_multiplier
 	fire_rate = maxf(fire_rate, MIN_FIRE_INTERVAL)
+	# IJs: trager schieten (de wachttijd wordt langer).
+	fire_rate /= maxf(0.05, ElementStatus.slow_factor(self))
 
 	await get_tree().create_timer(fire_rate).timeout
 	can_fire = true
@@ -891,7 +922,8 @@ func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2
 
 	# Sommige damage types zijn sterker tegen schilden (DamageCalc.shield_factor_for).
 	var shield_factor: float = maxf(0.01, DamageCalc.shield_factor_for(self))
-	var shield_hit: int = mini(stats.current_shield, roundi(incoming_damage * shield_factor))
+	# Stroom (7 dec (16)): het schild vangt niets op zolang het effect loopt.
+	var shield_hit: int = 0 if ElementStatus.shock_active(self) else mini(stats.current_shield, roundi(incoming_damage * shield_factor))
 	stats.current_shield -= shield_hit
 	incoming_damage = maxi(0, incoming_damage - roundi(shield_hit / shield_factor))
 	if incoming_damage > 0:

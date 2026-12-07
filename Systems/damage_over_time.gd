@@ -60,6 +60,10 @@ func _process(delta: float) -> void:
 	_tick_left = TICK
 	if attacker_side != "":
 		DamageCalc.mark_attacker(target, attacker_side)
-	target.take_damage(DamageCalc.scaled(dps * TICK, damage_type, target), false, Vector2.ZERO)
-	if is_instance_valid(target) and target is Node2D:
+	# Een tik van schade over tijd start zelf geen nieuw element-effect of reactie (ElementReactions.suppress).
+	ElementReactions.suppress = true
+	var amount: int = DamageCalc.scaled(dps * TICK, damage_type, target)
+	ElementReactions.suppress = false
+	target.take_damage(amount, false, Vector2.ZERO)
+	if is_instance_valid(target) and target is Node2D and damage_type == "acid":
 		Sfx.play("acid_hiss", (target as Node2D).global_position)

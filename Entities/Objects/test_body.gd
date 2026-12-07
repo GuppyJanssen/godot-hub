@@ -481,7 +481,7 @@ func _broadcast(message: Variant) -> void:
 ## Bericht van een factiegenoot: een Vector2 = daar is de speler gezien; een node = die vijandige unit
 ## of dat gebouw is gezien. Komt na 'delay' seconden binnen.
 func hear_message(message: Variant, delay: float) -> void:
-	if passive or current_health <= 0:
+	if passive or current_health <= 0 or ElementStatus.shock_active(self):
 		return
 	if not (message is Vector2 or (message is Node2D and is_instance_valid(message))):
 		return
@@ -877,8 +877,15 @@ func _physics_process(delta: float) -> void:
 	if _exploding:
 		return
 	# Tijddilatatie (7 dec): in een TimeField gaat alles van deze vijand trager (beweging, wapens, timers).
-	_time_factor = TimeField.factor_at(global_position)
+	# IJs (ElementStatus, 7 dec (16)): ook trager in alles, net als de tijdveld-factor.
+	_time_factor = TimeField.factor_at(global_position) * ElementStatus.slow_factor(self)
 	delta *= _time_factor
+	# Stroom: even "onreactief". Niet sturen, niet schieten, niet draaien; alleen uitglijden.
+	if ElementStatus.is_stunned(self) and not passive:
+		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
+		_slide()
+		RoomBounds.apply(self, body_radius, true)
+		return
 	_blind_left = maxf(0.0, _blind_left - delta)
 	if _pending_alarm >= 0.0:
 		_pending_alarm -= delta
@@ -1465,8 +1472,8 @@ func _has_line_of_sight(point: Vector2, target: Node, ignore_neutrals: bool = fa
 # na de communicatievertraging (SSOT world: alarm_communication_delay). Een vijand die het van dit
 # type meteen hoort (alarm_instant_from, bijv. organic grunt van heavy en toren) gaat direct.
 func _raise_alarm() -> void:
-	if alerted:
-		return
+	if alerted or ElementStatus.shock_active(self):
+		return  # stroom (7 dec): zolang het effect loopt slaat hij geen alarm
 	alerted = true
 	_investigating = false
 	print("ALARM: ", name, " heeft de speler gezien! Factie ", faction, " valt aan.")
@@ -1499,7 +1506,7 @@ func hears_alarm_instantly_from(sender_type: String) -> bool:
 
 ## Het alarm komt over 'delay' seconden binnen (communicatievertraging). Een eerder bericht wint.
 func on_alarm_delayed(delay: float) -> void:
-	if alerted:
+	if alerted or ElementStatus.shock_active(self):
 		return
 	if _pending_alarm < 0.0 or delay < _pending_alarm:
 		_pending_alarm = delay
@@ -1507,6 +1514,8 @@ func on_alarm_delayed(delay: float) -> void:
 
 # Een andere vijand van mijn factie heeft alarm geslagen.
 func on_alarm() -> void:
+	if ElementStatus.shock_active(self):
+		return  # stroom: hoort het alarm niet
 	alerted = true
 	_investigating = false
 	_unseen = 0.0

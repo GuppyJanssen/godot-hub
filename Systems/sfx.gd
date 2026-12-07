@@ -86,9 +86,17 @@ const CATALOG := {
 	"magnet_pickup": {"vol": -4.0, "voices": 1, "fallback": "item_use"},  # magneet-item opgepakt (7 dec)
 	"energy_harvest": {"vol": -8.0, "voices": 2, "gap": 0.1, "fallback": "ui_buy"},  # Energy-oogst: energy erbij (7 dec)
 	"heat_burst": {"vol": -4.0, "voices": 2, "fallback": "explosion_small"},  # Heat build-up: salvo rondom (7 dec)
-	"reaction_steam": {"vol": -6.0, "voices": 2, "fallback": "acid_hiss"},  # elementreactie stoom (7 dec)
-	"reaction_plasma": {"vol": -4.0, "voices": 2, "fallback": "explosion_small"},  # elementreactie plasma (7 dec)
-	"reaction_superconduct": {"vol": -6.0, "voices": 2, "fallback": "hit_shield"},  # elementreactie supergeleiding (7 dec)
+	# Elementreacties (7 dec (16)): één geluid per soort effect, "reaction_" + effect (ElementReactions.EFFECTS).
+	"reaction_blind_area": {"vol": -6.0, "voices": 2, "fallback": "acid_hiss"},
+	"reaction_explosion": {"vol": -4.0, "voices": 2, "fallback": "explosion_small"},
+	"reaction_shield_break": {"vol": -6.0, "voices": 2, "fallback": "hit_shield"},
+	"reaction_acid_cloud": {"vol": -6.0, "voices": 2, "fallback": "acid_hiss"},
+	"reaction_vulnerable": {"vol": -6.0, "voices": 2, "fallback": "hit_armor"},
+	"reaction_chain": {"vol": -6.0, "voices": 2, "fallback": "ion_zap"},
+	"reaction_blind": {"vol": -8.0, "voices": 2, "fallback": "flashbang"},
+	"reaction_pull": {"vol": -6.0, "voices": 2, "fallback": "push_hit"},
+	"reaction_push": {"vol": -6.0, "voices": 2, "fallback": "push_hit"},
+	"reaction_slow_field": {"vol": -8.0, "voices": 2, "fallback": "time_field_loop"},
 	"time_field_loop": {"vol": -10.0, "voices": 2, "fallback": "ion_cloud_loop"},  # Tijddilatatie-veld (7 dec)
 	"teleport_home": {"voices": 1, "pitch": 0.0},  # rode laarzen en de vloek: teleport
 	"flashbang": {"voices": 1, "pitch": 0.0},  # flitsgranaat
