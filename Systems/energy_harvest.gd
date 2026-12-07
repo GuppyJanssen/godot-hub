@@ -37,10 +37,19 @@ static func on_destroyed(kind: String, at: Vector2) -> void:
 
 
 ## Zonnewind: elk physics-frame vanuit de speler.
+## De wind-stat wordt maar elke CACHE_SECONDS opnieuw opgezocht (prestaties: dit loopt elk frame).
+const CACHE_SECONDS := 0.5
+static var _wind_cache: float = 0.0
+static var _cache_left: float = 0.0
+
 static func tick(player: Node, speed: float, max_speed: float, delta: float) -> void:
+	_cache_left -= delta
+	if _cache_left <= 0.0:
+		_cache_left = CACHE_SECONDS
+		_wind_cache = _value("energy_harvest_wind")
 	if speed < WIND_MIN_SPEED:
 		return
-	var wind: float = _value("energy_harvest_wind")
+	var wind: float = _wind_cache
 	if wind <= 0.0:
 		return
 	var share: float = clampf(speed / maxf(max_speed, 1.0), 0.0, 1.5)

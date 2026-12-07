@@ -1058,8 +1058,16 @@ var _bow_fx: BowWaveFx = null
 const HEAT_GLOW := Color(1.0, 0.55, 0.25)
 var _heat_time: float = 0.0
 
+var _heat_seconds_cache: float = 0.0
+var _heat_cache_left: float = 0.0
+
 func _update_heat(delta: float) -> void:
-	var seconds: float = _stat("heat_buildup_seconds", 0.0)
+	# De stat maar twee keer per seconde opzoeken (prestaties: dit loopt elk frame).
+	_heat_cache_left -= delta
+	if _heat_cache_left <= 0.0:
+		_heat_cache_left = 0.5
+		_heat_seconds_cache = _stat("heat_buildup_seconds", 0.0)
+	var seconds: float = _heat_seconds_cache
 	var vis: CanvasItem = _visual as CanvasItem
 	if seconds <= 0.0:
 		if vis != null and vis.self_modulate != Color.WHITE:

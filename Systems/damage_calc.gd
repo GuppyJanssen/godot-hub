@@ -284,6 +284,7 @@ static func scaled(amount: float, damage_type: String, target: Node) -> int:
 	if amount <= 0.0:
 		return 0
 	mark(target, damage_type)
+	ElementReactions.on_hit(target, damage_type)  # stoom, plasma, supergeleiding (7 dec)
 	var f: float = factor(damage_type, target)
 	if f <= 0.0:
 		return 0
