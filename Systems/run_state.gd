@@ -272,6 +272,7 @@ func replace_selected_weapon(weapon_id: String) -> String:
 		return ""
 	var dropped: String = selected_weapon()
 	weapon_slots[weapon_selected] = weapon_id
+	_ammo_table().erase(dropped)  # de munitie gaat mee met het wapen op de grond (WeaponPickup.ammo)
 	weapons_changed.emit()
 	return dropped
 
@@ -318,6 +319,107 @@ func _load_weapons(data: Dictionary) -> void:
 	if str(weapon_slots[weapon_selected]) == "":
 		weapon_selected = first_filled
 	weapons_changed.emit()
+
+
+## --- MUNITIE (Daan, 7 dec (17)) ---
+## Opgeraapte wapens hebben munitie; wapens uit de winkel en uit de skill tree (en het startwapen) niet.
+## Opslag: extra["weapon_ammo"] = {weapon_id: [over, max]} (gaat zo vanzelf mee in de save).
+## Geen regel = oneindig. Op = het wapen verdwijnt uit zijn vak (keuze Claude, nog bekijken); zijn alle
+## vakken leeg, dan krijg je het startwapen terug (dat is altijd vrijgespeeld en dus oneindig).
+## Hoeveel een wapen heeft: SSoT-kolom base_ammo (schoten). Leeg of 0 = oneindig.
+const AMMO_KEY := "weapon_ammo"
+const AMMO_LIMIT := 100000  # bescherming tegen een typfout in de sheet of een aangepaste save
+signal ammo_changed(weapon_id: String)
+
+
+func _ammo_table() -> Dictionary:
+	var table: Variant = extra.get(AMMO_KEY)
+	if not table is Dictionary:
+		table = {}
+		extra[AMMO_KEY] = table
+	return table
+
+
+## Volle munitie van een wapen uit de SSoT (base_ammo). -1 = oneindig.
+static func full_ammo(weapon_id: String) -> int:
+	var amount: int = roundi(Ssot.get_number(weapon_id, "base_ammo", 0.0))
+	return clampi(amount, 1, AMMO_LIMIT) if amount > 0 else -1
+
+
+## Hoeveel schoten dit wapen nog heeft; -1 = oneindig.
+func ammo_left(weapon_id: String) -> int:
+	var entry: Variant = _ammo_table().get(weapon_id)
+	if entry is Array and (entry as Array).size() == 2:
+		return clampi(SaveSystem._safe_int(entry[0]), 0, AMMO_LIMIT)
+	return -1
+
+
+## Het maximum voor de balk (wat je had bij het oprapen); -1 = oneindig.
+func ammo_max(weapon_id: String) -> int:
+	var entry: Variant = _ammo_table().get(weapon_id)
+	if entry is Array and (entry as Array).size() == 2:
+		return clampi(SaveSystem._safe_int(entry[1]), 1, AMMO_LIMIT)
+	return -1
+
+
+## Zet de munitie van een wapen. left < 0 = oneindig (regel weg).
+func set_ammo(weapon_id: String, left: int, maximum: int = -1) -> void:
+	if weapon_id == "":
+		return
+	var table: Dictionary = _ammo_table()
+	if left < 0:
+		table.erase(weapon_id)
+	else:
+		left = clampi(left, 0, AMMO_LIMIT)
+		table[weapon_id] = [left, clampi(maxi(maximum, left), 1, AMMO_LIMIT)]
+	ammo_changed.emit(weapon_id)
+
+
+## Munitie erbij (dubbel wapen opgeraapt). Het maximum groeit mee als het boven het oude uitkomt.
+func add_ammo(weapon_id: String, amount: int) -> void:
+	var left: int = ammo_left(weapon_id)
+	if left < 0 or amount <= 0:
+		return
+	set_ammo(weapon_id, left + amount, maxi(ammo_max(weapon_id), left + amount))
+
+
+## Eén of meer schoten van het gekozen wapen afhalen. Op = het wapen gaat weg. Geeft false als er
+## niets meer in zat (dan niet schieten).
+func use_ammo(weapon_id: String, amount: int = 1) -> bool:
+	var left: int = ammo_left(weapon_id)
+	if left < 0:
+		return true
+	if left <= 0:
+		_remove_empty_weapon(weapon_id)
+		return false
+	left = maxi(0, left - maxi(1, amount))
+	set_ammo(weapon_id, left, ammo_max(weapon_id))
+	if left == 0:
+		_remove_empty_weapon(weapon_id)
+	return true
+
+
+func _remove_empty_weapon(weapon_id: String) -> void:
+	var slot: int = weapon_slots.find(weapon_id)
+	_ammo_table().erase(weapon_id)
+	if slot < 0:
+		return
+	weapon_slots[slot] = ""
+	print("WAPEN: ", weapon_id, " heeft geen munitie meer en is weg.")
+	Sfx.play_ui("ammo_empty")
+	if not weapon_slots.any(func(w: Variant) -> bool: return str(w) != ""):
+		weapon_slots[slot] = STARTER_WEAPON
+	if str(weapon_slots[weapon_selected]) == "":
+		for step in range(1, WEAPON_SLOT_COUNT + 1):
+			var next: int = posmod(weapon_selected + step, WEAPON_SLOT_COUNT)
+			if str(weapon_slots[next]) != "":
+				weapon_selected = next
+				break
+	weapons_changed.emit()
+	# De speler luistert niet naar het signaal; hem zelf laten wisselen naar het nieuwe wapen.
+	var player: Node = Game.active_player
+	if is_instance_valid(player) and player.has_method("on_weapons_changed"):
+		player.call_deferred("on_weapons_changed")
 
 
 ## --- SCHEEPSMODULES ---

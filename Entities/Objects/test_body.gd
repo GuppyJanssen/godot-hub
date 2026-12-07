@@ -63,7 +63,15 @@ var behavior_searching: String = "hunt"
 ##   "orbit"         = om het doel heen draaien met de neus ernaartoe (Apex Frame, Daan 5 dec: hun
 ##                     pantser zit voorop en hun zwakte achterop). Met wapen: cirkelen op
 ##                     behavior_keep_distance × wapenbereik. Zonder wapen: in een spiraal naar binnen.
+##   "skittish"      = schuw (Wild Aliens, Daan 7 dec (17)): vlucht voor de speler en voor andere facties
+##                     binnen de kijkafstand. Alleen in een hoek gedreven (rand van de kamer in de
+##                     vluchtrichting en het gevaar dichterbij dan behavior_cornered_distance) valt hij
+##                     aan: bijten/krabben = contactschade (base_damage, physical). Bij een eigen
+##                     koningin in de buurt (een unit met escorte, binnen haar behavior_escort_radius)
+##                     is hij dapper en vecht hij gewoon mee.
 var behavior_agro: String = "chase"
+## Schuw: hoe dichtbij het gevaar moet zijn voordat een in het nauw gedreven dier aanvalt (pixels).
+var _cornered_distance: float = 180.0
 ## Hoe ver de vijand kan kijken, in pixels (kolom behavior_scan_radius). 0 of leeg = blind:
 ## ziet de speler en voorbijvliegende kogels niet.
 var scan_radius: float = 0.0
@@ -335,7 +343,7 @@ func _load_behavior() -> void:
 	if searching in ["hunt", "wander", "patrol"]:  # patrol = rondjes om de eigen fabriek (7 dec)
 		behavior_searching = searching
 	var agro: String = EnemyStats.text(faction, unit_type, "behavior_agro", "").to_lower()
-	if agro in ["chase", "kamikaze", "keep_distance", "orbit"]:
+	if agro in ["chase", "kamikaze", "keep_distance", "orbit", "skittish"]:
 		behavior_agro = agro
 	scan_radius = maxf(0.0, EnemyStats.value(faction, unit_type, "behavior_scan_radius", 0.0))
 	explosion_damage = EnemyStats.value(faction, unit_type, "explosion_damage", explosion_damage)
@@ -357,6 +365,10 @@ func _load_behavior() -> void:
 	_escort_rest_needed = clampf(EnemyStats.value(faction, unit_type, "behavior_escort_rest", 3.0), 0.0, 120.0)
 	_escort_interval = clampf(EnemyStats.value(faction, unit_type, "behavior_escort_spawn_interval", 8.0), 1.0, 600.0)
 	_escort_spawn_left = _escort_interval
+	# Een unit met escorte (Vanguard-scout, alien-koningin) is een "leider": schuwe dieren eromheen worden dapper.
+	if _escort_unit != "":
+		add_to_group("escort_leaders")
+	_cornered_distance = clampf(EnemyStats.value(faction, unit_type, "behavior_cornered_distance", _cornered_distance), 0.0, 2000.0)
 	tumble_speed_min = maxf(0.0, EnemyStats.value(faction, unit_type, "behavior_tumble_min", tumble_speed_min))
 	tumble_speed_max = maxf(tumble_speed_min, EnemyStats.value(faction, unit_type, "behavior_tumble_max", tumble_speed_max))
 	hit_spin_kick = maxf(0.0, EnemyStats.value(faction, unit_type, "behavior_hit_spin", hit_spin_kick))
@@ -978,7 +990,9 @@ func _physics_process(delta: float) -> void:
 	
 	_ai_state = ""
 	_since_hit += delta
-	if _update_flee(player, target, delta):
+	if _update_skittish(player, delta):
+		facing = velocity
+	elif _update_flee(player, target, delta):
 		facing = velocity
 	elif _update_escort(player, delta):
 		facing = velocity
@@ -1245,6 +1259,83 @@ func _update_flee(player: Node2D, threat: Node2D, delta: float) -> bool:
 	if _weapon != null:
 		_try_shoot(threat, global_position.distance_to(threat.global_position), delta)  # schiet terug
 	return true
+
+
+## Schuw gedrag (behavior_agro "skittish", zie de uitleg bij behavior_agro). Geeft true als dit deze
+## frame de beweging regelt; false = gewoon gedrag (dapper bij een koningin, verliefd of testvijand).
+## Lookahead en wandmarge zijn gedrag, geen balans (keuze Claude, nog bekijken).
+const SKITTISH_LOOKAHEAD := 260.0
+const SKITTISH_WALL_MARGIN := 60.0
+var _leader_check_left: float = 0.0
+var _leader_close: bool = false
+
+func _update_skittish(player: Node2D, delta: float) -> bool:
+	if behavior_agro != "skittish" or _charmed or passive:
+		return false
+	_leader_check_left -= delta
+	if _leader_check_left <= 0.0:
+		_leader_check_left = SIGHT_CHECK_SECONDS  # niet elk frame zoeken (prestaties)
+		_leader_close = _leader_near()
+	if _leader_close:
+		return false  # koningin dichtbij: vechten zoals een gewone unit (chase + bijten)
+	var reach: float = scan_radius if scan_radius > 0.0 else 400.0
+	var threat: Node2D = null
+	var best: float = reach
+	if is_instance_valid(player) and not (player.has_method("is_hidden_from") and player.is_hidden_from(global_position)):
+		var d: float = global_position.distance_to(player.global_position)
+		if d < best or (alerted and d < reach * 1.5):
+			best = d
+			threat = player
+	var rival: Node2D = TargetPicker.pick(self, faction, _attack_damage_type(), reach)
+	if rival != null and global_position.distance_to(rival.global_position) < best:
+		best = global_position.distance_to(rival.global_position)
+		threat = rival
+	if threat == null:
+		_ai_state = "zwerft (schuw)"
+		_wander(delta)
+		return true
+	var away: Vector2 = global_position - threat.global_position
+	away = away.normalized() if away.length_squared() > 0.01 else Vector2.from_angle(randf() * TAU)
+	# Ruimte in de vluchtrichting? Een rand vlak voor je neus: langs de rand glijden.
+	var room: Vector2 = RoomBounds.size()
+	var margin: float = body_radius + SKITTISH_WALL_MARGIN
+	var ahead: Vector2 = global_position + away * SKITTISH_LOOKAHEAD
+	var escape: Vector2 = away
+	if ahead.x < margin or ahead.x > room.x - margin:
+		escape.x = 0.0
+	if ahead.y < margin or ahead.y > room.y - margin:
+		escape.y = 0.0
+	if escape.length() < 0.35 and best < _cornered_distance:
+		# In het nauw: aanvallen. Bijten = contactschade (de speler krijgt die bij een botsing).
+		_ai_state = "in het nauw: bijt"
+		_steer((threat.global_position - global_position).normalized() * movement_speed, 1.0, delta)
+		if threat != player:
+			_touch_unit(threat, best, delta)
+		return true
+	if escape.length() < 0.35:
+		# Rand, maar het gevaar is nog ver: langs de rand weg.
+		var side: Vector2 = away.orthogonal()
+		escape = side if velocity.dot(side) >= 0.0 else -side
+	_ai_state = "vlucht (schuw)"
+	_steer(escape.normalized() * movement_speed, 1.0, delta)
+	return true
+
+
+## Is er een eigen "leider" (unit met escorte, zoals de alien-koningin) dichtbij? Binnen haar escortestraal.
+## Vecht de leider (alarm), dan krijgen wij ook alarm.
+func _leader_near() -> bool:
+	for node in get_tree().get_nodes_in_group("escort_leaders"):
+		if node == self or not is_instance_valid(node) or node.is_queued_for_deletion():
+			continue
+		if node.get("faction") != faction:
+			continue
+		var radius_value: Variant = node.get("_escort_radius")
+		var radius: float = float(radius_value) if radius_value != null else 450.0
+		if (node as Node2D).global_position.distance_squared_to(global_position) <= radius * radius:
+			if node.get("alerted") == true:
+				alerted = true
+			return true
+	return false
 
 
 ## Formatie-regel 1: richting weg van factiegenoten die te dichtbij zijn (lengte 0..1 per buur, max 1).

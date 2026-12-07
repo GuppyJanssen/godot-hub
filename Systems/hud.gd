@@ -9,6 +9,12 @@ extends CanvasLayer
 @onready var shield_bar: ProgressBar = find_child("ShieldBar", true, false) as ProgressBar
 @onready var energy_bar: ProgressBar = find_child("EnergyBar", true, false) as ProgressBar
 @onready var status_container: Control = find_child("StatusContainer", true, false) as Control
+## Munitiebalk (Daan, 7 dec (17)): een kopie van de energierij, alleen zichtbaar als het gekozen wapen
+## munitie heeft (opgeraapt). Tekst in de balk: "over / max". Kleur: alleen uiterlijk, geen balans.
+const AMMO_COLOR := Color(1.0, 0.55, 0.15, 1.0)
+var _ammo_row: Control = null
+var _ammo_bar: ProgressBar = null
+var _ammo_label: Label = null
 
 
 var active_player_node: CharacterBody2D = null
@@ -56,6 +62,7 @@ func _ready() -> void:
 	alarm_bar.follow = location_label
 	add_child(alarm_bar)
 
+	_build_ammo_row()
 	_build_resource_rows()
 	_vault_timer = 0.0
 
@@ -81,6 +88,50 @@ func _ready() -> void:
 			if child is Control:
 				child.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+
+
+func _build_ammo_row() -> void:
+	var energy_row: Node = energy_bar.get_parent() if is_instance_valid(energy_bar) else null
+	if energy_row == null or not is_instance_valid(status_container):
+		return
+	_ammo_row = energy_row.duplicate() as Control
+	_ammo_row.name = "AmmoRow"
+	status_container.add_child(_ammo_row)
+	status_container.move_child(_ammo_row, energy_row.get_index() + 1)
+	for child in _ammo_row.get_children():
+		if child is ProgressBar:
+			_ammo_bar = child
+			_ammo_bar.name = "AmmoBar"
+			_ammo_bar.show_percentage = false
+			var fill := StyleBoxFlat.new()
+			fill.bg_color = AMMO_COLOR
+			_ammo_bar.add_theme_stylebox_override("fill", fill)
+			_ammo_label = Label.new()
+			_ammo_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+			_ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_ammo_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			_ammo_label.add_theme_color_override("font_color", Color.BLACK)
+			_ammo_label.add_theme_font_size_override("font_size", 18)
+			_ammo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_ammo_bar.add_child(_ammo_label)
+		elif child is Label:
+			(child as Label).text = "🔫"
+	_ammo_row.visible = false
+
+
+func _update_ammo_row() -> void:
+	if _ammo_row == null or _ammo_bar == null:
+		return
+	var weapon: String = RunState.selected_weapon()
+	var left: int = RunState.ammo_left(weapon)
+	_ammo_row.visible = left >= 0
+	if left < 0:
+		return
+	var most: int = maxi(1, RunState.ammo_max(weapon))
+	_ammo_bar.max_value = most
+	_ammo_bar.value = left
+	if is_instance_valid(_ammo_label):
+		_ammo_label.text = "%d / %d" % [left, most]
 
 
 func _find_active_player() -> void:
@@ -123,6 +174,7 @@ func _process(_delta: float) -> void:
 				if is_instance_valid(energy_bar):
 					energy_bar.max_value = p_stats.max_energy
 					energy_bar.value = p_stats.current_energy
+			_update_ammo_row()
 					
 			# 2. LOCATIE LABEL BIJWERKEN
 			if is_instance_valid(LevelManager) and is_instance_valid(location_label):

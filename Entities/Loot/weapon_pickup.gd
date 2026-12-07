@@ -35,6 +35,11 @@ var drop_offset: Vector2 = Vector2.ZERO
 ## WINKEL (Daan, 5 dec, zie ShopRoom): met een prijs pak je hem niet zomaar op; je koopt hem met F /
 ## driehoekje, betaald uit de buit van deze run (RunState.loot). Leeg = gratis (gewoon oppakken).
 var price: Dictionary = {}
+## Munitie (Daan, 7 dec (17)): hoeveel schoten dit wapen nog heeft als je het opraapt.
+## AMMO_UNSET = vol (base_ammo uit de SSoT), -1 = oneindig (gekocht in de winkel en weer neergelegd).
+## Wapens uit de winkel en wapens die je in de skill tree hebt vrijgespeeld zijn altijd oneindig.
+const AMMO_UNSET := -2
+var ammo: int = AMMO_UNSET
 ## Een eenmalig item in plaats van een wapen of module (ItemSlots.SINGLE_USE); gaat naar het itemvak.
 var is_item: bool = false
 ## Kleur van een module-blokje (alleen uiterlijk, geen balanswaarde).
@@ -236,11 +241,16 @@ func _pay() -> void:
 func _try_pickup(swap: bool) -> void:
 	# Een wapen dat je al hebt (gratis, niet in de winkel): omzetten in energie en metal (Daan, 5 dec).
 	if weapon_id != "" and not endless and not is_module and not is_item and price.is_empty() and RunState.has_weapon(weapon_id):
+		if RunState.ammo_left(weapon_id) >= 0 and _ammo_on_pickup(false) > 0:
+			_add_duplicate_ammo()
+			return
 		_convert_duplicate()
 		return
 	if weapon_id == "" or _already_have():
 		_refresh_labels()
 		return
+	# Gekocht = oneindig munitie (Daan, 7 dec (17)); _pay() maakt de prijs leeg, dus eerst onthouden.
+	var bought: bool = not price.is_empty()
 	# Winkel: alleen kopen met de knop, en alleen als je genoeg hebt.
 	if not price.is_empty():
 		if not swap:
@@ -264,6 +274,8 @@ func _try_pickup(swap: bool) -> void:
 		return
 	# Een leeg vak? Dan meteen oppakken.
 	var slot: int = RunState.add_module(weapon_id) if is_module else RunState.add_weapon(weapon_id)
+	if slot >= 0 and not is_module:
+		RunState.set_ammo(weapon_id, _ammo_on_pickup(bought))
 	if slot >= 0:
 		print("MODULE: " if is_module else "WAPEN: ", weapon_id, " opgepakt.")
 		_tell_player()
@@ -274,15 +286,22 @@ func _try_pickup(swap: bool) -> void:
 		_refresh_labels()
 		return
 	# Alles vol: ruil met het wapen (of de module) dat de speler nu gekozen heeft.
+	var dropped_ammo: int = -1 if is_module else RunState.ammo_left(RunState.selected_weapon())
+	var new_ammo: int = -1 if is_module else _ammo_on_pickup(bought)
 	var dropped: String = RunState.replace_selected_module(weapon_id) if is_module else RunState.replace_selected_weapon(weapon_id)
 	if dropped == "":
 		_refresh_labels()
 		return
+	if not is_module:
+		RunState.set_ammo(weapon_id, new_ammo)
 	print("MODULE: " if is_module else "WAPEN: ", dropped, " geruild voor ", weapon_id, ".")
 	var drop_at: Vector2 = position + (drop_offset if endless else Vector2.ZERO)
 	var new_pickup: Node = spawn_module(get_parent(), dropped, drop_at) if is_module else spawn(get_parent(), dropped, drop_at)
 	if new_pickup != null:
 		new_pickup._delay = PICKUP_DELAY
+		if not is_module:
+			new_pickup.ammo = dropped_ammo  # wat er nog in zat (-1 = oneindig, bijv. gekocht)
+			new_pickup._refresh_labels()
 	_tell_player()
 	_restock()
 	queue_free()
@@ -305,6 +324,26 @@ func _restock() -> void:
 	copy.drop_offset = drop_offset
 	copy.position = position
 	parent.add_child.call_deferred(copy)
+
+
+## Munitie bij het oprapen: -1 = oneindig (gekocht, of vrijgespeeld in de skill tree), anders wat er
+## nog in zit (ammo) of vol uit de SSoT.
+func _ammo_on_pickup(bought: bool) -> int:
+	if bought or ammo == -1 or WeaponUnlocks.is_unlocked(weapon_id, SaveSystem.new().get_loaded_meta_progress()):
+		return -1
+	if ammo >= 0:
+		return ammo
+	return RunState.full_ammo(weapon_id)
+
+
+## Dubbel wapen met munitie oprapen: de munitie komt erbij (keuze Claude, nog bekijken).
+func _add_duplicate_ammo() -> void:
+	var extra: int = _ammo_on_pickup(false)
+	RunState.add_ammo(weapon_id, extra)
+	Sfx.play("ammo_pickup", global_position)
+	print("WAPEN: dubbel ", weapon_id, ": +", extra, " munitie.")
+	_restock()
+	queue_free()
 
 
 ## Dubbel wapen oprapen: +duplicate_weapon_energy van je max energy (0,5) en
@@ -418,6 +457,9 @@ func _refresh_labels(message: String = "") -> void:
 		block.color = MODULE_COLOR
 	if is_instance_valid(name_label):
 		name_label.text = (tr("Module: ") if is_module else "") + _display_name(weapon_id)
+		var shown_ammo: int = _ammo_on_pickup(not price.is_empty()) if not is_module and not is_item and weapon_id != "" else -1
+		if shown_ammo >= 0:
+			name_label.text += " (" + str(shown_ammo) + " " + tr("schoten") + ")"
 		if not price.is_empty():
 			name_label.text += "\n" + CostText.describe(price)
 	if not is_instance_valid(hint_label):
@@ -476,7 +518,7 @@ func get_run_id() -> String:
 
 
 func get_run_state() -> Dictionary:
-	return {"weapon_id": weapon_id, "module": is_module, "item": is_item, "price": price,
+	return {"weapon_id": weapon_id, "module": is_module, "item": is_item, "price": price, "ammo": ammo,
 		"x": global_position.x, "y": global_position.y}
 
 
@@ -499,6 +541,7 @@ func apply_run_state(data: Dictionary) -> void:
 			price[str(id)] = clampi(SaveSystem._safe_int(saved_price[id]), 1, CostText.MAX_AMOUNT)
 	is_module = saved_module
 	weapon_id = saved_id
+	ammo = clampi(SaveSystem._safe_int(data.get("ammo", AMMO_UNSET)), AMMO_UNSET, RunState.AMMO_LIMIT)
 	global_position = Vector2(float(data.get("x", 0.0)), float(data.get("y", 0.0)))
 	_delay = 0.0
 	_refresh_labels()

@@ -262,9 +262,9 @@ func _process_beam(delta: float) -> void:
 	var stats: Dictionary = player.current_weapon_stats
 	var interval: float = maxf(float(stats.get("base_fire_rate", 0.5)), MIN_TICK)
 	var damage_mult: float = _multiplier("damage")
-	# Energie per seconde, net als gewoon schieten (energy per schot / vuursnelheid).
-	var energy: float = float(stats.get("energy_per_shot", 0.0)) / interval * damage_mult * delta
-	if not player.spend_weapon_energy(energy):
+	# Munitie per seconde, net als gewoon schieten (één schot per vuurinterval, keer de vermenigvuldiger).
+	var ammo_cost: float = maxf(1.0, damage_mult) / interval * delta
+	if not player.spend_weapon_ammo(ammo_cost):
 		_stop_beam(true)
 		return
 	var hits: Array = _beam_trace(stats)

@@ -66,7 +66,7 @@ var _shield_accumulator: float = 0.0
 var _health_accumulator: float = 0.0
 var _energy_accumulator: float = 0.0
 var _shield_energy_debt: float = 0.0
-var _shot_energy_debt: float = 0.0
+var _shot_ammo_debt: float = 0.0
 ## Vizier dichter bij de loop dan dit (pixels): gewoon in de kijkrichting schieten (geen rare hoeken).
 const MIN_AIM_DISTANCE := 40.0
 ## Alleen als player_base geen base_accuracy heeft.
@@ -588,8 +588,8 @@ func _load_weapon_stats(weapon_key: String) -> void:
 		push_warning("PLAYER: wapen '%s' staat niet in de SSOT; terug naar het startwapen." % weapon_key)
 		weapon_key = RunState.STARTER_WEAPON
 	var w: SsotWeapon = SsotWeapon.from_ssot(weapon_key, true)
-	# Een wapen uit de skill tree (vrijgespeeld, of het pistool) kost nooit energy, ook de alt fire niet
-	# (Daan, 6 dec). Een gevonden wapen dat je nog niet vrijspeelde kost wel energy (energy_cost_per_dps).
+	# Wapens kosten geen energy meer (Daan, 7 dec (17)). Een opgeraapt wapen heeft munitie (RunState,
+	# kolom base_ammo); uit de winkel of de skill tree: oneindig. Zie RunState "MUNITIE".
 	var from_tree: bool = WeaponUnlocks.is_unlocked(weapon_key, SaveSystem.new().get_loaded_meta_progress())
 	current_weapon_stats = {
 		"from_skill_tree": from_tree,
@@ -603,7 +603,6 @@ func _load_weapon_stats(weapon_key: String) -> void:
 		"muzzle_count": w.muzzle_count,
 		"bullet_spread": w.spread_degrees,
 		"damage_type": w.damage_type,
-		"energy_per_shot": 0.0 if from_tree else w.energy_per_shot(),
 		"pierce_count": w.pierce_count,
 		"bounce_count": w.bounce_count,
 		"bounce_damage_multiplier": w.bounce_damage_multiplier,
@@ -635,16 +634,15 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 	if not weapon_output_scene or stats == null:
 		return
 
-	# Energie: wapens met energy_cost_per_dps in de SSOT kosten energie per schot.
+	# Munitie: een opgeraapt wapen kost per schot munitie (de alt fire met een vermenigvuldiger meer).
 	var damage_mult: float = maxf(0.0, float(overrides.get("damage_mult", 1.0)))
 	var speed_mult: float = maxf(0.0, float(overrides.get("speed_mult", 1.0)))
 	var range_mult: float = maxf(0.0, float(overrides.get("range_mult", 1.0)))
 	var size_mult: float = maxf(0.0, float(overrides.get("size_mult", 1.0)))
 	var single: bool = bool(overrides.get("single", false))
-	var energy_cost: float = float(current_weapon_stats.get("energy_per_shot", 0.0)) * damage_mult
-	var god: bool = Game.debug_is_invincible
-	if energy_cost > 0.0 and stats.current_energy <= 0 and not god:
-		Sfx.play("energy_empty", global_position)  # max 1x per 0,25 s (gap in Sfx.CATALOG)
+	var weapon_key: String = str(Game.active_weapon_key)
+	if RunState.ammo_left(weapon_key) == 0:
+		RunState.use_ammo(weapon_key)  # leeg: het wapen gaat weg (en je wisselt naar het volgende)
 		return
 
 	can_fire = false
@@ -734,12 +732,7 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 	# Geluid (Claude, 6 dec): één per schot, per wapen "shoot_<wapen>" (zonder eigen bestand: shoot_default).
 	Sfx.play("shoot_" + str(Game.active_weapon_key).trim_prefix("weapon_"), global_position)
 
-	if energy_cost > 0.0 and not god:
-		_shot_energy_debt += energy_cost
-		var whole: int = int(_shot_energy_debt)
-		if whole > 0:
-			_shot_energy_debt -= whole
-			stats.current_energy = maxi(0, stats.current_energy - whole)
+	spend_weapon_ammo(maxf(1.0, damage_mult))
 
 	var fire_rate: float = float(current_weapon_stats.get("base_fire_rate", 0.5))
 	# F1 Fire Rate: 2x = twee keer zo snel schieten (de wachttijd wordt gedeeld).
@@ -792,21 +785,21 @@ func alt_fire_cooldown() -> float:
 	return _alt_fire.cooldown_fraction() if is_instance_valid(_alt_fire) else 1.0
 
 
-## Wapen-energie afschrijven buiten een schot om (alt fire beam). amount mag een kommagetal zijn:
-## de rest wordt bewaard (zelfde teller als gewone schoten). Geeft false als de energie op is.
-## God Mode kost niets.
-func spend_weapon_energy(amount: float) -> bool:
-	if stats == null:
+## Munitie van het gekozen wapen afschrijven (gewone schoten en de alt fire beam). amount mag een
+## kommagetal zijn: de rest wordt bewaard. Geeft false als de munitie op is. Oneindig (winkel, skill
+## tree) en God Mode kosten niets.
+func spend_weapon_ammo(amount: float) -> bool:
+	var weapon_key: String = str(Game.active_weapon_key)
+	if amount <= 0.0 or Game.debug_is_invincible or RunState.ammo_left(weapon_key) < 0:
+		return true
+	if RunState.ammo_left(weapon_key) == 0:
+		RunState.use_ammo(weapon_key)
 		return false
-	if amount <= 0.0 or Game.debug_is_invincible or bool(current_weapon_stats.get("from_skill_tree", false)):
-		return true  # wapen uit de skill tree: geen energy (ook de alt fire niet)
-	if stats.current_energy <= 0:
-		return false
-	_shot_energy_debt += amount
-	var whole: int = int(_shot_energy_debt)
+	_shot_ammo_debt += amount
+	var whole: int = int(_shot_ammo_debt)
 	if whole > 0:
-		_shot_energy_debt -= whole
-		stats.current_energy = maxi(0, stats.current_energy - whole)
+		_shot_ammo_debt -= whole
+		RunState.use_ammo(weapon_key, whole)
 	return true
 
 

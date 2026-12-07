@@ -173,6 +173,7 @@ func _rebuild_dashboard() -> void:
 	# Speciale kamers (Daan, 6 dec): met één klik erheen om ze te testen.
 	_add_special_rooms()
 	# Eenmalige items: één knop; elke klik legt het volgende item (alfabetisch) in het itemvak.
+	_add_dashboard_row("Wild Aliens", "Aaseters + koningin", "Zet neer (%d + 1)" % DEBUG_ALIEN_COUNT, _spawn_aliens)
 	_add_dashboard_row("Eenmalig item", "In het itemvak (Q / R1)", "Geef: " + ItemSlots.display_name(_next_item_id()), _give_next_item)
 
 	# Wapens: elk wapen uit de SSOT als knop. Het wapen komt naast de speler op de grond te liggen,
@@ -348,6 +349,34 @@ func _give_slot_item(item_id: String) -> void:
 
 
 ## Chaos-item (Daan, 5 dec): plek van de skills opnieuw indelen, punten blijven.
+## Wild Aliens testen (7 dec (17)): DEBUG_ALIEN_COUNT aaseters (enemy_x_light) en één koningin
+## (enemy_x_queen) op DEBUG_ALIEN_DISTANCE van de speler. Alleen in een run (er moet een speler zijn).
+## Ze worden niet in de run bewaard als ze dood zijn (losse namen), wel zoals elke unit in de kamer.
+const DEBUG_ALIEN_COUNT := 6
+const DEBUG_ALIEN_DISTANCE := 600.0
+const UNIT_SCENE_PATH := "res://Entities/Objects/test_body.tscn"
+
+func _spawn_aliens() -> void:
+	var player: Node2D = Game.active_player
+	var scene: Node = get_tree().current_scene
+	var packed: PackedScene = load(UNIT_SCENE_PATH) as PackedScene
+	if not is_instance_valid(player) or scene == null or packed == null:
+		push_warning("F1: geen speler of unit-scene; Wild Aliens niet neergezet.")
+		return
+	var center: Vector2 = player.global_position + Vector2.from_angle(randf() * TAU) * DEBUG_ALIEN_DISTANCE
+	for i in DEBUG_ALIEN_COUNT + 1:
+		var unit: Node2D = packed.instantiate() as Node2D
+		if unit == null:
+			continue
+		var is_queen: bool = i == DEBUG_ALIEN_COUNT
+		unit.set("faction", "x")
+		unit.set("unit_type", "queen" if is_queen else "light")
+		unit.name = "Enemy_x_%s_debug_%d" % ["queen" if is_queen else "light", randi()]
+		unit.global_position = center + (Vector2.ZERO if is_queen else Vector2.from_angle(TAU * i / DEBUG_ALIEN_COUNT) * 160.0)
+		scene.add_child(unit)
+	print("F1: Wild Aliens neergezet bij ", center)
+
+
 func _use_chaos_item() -> void:
 	ChaosItem.use()
 	_update_dashboard()

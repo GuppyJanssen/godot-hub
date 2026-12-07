@@ -13,7 +13,8 @@ class_name ElementStatus
 ##   duration:5/cold_slow:0.5/heat_dps:4/electric_stun:1/electric_gap:2
 ##
 ## Ontwikkelaarsnotities:
-## - Alles static, per doel een paar metas (tijden in ms). Geen nodes, dus geen kosten zonder treffers.
+## - Alles static, per doel een paar metas (tijden in ms). Het uiterlijk is een ElementFx-kind op het doel
+##   (alleen zolang er iets te zien is).
 ## - Vragen: slow_factor(node), is_stunned(node), shock_active(node). Die worden in physics-lussen
 ##   gebruikt; ze doen alleen een paar has_meta-checks.
 ## - Schade over tijd gaat via DamageOverTime (type heat); die tikken starten zelf geen nieuwe effecten
@@ -45,6 +46,7 @@ static func apply(target: Node, element: String, attacker_side: String) -> void:
 		return
 	var now: int = Time.get_ticks_msec()
 	var duration_ms: int = int(setting("duration") * 1000.0)
+	ElementFx.show_on(target, element)  # uiterlijk (7 dec (17)), ook voor de andere elementen
 	match element:
 		"cold":
 			target.set_meta(COLD_META, now + duration_ms)

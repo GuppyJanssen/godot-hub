@@ -726,5 +726,9 @@
  "Magneet (?)": {
   "nl": "Magneet (?)",
   "en": "Magnet (?)"
+ },
+ "schoten": {
+  "nl": "schoten",
+  "en": "shots"
  }
 }
