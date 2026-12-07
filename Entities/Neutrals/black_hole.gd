@@ -147,7 +147,12 @@ func _pull(node: Node2D, delta: float) -> void:
 			return
 		node.velocity += push
 	elif node.has_method("external_push"):
-		node.external_push(push)  # de speler: een duw die blijft hangen bovenop de besturing
+		# De speler: een duw die blijft hangen bovenop de besturing. Zwaartekracht-immuniteit (7 dec,
+		# CombatSkills.gravity_factor) maakt de duw kleiner, op level 100 helemaal weg.
+		var player_side: bool = node == Game.active_player
+		node.external_push(push * (CombatSkills.gravity_factor() if player_side else 1.0))
+		if player_side and inside and CombatSkills.core_immune():
+			return  # mijlpaal 150: de kern doet je niets
 	elif "velocity" in node:
 		node.velocity += push
 	if inside and _core_dps > 0.0 and node.has_method("take_damage"):

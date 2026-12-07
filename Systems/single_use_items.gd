@@ -30,6 +30,8 @@ class_name SingleUseItems
 ##                       dood zijn (test_body.charm). Roze flits. Geen gebouwen.
 ##   item_boss_jump      Sprongpoort: meteen naar de boss room (Daan, 6 dec). Niet in de testkamer en
 ##                       niet als je er al bent. De boss begint altijd weer met volle levens.
+##   item_time_dilation  Tijddilatatie (7 dec): een veld rond je schip waarin vijanden en vijandkogels trager
+##                       gaan (TimeField; item_power = snelheid, item_duration, base_explosion_radius).
 ##   item_cleanse        Zuivering: haalt alle vloeken weg (CurseTeleport.clear_all). Zonder vloek
 ##                       blijft hij in het vak.
 ##
@@ -47,7 +49,7 @@ class_name SingleUseItems
 ##   nu niets kan doen niet verloren gaat.
 
 const HANDLED := ["item_star", "item_repair", "item_shield_charge", "item_energy_cell", "item_event_horizon", "item_home",
-	"item_invisibility", "item_flashbang", "item_cleanse", "item_love_potion", "item_boss_jump"]
+	"item_invisibility", "item_flashbang", "item_cleanse", "item_love_potion", "item_boss_jump", "item_time_dilation"]
 const DEFAULT_LOVE_RADIUS := 350.0
 ## Hoe lang jouw eigen scherm wit is na een flitsgranaat (kort, je moet nog kunnen spelen).
 const FLASH_SCREEN_SECONDS := 1.2
@@ -116,6 +118,9 @@ static func use(id: String) -> bool:
 				player.make_hidden(_duration(id, DEFAULT_HIDE_SECONDS))
 		"item_flashbang":
 			_flashbang(player)
+		"item_time_dilation":
+			TimeField.spawn(player)  # veld waarin vijanden en vijandkogels trager gaan (7 dec)
+			Sfx.play_ui("item_use")
 		"item_cleanse":
 			CurseTeleport.clear_all()
 			Sfx.play_ui("cleanse")

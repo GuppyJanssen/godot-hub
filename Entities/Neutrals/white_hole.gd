@@ -147,7 +147,8 @@ func _repel(node: Node2D, delta: float) -> void:
 	elif node is NeutralBody:
 		node.velocity += push
 	elif node.has_method("external_push"):
-		node.external_push(push)
+		# Zwaartekracht-immuniteit (7 dec) geldt ook voor de tegenstroom van een wit gat.
+		node.external_push(push * (CombatSkills.gravity_factor() if node == Game.active_player else 1.0))
 	elif "velocity" in node:
 		node.velocity += push
 

@@ -200,6 +200,8 @@ func _read_weapon_range() -> float:
 
 func _physics_process(delta: float) -> void:
 	if not is_inside_tree() or get_tree() == null or get_tree().paused: return
+	if from_enemy:
+		delta *= TimeField.factor_at(global_position)  # Tijddilatatie: vijandkogels trager (7 dec)
 
 	# Plakbom die vastzit of stilhangt: meebewegen met het doel en wachten op alt fire of een eigen kogel.
 	if _stuck_to != null or _resting:
@@ -288,6 +290,17 @@ func _on_area_entered(area: Area2D) -> void:
 	if not is_instance_valid(player) or _hit_ids.has(player.get_instance_id()):
 		return
 	_hit_ids[player.get_instance_id()] = true
+	# Albedo / zwarte straler (7 dec, CombatSkills): terugkaatsen of opslokken in plaats van schade.
+	match CombatSkills.incoming_bullet():
+		"reflect":
+			_reflect_to_player_side()
+			return
+		"absorb":
+			if player.has_method("add_energy_points"):
+				player.add_energy_points(CombatSkills.stat("blackbody_energy"))
+			Sfx.play("energy_harvest", global_position)
+			queue_free()
+			return
 	if player.has_method("take_damage"):
 		player.take_damage(DamageCalc.scaled(damage, damage_type, player))
 	if knockback_force > 0.0 and "velocity" in player:
@@ -328,7 +341,9 @@ func _on_body_entered(body: Node2D) -> void:
 				body.on_hit_info(damage, damage_type)
 			# Resistances en zwaktes van het doel tellen mee (DamageCalc).
 			DamageCalc.mark_attacker(body, shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
-			body.take_damage(DamageCalc.scaled(damage * armor, damage_type, body), true, impact_direction)
+			# Rood-/blauwverschuiving (7 dec): kogels van de speler doen meer schade ver weg of dichtbij.
+			var shift: float = 1.0 if from_enemy else CombatSkills.shift_factor(traveled_distance / maxf(weapon_range, 1.0))
+			body.take_damage(DamageCalc.scaled(damage * armor * shift, damage_type, body), true, impact_direction)
 			if damage_over_time > 0.0:
 				DamageOverTime.apply(body, damage_over_time, damage_over_time_seconds, damage_type,
 						shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
@@ -341,6 +356,16 @@ func _on_body_entered(body: Node2D) -> void:
 
 
 # Na een treffer: ontploffen, doorboren, stuiteren of verdwijnen (in die volgorde).
+## Albedo: de vijandkogel kaatst terug en is vanaf nu van de speler (raakt vijanden, niet jou).
+func _reflect_to_player_side() -> void:
+	from_enemy = false
+	shooter_faction = ""
+	global_rotation += PI
+	traveled_distance = 0.0
+	_hit_ids.clear()
+	Sfx.play("hit_armor", global_position)
+
+
 func _after_hit(target: Node2D) -> void:
 	if explosion_radius > 0.0 and explosion_damage > 0.0:
 		_explode()

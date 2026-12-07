@@ -860,9 +860,25 @@ func _update_ai_label() -> void:
 
 
 # --- 3. GEDRAG EN BEWEGING (60x per seconde) ---
+## move_and_slide, maar trager in een TimeField (velocity tijdelijk geschaald, daarna terug).
+var _time_factor: float = 1.0
+
+func _slide() -> void:
+	if _time_factor >= 0.999:
+		move_and_slide()
+		return
+	var saved: Vector2 = velocity
+	velocity = saved * _time_factor
+	move_and_slide()
+	velocity = velocity / maxf(_time_factor, 0.01)
+
+
 func _physics_process(delta: float) -> void:
 	if _exploding:
 		return
+	# Tijddilatatie (7 dec): in een TimeField gaat alles van deze vijand trager (beweging, wapens, timers).
+	_time_factor = TimeField.factor_at(global_position)
+	delta *= _time_factor
 	_blind_left = maxf(0.0, _blind_left - delta)
 	if _pending_alarm >= 0.0:
 		_pending_alarm -= delta
@@ -880,7 +896,7 @@ func _physics_process(delta: float) -> void:
 	# Testvijand: niet bewegen of aanvallen, alleen uitrollen na een zetje.
 	if passive:
 		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
-		move_and_slide()
+		_slide()
 		RoomBounds.apply(self, body_radius, true)
 		return
 	
@@ -888,7 +904,7 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player):
 		# Rem rustig af tot stilstand als de speler dood of onzichtbaar is
 		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
-		move_and_slide()
+		_slide()
 		RoomBounds.apply(self, body_radius, true)
 		return
 	
@@ -1033,7 +1049,7 @@ func _physics_process(delta: float) -> void:
 	# Terugstoot (kogels, rammen) bovenop de eigen beweging, zodat de besturing hem niet meteen opeet.
 	velocity += _knockback
 	var pre_slide: Vector2 = velocity
-	move_and_slide()
+	_slide()
 	NeutralPopulator.push_neutrals(self, pre_slide, acceleration)
 	velocity -= _knockback
 	_knockback = _knockback.move_toward(Vector2.ZERO, maxf(friction, 1.0) * delta)
@@ -1677,6 +1693,9 @@ func _deferred_death(hit_dir: Vector2) -> void:
 	# Geluid per zwaarte (enemy_death_light/medium/heavy; zonder eigen bestand een ontploffing).
 	var death_sound: String = "enemy_death_" + unit_type.trim_prefix("unit_")
 	Sfx.play(death_sound if Sfx.CATALOG.has(death_sound) else "explosion_small", global_position)
+	# Life steal (7 dec): levens terug als de speler de laatste treffer gaf.
+	if _last_hit_by == DamageCalc.PLAYER_SIDE:
+		CombatSkills.on_enemy_killed_by_player()
 	
 	# Testvijand: niets onthouden en geen oorlog, wel loot (om loot en samenklonteren te testen).
 	if passive:

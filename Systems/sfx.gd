@@ -85,6 +85,8 @@ const CATALOG := {
 	"item_throw": {"vol": -6.0, "voices": 2, "fallback": "item_use"},  # flitsgranaat/Event Horizon weggeschoten (7 dec)
 	"magnet_pickup": {"vol": -4.0, "voices": 1, "fallback": "item_use"},  # magneet-item opgepakt (7 dec)
 	"energy_harvest": {"vol": -8.0, "voices": 2, "gap": 0.1, "fallback": "ui_buy"},  # Energy-oogst: energy erbij (7 dec)
+	"heat_burst": {"vol": -4.0, "voices": 2, "fallback": "explosion_small"},  # Heat build-up: salvo rondom (7 dec)
+	"time_field_loop": {"vol": -10.0, "voices": 2, "fallback": "ion_cloud_loop"},  # Tijddilatatie-veld (7 dec)
 	"teleport_home": {"voices": 1, "pitch": 0.0},  # rode laarzen en de vloek: teleport
 	"flashbang": {"voices": 1, "pitch": 0.0},  # flitsgranaat
 	"cleanse": {"voices": 1, "pitch": 0.0},  # vloek opgeheven (Zuivering, fontein Engelenplaneet)

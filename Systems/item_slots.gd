@@ -26,7 +26,7 @@ const EXTRA_KEY := "item_slots"
 const DEFAULT_SLOT_COUNT := 1
 const MAX_SLOT_COUNT := 4
 const SINGLE_USE := ["item_chaos", "item_reverse", "item_star", "item_repair", "item_shield_charge", "item_energy_cell", "item_event_horizon", "item_home", "item_curse_drift",
-	"item_invisibility", "item_flashbang", "item_cleanse", "item_love_potion", "item_boss_jump", "item_floor_manager",
+	"item_invisibility", "item_flashbang", "item_cleanse", "item_love_potion", "item_boss_jump", "item_floor_manager", "item_time_dilation",
 	"resource_magnet", "enemy_magnet", "danger_magnet", "neutral_magnet"]
 
 ## Telt op bij elke wijziging, zodat de HUD weet wanneer hij moet hertekenen.

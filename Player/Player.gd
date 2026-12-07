@@ -334,6 +334,7 @@ func _physics_process(delta: float) -> void:
 	_update_bow_wave(delta)
 	MagnetItems.tick(self, delta)  # magneet-items (7 dec), rekent zelf maar 20x per seconde
 	EnergyHarvest.tick(self, velocity.length(), _stat("speed", 300.0), delta)  # zonnewind (Energy-oogst)
+	_update_heat(delta)
 
 	# 1. Draaien naar de muis, met de draaisnelheid uit de SSOT.
 	var turn_speed: float = _stat("rotation_speed", 10.0)
@@ -618,6 +619,7 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 		return
 
 	can_fire = false
+	_heat_time = 0.0  # Heat build-up: schieten laat de warmte weglopen
 	if _hidden_left > 0.0:
 		# schieten verraadt je, ook met de sluier (item_invisibility, kolom item_side_seconds, 7 dec)
 		_reveal_left = clampf(Ssot.get_number("item_invisibility", "item_side_seconds", HIDDEN_SHOT_REVEAL), 0.0, 10.0)
@@ -828,6 +830,21 @@ func add_energy_fraction(fraction: float) -> int:
 	return stats.current_energy - before
 
 
+## Levens erbij in losse punten (life steal, CombatSkills). Halve punten worden bewaard.
+var _heal_accumulator: float = 0.0
+
+func heal_points(points: float) -> void:
+	if stats == null or _dead or points <= 0.0 or not is_finite(points) or stats.current_health >= stats.max_health:
+		return
+	_heal_accumulator += minf(points, 100000.0)
+	var whole: int = int(_heal_accumulator)
+	if whole <= 0:
+		return
+	_heal_accumulator -= whole
+	stats.current_health = mini(stats.max_health, stats.current_health + whole)
+	_publish_status()
+
+
 ## Energy erbij in losse punten (Energy-oogst, EnergyHarvest). Halve punten worden bewaard tot er een heel
 ## punt is. Geeft hoeveel hele punten er nu bij kwamen.
 var _harvest_accumulator: float = 0.0
@@ -1033,6 +1050,46 @@ var _bow_hit_at: Dictionary = {}
 var _bow_fx: BowWaveFx = null
 
 ## Een stat uit de skill-mijlpalen, of de standaard als hij 0 / leeg is (stats tellen op vanaf 0).
+## HEAT BUILD-UP (skill_heat_buildup; Daan 3 dec, gebouwd 7 dec). Schiet je heat_buildup_seconds niet,
+## dan ontlaadt het schip vanzelf: één salvo van heat_burst_count kogels rondom (360°), met de kogels en het
+## element van je huidige wapen. Blijf je niet schieten, dan herhaalt het. Het schip gloeit op naarmate de
+## warmte stijgt. Golfkanon: geen salvo (geen kogels). Kost geen energy (het is restwarmte).
+## Stats uit de mijlpalen; 0 = skill niet actief.
+const HEAT_GLOW := Color(1.0, 0.55, 0.25)
+var _heat_time: float = 0.0
+
+func _update_heat(delta: float) -> void:
+	var seconds: float = _stat("heat_buildup_seconds", 0.0)
+	var vis: CanvasItem = _visual as CanvasItem
+	if seconds <= 0.0:
+		if vis != null and vis.self_modulate != Color.WHITE:
+			vis.self_modulate = Color.WHITE
+		return
+	seconds = clampf(seconds, 0.5, 60.0)
+	_heat_time += delta
+	if vis != null:
+		vis.self_modulate = Color.WHITE.lerp(HEAT_GLOW, clampf(_heat_time / seconds, 0.0, 1.0))
+	if _heat_time < seconds:
+		return
+	_heat_time = 0.0
+	if float(current_weapon_stats.get("is_push", 0.0)) == 1.0 or weapon_output_scene == null:
+		return
+	var count: int = clampi(roundi(_stat("heat_burst_count", 8.0)), 3, 64)
+	for i in count:
+		var bullet = weapon_output_scene.instantiate()
+		bullet.speed = float(current_weapon_stats.get("bullet_speed", bullet.speed))
+		bullet.weapon_id = Game.active_weapon_key
+		bullet.damage_type = str(current_weapon_stats.get("damage_type", ""))
+		bullet.size_scale = float(current_weapon_stats.get("size_multiplier", 1.0))
+		bullet.damage = float(current_weapon_stats.get("damage", 1.0))
+		bullet.range_override = float(current_weapon_stats.get("weapon_range", -1.0))
+		bullet.global_position = global_position
+		bullet.global_rotation = TAU * float(i) / float(count)
+		bullet.shooter_velocity = velocity
+		get_tree().current_scene.add_child(bullet)
+	Sfx.play("heat_burst", global_position)
+
+
 func _stat_or(stat_name: String, fallback: float, lo: float, hi: float) -> float:
 	var v: float = _stat(stat_name, 0.0)
 	return clampf(v if v > 0.0 else fallback, lo, hi)
