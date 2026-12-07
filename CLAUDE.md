@@ -1,7 +1,7 @@
 # CLAUDE.md – godot-hub (2D space rogue-lite)
 
 Claude Code leest dit bestand aan het begin van elke sessie in deze map.
-Houd het kort en actueel. Bijgewerkt: 6 december 2026 (thuisplaneet, items, F1 speciale kamers).
+Houd het kort en actueel. Bijgewerkt: 7 december 2026 (ronde 15: magneten, nieuwe skills, elementreacties, tabblad Player).
 
 - Ontwerp: https://claude.ai/artifact/JjvwFyx6Jtb8dEDUjxFCj9
 - Ideeën, planning en takenlijst: https://claude.ai/artifact/Cvi6x9PXQSMgAGeYU4JHJB
@@ -548,6 +548,30 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   room_tower_chance, formation_spacing, formation_spread (met notities); rij item_floor_manager (SSoT rij 33).
   SSoT 363 kolommen; CSV = sheet (c6ebb44b). Apex-heavy (enemy_b_heavy) raket + gatling dichtbij, Cyborg-grunt vlucht onder 0.3.
 - **Valkuil sheet:** een verborgen browsertabblad remt setTimeout tot ~1 per minuut: wacht in JS met een MessageChannel-slaap.
+
+## Toegevoegd op 7 december 2026 (14, 15) (3a16f81 t/m bdb10a4)
+
+- **Kleine feedback (14):** bordje WINKEL hoger (ShopRoom.SIGN_LIFT), kogels 26 px voor het schip (Player.MUZZLE_FORWARD),
+  ionenwolk-placeholder 512 × 512 (pixels even klein), spores sneller (Units enemy_a_light base_speed 200).
+- **ThrownItem** (`Entities/Effects/thrown_item.gd`): item dat eerst naar het vizier vliegt (base_speed van de itemrij),
+  dan on_arrive. Flitsgranaat (900) en Event Horizon (220, "slome vuurpijl").
+- **MagnetItems** (`Systems/magnet_items.gd`): resource/enemy/danger/neutral_magnet; werken meteen, stapelen, hele run
+  (RunState.extra["magnets"]); kracht × magneetlevel van de speler. Run-iconen boven het itemvak (ItemSlotHud).
+- **WeaponPickup.spread_all**: pick-ups schuiven uit elkaar (game_room, 4x per seconde).
+- **FloorManager**: verzamelt ook nog na 0,7 / 1,6 / 3 s (dingen die na het unlocken vallen).
+- **Spores** vergeten het alarm als de speler onzichtbaar is (Sluier) en verder dan item_power weg.
+- **BowWaveFx** (`Player/bow_wave_fx.gd`): zichtbare boeggolf; waarden bow_wave_min_speed/reach/cone via mijlpalen.
+- **Skills (CombatSkills, EnergyHarvest):** Energy-oogst, Life Steal, Rood-/Blauwverschuiving, Albedo/Zwarte straler,
+  Zwaartekracht-immuniteit, Heat build-up (Player._update_heat). Alles via skill_milestones-stats.
+- **TimeField** (`Entities/Effects/time_field.gd`): item Tijddilatatie; vijanden (test_body._slide) en vijandkogels trager.
+- **ElementReactions** (`Systems/element_reactions.gd`, vanuit DamageCalc.scaled): stoom, plasma, supergeleiding;
+  instellingen in world/element_reactions (één tekstcel).
+- **Vertaling:** skill tree en infovak via tr() + Data/translations.json.
+- **Sheet:** tabblad **Player** (player_base via INDEX/MATCH-formules op kolomnaam); nieuwe kolommen behavior_escort_*
+  (ook Units AN-AR), item_side_seconds, element_reactions, push_near_factor/push_far_factor; 8 skillrijen en
+  item_time_dilation. CSV tab had meer kolommen nodig (ARRAYFORMULA gaf #REF!). SSoT 372 kolommen; CSV = sheet (aa030b30).
+- **Valkuil sheet:** de Name box springt bij een ander tabblad eerst naar A1; altijd controleren of de selectie klopt
+  vóór Invoegen/Verwijderen (anders plak je over bestaande rijen).
 
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).

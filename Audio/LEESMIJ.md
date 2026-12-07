@@ -85,6 +85,12 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 | player_death | Speler dood | P | ja |
 | weapon_swap / module_swap | Wisselen | → ui_click | ja |
 | item_use | Item gebruiken (Q / R1), ook Floor Manager | P | ja |
+| item_throw | Flitsgranaat / Event Horizon weggeschoten | P | ja (7 dec) |
+| magnet_pickup | Magneet-item opgepakt | P | ja (7 dec) |
+| energy_harvest | Energy erbij (Energy-oogst, zwarte straler) | P | ja (7 dec) |
+| heat_burst | Heat build-up: salvo rondom | P | ja (7 dec) |
+| time_field_loop | Tijddilatatie-veld (loop) | P | ja (7 dec) |
+| reaction_steam, reaction_plasma, reaction_superconduct | Elementreacties | → acid_hiss / explosion_small / hit_shield | ja (7 dec) |
 | teleport_home | Rode laarzen, Sprongpoort, vloek Onrust | P | ja |
 | curse_beep | Vloek Onrust: piep vlak voor de teleport | P | ja |
 | flashbang | Flitsgranaat | P | ja |
