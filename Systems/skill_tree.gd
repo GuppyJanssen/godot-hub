@@ -4,9 +4,10 @@ extends Control
 ## Hoe het werkt:
 ## - De stamboom (wie is de parent) is in elke save gelijk; de plek van de takken verschilt per save.
 ##   Zie SkillTreeLayout. De seed daarvoor (tree_seed) wordt bij de eerste keer openen in de save gezet.
-## - Een skill die je nog nooit hebt gekocht is een zwart vakje met "?". Je kunt er punten in zetten
-##   (of hem vrijspelen) als een voorouder binnen je zichtbereik NU punten heeft; zichtbereik 1 = de
-##   parent (Daan, 29 nov: ook de root moet punten hebben). Dan zie je wat het is (discovered_skills).
+## - Een skill die je nog nooit hebt gekocht is een zwart vakje met "?". Je kunt hem vrijspelen en er
+##   punten in zetten als je hem KUNT ZIEN (binnen je zichtbereik) en de skill ervoor (de parent)
+##   vrijgespeeld is. Punten in de skill ervoor zijn niet meer nodig (Daan, 7 dec (19); was: een
+##   voorouder moest NU punten hebben). Dan zie je wat het is (discovered_skills).
 ## - Slotje op een skill = zichtbaar, maar nu niet te kopen of vrij te spelen (zie set_locked).
 ## - Achtergrond: MenuBackground (zelfde ruimte als het titelscherm) met een donkere laag erover.
 ## - De rand van een cirkel heeft de kleur van de soort skill (kolom skill_kind in de SSOT).
@@ -212,15 +213,15 @@ func update_skill_tree_visuals() -> void:
 		# met punten (en het midden). Een skill die je ooit kocht maar die door verval buiten je zicht
 		# valt, wordt weer een donker vakje met "?" tot je hem weer kunt zien.
 		var in_view: bool = in_view_of.has(skill_id)
+		_in_view[skill_id] = in_view
 		var discovered: bool = (is_root or _is_discovered(skill_id)) and in_view
 		# Eén stap voorbij je zicht (Daan, 6 dec (11)): kinderen van een skill die je ziet staan er als
 		# donker vakje met "?", zodat je ziet dat een tak verder gaat. Wat erachter zit blijft geheim.
 		var hint_ahead: bool = not in_view and in_view_of.has(parent_id)
 		var visible_now: bool = in_view or hint_ahead or on_path.has(skill_id)
-		# Daan (28 nov): punten zetten kan als de skill vrijgespeeld is en binnen je zichtbereik ligt.
-		# Daan (29 nov): ook een voorouder binnen je zichtbereik moet NU punten hebben (de root ook);
-		# zonder punten in de root kun je dus niets erachter kopen of vrijspelen.
-		var reachable: bool = (in_view or on_path.has(skill_id)) and _has_paid_ancestor(skill_id) and _door_open(skill_id) \
+		# Daan (7 dec (19)): kopen en vrijspelen kan als je de skill ziet en de skill ervoor vrijgespeeld
+		# is; punten in de skill ervoor zijn niet meer nodig. Deuren en tegenpolen blijven gelden.
+		var reachable: bool = in_view and _parent_unlocked(skill_id) and _door_open(skill_id) \
 				and _exclusive_rival(skill_id) == ""
 		var buyable: bool = reachable and _is_unlocked(skill_id)
 		node.visible = visible_now
@@ -347,27 +348,27 @@ func _vision_range() -> int:
 ## - Eerst een skill met punten (geen deur ertussen): normale weg, open.
 ## - Eerst een volle deur: open. Eerst een niet-volle deur: alleen open als je verderop binnen je
 ##   zichtbereik een skill met punten (of het midden) hebt; daarbuiten is het dicht.
-## Heeft een voorouder binnen je zichtbereik NU punten? Een root (geen parent) mag altijd.
-## Zichtbereik 1 = de parent zelf; met de zicht-skill ook verder terug (Daan, 29 nov).
-func _has_paid_ancestor(skill_id: String) -> bool:
-	var current: String = _parents.get(skill_id, "")
-	if current == "":
-		return true
-	var vision: int = _vision_range()
-	var steps: int = 0
-	while current != "" and steps < vision:
-		steps += 1
-		if _level_of(current) > 0:
-			return true
-		current = _parents.get(current, "")
-	return false
+## Welke skills je NU kunt zien (gevuld in update_skill_tree_visuals; zie daar).
+var _in_view: Dictionary = {}
+
+## Mag je deze skill kopen of vrijspelen wat de weg ernaartoe betreft? Je moet hem zien (zichtbereik)
+## en de skill ervoor moet vrijgespeeld zijn (Daan, 7 dec (19)). Het midden mag altijd.
+func _can_reach(skill_id: String) -> bool:
+	return bool(_in_view.get(skill_id, false)) and _parent_unlocked(skill_id)
 
 
-## Uitleg voor de popup: welke skill eerst punten moet hebben.
-func _needs_parent_text(skill_id: String) -> String:
+func _parent_unlocked(skill_id: String) -> bool:
 	var parent_id: String = _parents.get(skill_id, "")
-	return tr("Op slot: zet eerst punten in %s.") % Ssot.get_text(parent_id, "ingame_name", parent_id) \
-			if _nodes.has(parent_id) and _nodes[parent_id].discovered else tr("Op slot: zet eerst punten in de skill ervoor.")
+	return parent_id == "" or _is_unlocked(parent_id)
+
+
+## Uitleg voor de popup: waarom de weg nog dicht is (niet in zicht, of de skill ervoor nog op slot).
+func _needs_parent_text(skill_id: String) -> String:
+	if not bool(_in_view.get(skill_id, false)):
+		return tr("Op slot: buiten je zicht. Zet punten in een skill ervoor (of vergroot je zicht).")
+	var parent_id: String = _parents.get(skill_id, "")
+	return tr("Op slot: speel eerst %s vrij.") % Ssot.get_text(parent_id, "ingame_name", parent_id) \
+			if _nodes.has(parent_id) and _nodes[parent_id].discovered else tr("Op slot: speel eerst de skill ervoor vrij.")
 
 
 func _door_open(skill_id: String) -> bool:
@@ -536,10 +537,10 @@ func _activate_skill(skill_id: String) -> void:
 	# Elke klik op een (zichtbare) skill zet het infovak erop vast. Een nog niet vrijgespeelde
 	# skill regelt dat hieronder zelf (eerste klik selecteert, tweede speelt vrij).
 	if tree_node != null and tree_node.visible and _selected_id != skill_id \
-			and (_is_unlocked(skill_id) or not _has_paid_ancestor(skill_id) or not _door_open(skill_id) \
+			and (_is_unlocked(skill_id) or not _can_reach(skill_id) or not _door_open(skill_id) \
 			or _exclusive_rival(skill_id) != ""):
 		_select(skill_id)
-	if tree_node != null and tree_node.visible and not _has_paid_ancestor(skill_id):
+	if tree_node != null and tree_node.visible and not _can_reach(skill_id):
 		_keepium_message = _needs_parent_text(skill_id)
 		_update_popup()
 	elif tree_node != null and tree_node.visible and not _door_open(skill_id):
@@ -891,7 +892,7 @@ func _update_popup() -> void:
 
 	# Status: eerst alle redenen waarom hij op slot zit (in woorden).
 	var lock_lines: Array = []
-	if not _has_paid_ancestor(id):
+	if not _can_reach(id):
 		lock_lines.append(_needs_parent_text(id).trim_prefix(tr("Op slot: ")))
 	elif not _door_open(id):
 		lock_lines.append(_door_needed_text(id))

@@ -730,5 +730,17 @@
  "schoten": {
   "nl": "schoten",
   "en": "shots"
+ },
+ "Op slot: buiten je zicht. Zet punten in een skill ervoor (of vergroot je zicht).": {
+  "nl": "Op slot: buiten je zicht. Zet punten in een skill ervoor (of vergroot je zicht).",
+  "en": "Locked: out of sight. Put points into a skill before it (or increase your sight)."
+ },
+ "Op slot: speel eerst %s vrij.": {
+  "nl": "Op slot: speel eerst %s vrij.",
+  "en": "Locked: unlock %s first."
+ },
+ "Op slot: speel eerst de skill ervoor vrij.": {
+  "nl": "Op slot: speel eerst de skill ervoor vrij.",
+  "en": "Locked: unlock the skill before it first."
  }
 }

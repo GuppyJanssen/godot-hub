@@ -21,6 +21,8 @@ class_name SkillTreeLayout
 ## Elke deur is een eigen arm (Daan, 6 dec): tier 2 en 3 worden over de armen verdeeld, zodat er
 ## meerdere routes zijn. Zie build_tree.
 ## parent_skill_id uit de sheet telt alleen als die parent in dezelfde ring of de ring ervoor ligt.
+## TEGENPOLEN ZIJN DOODLOPEND (Daan, 7 dec (19)): een skill met skill_exclusive_with (roodverschuiving,
+## albedo, Heavy Rounds ...) is nooit de parent van een andere skill of deur. Zie is_dead_end.
 ## De deur-regel zelf (volle deur op de normale weg, omzeilen via zichtbereik) staat in skill_tree.gd.
 ##
 ## Ontwikkelaarsnotities:
@@ -58,6 +60,14 @@ const MIN_TIER_BAND := 420.0
 const MIN_DOOR_BAND := 200.0
 ## Ruimte die een skill nodig heeft in een ring (keer MIN_NODE_SPACING²): hoe hoger, hoe ruimer.
 const BAND_AREA_PER_SKILL := 2.4
+
+
+## Kolom met de tegenpool van een skill (zelfde kolom als skill_tree.gd EXCLUSIVE_COLUMN).
+const EXCLUSIVE_COLUMN := "skill_exclusive_with"
+
+## Doodlopende tak: een tegenpool-skill heeft nooit kinderen (Daan, 7 dec (19)).
+static func is_dead_end(skill_id: String) -> bool:
+	return Ssot.get_text(skill_id, EXCLUSIVE_COLUMN, "").strip_edges() != ""
 
 
 static func tier_of(skill_id: String) -> int:
@@ -193,7 +203,7 @@ static func _place(skill_id: String, band: int, sector: Vector2, radii: Array, p
 	var inner: float = maxf(ring.x + MIN_NODE_SPACING * 0.45, MIN_NODE_SPACING if band == 0 else 0.0)
 	var outer: float = maxf(inner + 1.0, ring.y - MIN_NODE_SPACING * 0.45)
 	var wanted: String = Ssot.get_text(skill_id, PARENT_COLUMN, "").strip_edges()
-	if not (wanted != skill_id and positions.has(wanted) and band_of(wanted) in allowed_bands):
+	if not (wanted != skill_id and positions.has(wanted) and band_of(wanted) in allowed_bands) or is_dead_end(wanted):
 		wanted = ""
 	for attempt in PLACE_TRIES:
 		var spot: Vector2
@@ -223,7 +233,7 @@ static func _place(skill_id: String, band: int, sector: Vector2, radii: Array, p
 	var best: String = ""
 	var best_d: float = INF
 	for other in positions:
-		if band_of(other) in allowed_bands or other == _root_key(parents):
+		if (band_of(other) in allowed_bands or other == _root_key(parents)) and not is_dead_end(other):
 			var d: float = (positions[other] as Vector2).distance_to(fallback)
 			if d < best_d:
 				best_d = d
@@ -253,6 +263,8 @@ static func _best_parent(spot: Vector2, allowed_bands: Array, only: String, posi
 		var is_root: bool = (positions[other] as Vector2) == Vector2.ZERO
 		if not (band_of(other) in allowed_bands or (is_root and 0 in allowed_bands)):
 			continue
+		if is_dead_end(other):
+			continue  # tegenpool: doodlopende tak
 		var d: float = (positions[other] as Vector2).distance_to(spot)
 		if d > MAX_EDGE_LENGTH:
 			continue
