@@ -111,7 +111,7 @@ func _physics_process(delta: float) -> void:
 
 func _hit_everything_in_reach() -> void:
 	var tree: SceneTree = get_tree()
-	if from_enemy:
+	if from_enemy and shooter_faction != Decoy.ALLY_SIDE:  # golf van een lokdoel raakt de speler niet
 		var player: Node = Game.active_player
 		if player is Node2D and is_instance_valid(player):
 			_try_hit(player)

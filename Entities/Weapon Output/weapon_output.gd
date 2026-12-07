@@ -402,7 +402,8 @@ func _explode() -> void:
 		flash.set("radius", explosion_radius)
 		get_tree().current_scene.add_child(flash)
 		flash.global_position = center
-	if from_enemy:
+	# Bom van een lokdoel of verliefde vijand (Decoy.ALLY_SIDE): geen friendly fire op de speler (Daan, 7 dec (18)).
+	if from_enemy and shooter_faction != Decoy.ALLY_SIDE:
 		var player: Node2D = Game.active_player
 		if is_instance_valid(player) and player.global_position.distance_to(center) <= explosion_radius:
 			player.take_damage(DamageCalc.scaled(explosion_damage, damage_type, player))
@@ -416,6 +417,8 @@ func _explode() -> void:
 		# de moeite is, zie TargetPicker.aoe_ok). Zonder factie (testdummy) niet.
 		if from_enemy and not ("faction" in node and str(node.faction) != ""):
 			continue
+		if shooter_faction == Decoy.ALLY_SIDE and node.is_in_group("player_allies"):
+			continue  # bom van jouw kant raakt je lokdoelen en verliefde vijanden niet
 		if node.global_position.distance_to(center) <= explosion_radius:
 			victims[node] = true
 	for victim in victims:

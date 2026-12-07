@@ -341,7 +341,7 @@ func _ammo_table() -> Dictionary:
 
 
 ## Volle munitie van een wapen uit de SSoT (base_ammo). -1 = oneindig.
-static func full_ammo(weapon_id: String) -> int:
+func full_ammo(weapon_id: String) -> int:
 	var amount: int = roundi(Ssot.get_number(weapon_id, "base_ammo", 0.0))
 	return clampi(amount, 1, AMMO_LIMIT) if amount > 0 else -1
 

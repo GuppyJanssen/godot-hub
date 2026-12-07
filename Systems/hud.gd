@@ -51,9 +51,10 @@ func _ready() -> void:
 	
 	_find_active_player()
 
-	# Itemvak rechtsonder (eenmalige items, Daan 5 dec). Verbergt zichzelf buiten een run.
+	# Itemvak rechtsboven onder de loot-lijst (eenmalige items; Daan 7 dec (18)). Verbergt zichzelf buiten een run.
 	var item_slots := ItemSlotHud.new()
 	item_slots.name = "ItemSlotHud"
+	item_slots.follow = currency_container
 	add_child(item_slots)
 
 	# Alarmbalkje bovenin (Daan, 6 dec): zichtbaar zolang vijanden in deze kamer alarm hebben.

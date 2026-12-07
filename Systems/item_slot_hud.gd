@@ -1,6 +1,7 @@
 extends Control
 class_name ItemSlotHud
-## ItemSlotHud – het itemvak in beeld, midden onderin (Daan 7 dec; was rechtsonder). Zie ItemSlots.
+## ItemSlotHud – het itemvak in beeld, rechtsboven onder de loot-lijst (Daan 7 dec (18): midden onderin zat
+## het schip er precies achter als je van onderen een kamer binnenkwam). Zie ItemSlots.
 ##
 ## Per vak: een vierkant met het plaatje van het item (Placeholders/Items/<id>.png of Maiks eigen
 ## sprite), de naam eronder en de toets erboven ("Q / R3", volgt de ingestelde toets).
@@ -26,13 +27,15 @@ var _seen_revision: int = -1
 var _seen_hint: String = ""
 var _textures: Dictionary = {}
 var _timer_redraw: float = 0.0
+## De loot-lijst (CurrencyContainer) waaronder het vak staat; zet de HUD. Zonder: rechtsboven.
+var follow: Control = null
+## Ruimte tussen de loot-lijst en het vak (pixels, alleen uiterlijk).
+const BELOW_LOOT_GAP := 16.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	grow_horizontal = Control.GROW_DIRECTION_BOTH
-	grow_vertical = Control.GROW_DIRECTION_BEGIN
+	set_anchors_preset(Control.PRESET_TOP_LEFT)  # plek zelf uitrekenen in _process (onder de loot-lijst)
 
 
 func _process(delta: float) -> void:
@@ -45,7 +48,10 @@ func _process(delta: float) -> void:
 	var width: float = maxf(count * SLOT_SIZE + (count - 1) * GAP, passive_count * (PASSIVE_SIZE + 6.0))
 	var wanted := Vector2(width, SLOT_SIZE + 52.0 + PASSIVE_ROW)
 	var screen: Vector2 = get_viewport_rect().size
-	var wanted_pos := Vector2((screen.x - wanted.x) * 0.5, screen.y - MARGIN.y - wanted.y)
+	var top: float = MARGIN.y
+	if is_instance_valid(follow) and follow.visible:
+		top = follow.global_position.y + follow.size.y + BELOW_LOOT_GAP
+	var wanted_pos := Vector2(screen.x - MARGIN.x - wanted.x, top)
 	if size != wanted or position != wanted_pos:
 		size = wanted
 		position = wanted_pos
