@@ -1,7 +1,7 @@
 # CLAUDE.md – godot-hub (2D space rogue-lite)
 
 Claude Code leest dit bestand aan het begin van elke sessie in deze map.
-Houd het kort en actueel. Bijgewerkt: 7 december 2026 (ronde 18: tabblad Player onder elkaar, itemvak onder de loot, geen friendly fire van lokdoelen, Brainstorm verwerken).
+Houd het kort en actueel. Bijgewerkt: 7 december 2026 (ronde 19: skills per tier in paren, kopen zonder punten in de skill ervoor, tegenpolen doodlopend).
 
 - Ontwerp: https://claude.ai/artifact/JjvwFyx6Jtb8dEDUjxFCj9
 - Ideeën, planning en takenlijst: https://claude.ai/artifact/Cvi6x9PXQSMgAGeYU4JHJB
@@ -638,6 +638,21 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   Een "Invalid range"-venster (bereik groter dan het tabblad) blokkeert alles tot je OK klikt.
 - CSV = sheet (c253c009). Daan: Hyper Overdrive +10% bereik per level; unit_medium/heavy levens 30/50; rij "Further"
   met dubbel id skill_range (vraag in Open punten; het spel neemt de laatste).
+
+## Toegevoegd op 7 december 2026 (19) (0158836 en verder)
+
+- **Koopregel skill tree:** kopen en vrijspelen = de skill is in zicht (`_in_view`, gevuld in
+  update_skill_tree_visuals) en de parent is vrijgespeeld (`_parent_unlocked`); samen `_can_reach`. Punten in de
+  skill ervoor zijn niet meer nodig (de oude `_has_paid_ancestor` is weg). Zicht komt nog steeds van skills met
+  punten (en het midden). Deuren en tegenpolen gelden nog.
+- **Tegenpolen doodlopend:** SkillTreeLayout.is_dead_end (kolom skill_exclusive_with ingevuld) = nooit parent
+  (_best_parent, gewenste parent uit de sheet en de noodoplossing slaan ze over).
+- **Skills per tier in paren** (Daan): ids met _t1/_t2 (Daan: skill_range_t1 Further, skill_range_t2 Hyper
+  Overdrive). Nieuw tier 1 (keuze Claude, half zo sterk, ~40% van de prijs): skill_speed_t1, shield_t1,
+  shield_regen_t1, fire_rate_t1, max_health_t1, health_regen_t1, shot_speed_t1, damage_t1, loot_magnet_t1,
+  precision_t1, knockback_t1, handling_t1, energy_t1, sight_t1. Bestaande ids (skill_speed, skill_shield ...)
+  bleven staan (saves en code), maar zijn tier 2 geworden met 2× het effect en ~1,5× de prijs.
+- CSV = sheet (73ca71cd), 328 regels. Nieuwe skillrijen SSoT 108-121 (boven de deuren).
 
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).
