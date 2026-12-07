@@ -1,7 +1,7 @@
 # CLAUDE.md – godot-hub (2D space rogue-lite)
 
 Claude Code leest dit bestand aan het begin van elke sessie in deze map.
-Houd het kort en actueel. Bijgewerkt: 7 december 2026 (ronde 15: magneten, nieuwe skills, elementreacties, tabblad Player).
+Houd het kort en actueel. Bijgewerkt: 7 december 2026 (ronde 16: element-effecten en 45 reacties, magneten willekeurig, zwart gat, alle overrides).
 
 - Ontwerp: https://claude.ai/artifact/JjvwFyx6Jtb8dEDUjxFCj9
 - Ideeën, planning en takenlijst: https://claude.ai/artifact/Cvi6x9PXQSMgAGeYU4JHJB
@@ -572,6 +572,32 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   item_time_dilation. CSV tab had meer kolommen nodig (ARRAYFORMULA gaf #REF!). SSoT 372 kolommen; CSV = sheet (aa030b30).
 - **Valkuil sheet:** de Name box springt bij een ander tabblad eerst naar A1; altijd controleren of de selectie klopt
   vóór Invoegen/Verwijderen (anders plak je over bestaande rijen).
+
+## Toegevoegd op 7 december 2026 (16) (c805b45 t/m ffd55b6)
+
+- **Debug_Overlay:** `_update_dashboard` bouwt uitgesteld (`_rebuild_dashboard.call_deferred`), weg met de fout
+  "Parent node is busy setting up children".
+- **Magneten:** op de grond wisselt het plaatje (WeaponPickup._cycle_magnet_icon, naam "Magneet (?)"); oppakken
+  = willekeurige magneet; elke magneet werkt item_duration s (300). RunState.extra["magnets"] = {id: [seconden]}.
+- **ElementStatus** (`Systems/element_status.gd`): ijs = alles trager (test_body._time_factor, Player cold),
+  hitte = DoT (DamageOverTime heat), stroom = stun 1 s / vrij 2 s / stun 1 s, 5 s geen schild (EnemyShield._shocked,
+  Player) en geen alarm. Instellingen world/element_effects.
+- **ElementReactions** herschreven: 10 elementen, 45 paren (DEFAULT_TABLE, keuze Claude), 10 effecten; per paar
+  te veranderen in world/element_reaction_table; vulnerable via DamageCalc.factor; suppress tijdens DoT-tikken.
+- **Raket/orb bomb:** projectile_health = aantal treffers (elke kogel -1). Raket 2.
+- **Zwart gat:** kracht × (closeness + core_boost × closeness⁶), swirl × (1-closeness)², vangen (Player.damp_drift)
+  vanaf 70% naar binnen, schade aflopend tot 1,6× de kern; kolommen neutral_core_boost (12) en neutral_capture (4);
+  base_damage 400. Player: duw dooft 4× sneller uit zodra er niets meer duwt (DRIFT_FREE_DECAY).
+- **Hybrides:** FactionWar._hybrids_allowed, world/hybrid_start_minutes "4/8/12".
+- **HUD:** itemvak midden onderin; modulewiel gespiegeld aan het wapenwiel (geen ITEM_SLOT_CLEARANCE meer).
+- **Winkel/pick-ups:** WeaponPickup._layout_labels: naam groeit omhoog, knophint in een donker vakje eronder.
+- **Blinde units** (scan_radius 0, spores) negeren blind() (flitsgranaat, stoom).
+- **Sheet:** alle vijand-overrides (19 facties × 7 types, Units 34-166, SSoT 145-277 met directe formules naar Units),
+  factie X Wild Aliens (Units 31, SSoT 143). Nieuwe kolommen hybrid_start_minutes, neutral_core_boost,
+  neutral_capture, element_effects, element_reaction_table. CSV = sheet (91dddee3). Open punten: alle tests bij elkaar
+  (nieuwste bovenaan), reactietabel bij 8 Wapens.
+- **CSV gelijkzetten zonder de hele CSV door het gesprek:** regelhashes van de repo-CSV naar de browser, de browser
+  geeft alleen nieuwe regels terug (ijl: alleen gevulde cellen), een Python-script bouwt de CSV en controleert de hash.
 
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).

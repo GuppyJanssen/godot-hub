@@ -90,7 +90,7 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 | energy_harvest | Energy erbij (Energy-oogst, zwarte straler) | P | ja (7 dec) |
 | heat_burst | Heat build-up: salvo rondom | P | ja (7 dec) |
 | time_field_loop | Tijddilatatie-veld (loop) | P | ja (7 dec) |
-| reaction_steam, reaction_plasma, reaction_superconduct | Elementreacties | → acid_hiss / explosion_small / hit_shield | ja (7 dec) |
+| reaction_blind_area, reaction_explosion, reaction_shield_break, reaction_acid_cloud, reaction_vulnerable, reaction_chain, reaction_blind, reaction_pull, reaction_push, reaction_slow_field | Elementreacties (één per soort effect) | → acid_hiss / explosion_small / hit_shield / acid_hiss / hit_armor / ion_zap / flashbang / push_hit / push_hit / time_field_loop | ja (7 dec) |
 | teleport_home | Rode laarzen, Sprongpoort, vloek Onrust | P | ja |
 | curse_beep | Vloek Onrust: piep vlak voor de teleport | P | ja |
 | flashbang | Flitsgranaat | P | ja |
