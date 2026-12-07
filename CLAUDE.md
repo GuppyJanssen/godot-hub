@@ -1,7 +1,7 @@
 # CLAUDE.md – godot-hub (2D space rogue-lite)
 
 Claude Code leest dit bestand aan het begin van elke sessie in deze map.
-Houd het kort en actueel. Bijgewerkt: 7 december 2026 (ronde 16: element-effecten en 45 reacties, magneten willekeurig, zwart gat, alle overrides).
+Houd het kort en actueel. Bijgewerkt: 7 december 2026 (ronde 17: munitie voor opgeraapte wapens, Wild Aliens + koningin, element-effecten zichtbaar, wit gat meer rotzooi).
 
 - Ontwerp: https://claude.ai/artifact/JjvwFyx6Jtb8dEDUjxFCj9
 - Ideeën, planning en takenlijst: https://claude.ai/artifact/Cvi6x9PXQSMgAGeYU4JHJB
@@ -598,6 +598,31 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   (nieuwste bovenaan), reactietabel bij 8 Wapens.
 - **CSV gelijkzetten zonder de hele CSV door het gesprek:** regelhashes van de repo-CSV naar de browser, de browser
   geeft alleen nieuwe regels terug (ijl: alleen gevulde cellen), een Python-script bouwt de CSV en controleert de hash.
+
+## Toegevoegd op 7 december 2026 (17) (d5ed338)
+
+- **Munitie** (Daan): schieten kost geen energy meer. RunState "MUNITIE": extra["weapon_ammo"] = {id: [over, max]},
+  geen regel = oneindig. full_ammo = SSoT base_ammo (KS; leeg/0 = oneindig). Gekocht (winkel) of vrijgespeeld (skill
+  tree, startwapen) = oneindig. use_ammo: op = wapen uit het vak (geluid ammo_empty), alles leeg = startwapen terug;
+  RunState roept zelf Player.on_weapons_changed aan (niemand luistert naar weapons_changed). WeaponPickup.ammo
+  (AMMO_UNSET -2 = vol, -1 = oneindig) gaat mee bij ruilen en in de save; dubbel oprapen = munitie erbij
+  (ammo_pickup). Player.spend_weapon_ammo (ook alt fire beam). HUD: AmmoRow = kopie van EnergyRow, oranje, "over / max".
+  energy_cost_per_dps en SsotWeapon.energy_per_shot worden niet meer gebruikt.
+- **Wild Aliens:** behavior_agro "skittish" (test_body._update_skittish): vlucht voor speler en facties binnen
+  scan_radius, langs de rand; in het nauw (rand in de vluchtrichting en gevaar < behavior_cornered_distance) = op het
+  gevaar af en bijten (contactschade). Units met escorte zitten in groep "escort_leaders"; schuwe units binnen hun
+  escortestraal vechten gewoon (_leader_near, elke 0,2 s). Koningin = enemy_x_queen (geen unit_queen-rij; alles op de
+  override), escorte light. F1 > Wild Aliens zet 6 aaseters + koningin neer. Spawnen in kamers: nog niet.
+  Placeholders Units/x_light.png, x_queen.png.
+- **ElementFx** (`Systems/element_fx.gd`): uiterlijk van elementen op het doel, aangemaakt in ElementStatus.apply.
+  top_level-kind "ElementFx", hertekent 20×/s, max 80 tegelijk, ruimt zichzelf op.
+- **Wit gat:** tabel vooral asteroid/wreck, white_hole_interval 1, white_hole_max 60 (alleen sheet).
+- **Sheet:** Units kolom AN behavior_cornered_distance, rij 167 koningin; SSoT kolommen DG (behavior_cornered_distance,
+  formules naar Units AN) en KS (base_ammo), rij 279 koningin (de tabel Table1 vult formules zelf aan bij een nieuwe rij).
+  Wapenkolommen vanaf KS en gedragkolommen vanaf DG schuiven één letter op. CSV = sheet (2f03f9d8), 379 kolommen.
+  Open punten: tests per onderwerp (Daan 7 dec), 167-175 nieuw.
+- **Sheet-tip:** een tab wisselen met een echte klik (find + left_click) is betrouwbaarder dan een JS-klik; opmaak
+  van een rij kopiëren lukt met Paint format (rij selecteren, knop, rijkop van de doelrij klikken).
 
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).

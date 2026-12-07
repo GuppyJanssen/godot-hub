@@ -70,7 +70,9 @@ Status: **P** = placeholder van Claude, **→ x** = nog geen bestand, gebruikt x
 | shoot_shotgun | Schot shotgun | P | ja |
 | shoot_wave_cannon | Duwgolf | P | ja |
 | alt_fire | Alt fire loslaten | P | ja (7 dec) |
-| energy_empty | Schieten zonder energy | → ui_error | ja |
+| energy_empty | Reserve (schieten kost sinds 7 dec (17) geen energy meer) | → ui_error | ja |
+| ammo_empty | Wapen leeg: munitie op, het wapen verdwijnt | P | ja (7 dec (17)) |
+| ammo_pickup | Munitie erbij (hetzelfde wapen nog eens opgeraapt) | P | ja (7 dec (17)) |
 
 Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 
