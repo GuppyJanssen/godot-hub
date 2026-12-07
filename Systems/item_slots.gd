@@ -26,7 +26,7 @@ const EXTRA_KEY := "item_slots"
 const DEFAULT_SLOT_COUNT := 1
 const MAX_SLOT_COUNT := 4
 const SINGLE_USE := ["item_chaos", "item_reverse", "item_star", "item_repair", "item_shield_charge", "item_energy_cell", "item_event_horizon", "item_home", "item_curse_drift",
-	"item_invisibility", "item_flashbang", "item_cleanse", "item_love_potion", "item_boss_jump"]
+	"item_invisibility", "item_flashbang", "item_cleanse", "item_love_potion", "item_boss_jump", "item_floor_manager"]
 
 ## Telt op bij elke wijziging, zodat de HUD weet wanneer hij moet hertekenen.
 static var _revision: int = 0
@@ -71,6 +71,10 @@ static func add(id: String) -> bool:
 	if id == CurseTeleport.ROW:
 		_start_curse()
 		return true
+	# Floor Manager: werkt meteen en de hele run (gaat niet in het vak).
+	if id == FloorManager.ROW:
+		FloorManager.activate()
+		return true
 	var list: Array = slots()
 	var free: int = list.find("")
 	if free < 0:
@@ -86,6 +90,9 @@ static func swap_in(id: String) -> String:
 		return ""
 	if id == CurseTeleport.ROW:
 		_start_curse()
+		return ""
+	if id == FloorManager.ROW:
+		FloorManager.activate()
 		return ""
 	var list: Array = slots()
 	if list.has(""):
@@ -129,6 +136,8 @@ static func apply_effect(id: String) -> void:
 		SingleUseItems.use(id)
 	elif id == CurseTeleport.ROW:
 		_start_curse()
+	elif id == FloorManager.ROW:
+		FloorManager.activate()
 	else:
 		push_warning("ItemSlots: onbekend item '%s', niets gedaan." % id)
 		return

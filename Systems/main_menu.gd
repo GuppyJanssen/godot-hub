@@ -71,6 +71,7 @@ func _on_new_run_button_pressed() -> void:
 	LootResources.bank_run_loot()
 	# Moeilijkheid van dit slot (gekozen bij het nieuwe spel, Daan 5 dec).
 	RunState.start_new_run(SaveSystem.new().get_loaded_meta_progress().difficulty, _read_seed())
+	Sfx.play_music("run_start", 0.3)  # korte stinger; de kamer zet daarna zijn eigen muziek
 	
 	# =========================================================================
 	# 2. HARD-LOCK RESETS & SCHONE LEI CONFORM BLUEPRINT

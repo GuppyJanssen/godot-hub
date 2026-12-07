@@ -207,6 +207,7 @@ func _process_charge(delta: float) -> void:
 
 func _release() -> void:
 	var amount: float = clampf(_charge / _charge_time(), 0.0, 1.0)
+	Sfx.play("alt_fire", global_position)
 	_stop_charge()
 	var overrides: Dictionary = {
 		"single": true,

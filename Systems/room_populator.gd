@@ -44,6 +44,7 @@ const DEFAULTS := {
 	"room_factory_min": 1.0,
 	"room_factory_max": 3.0,
 	"room_heavy_chance": 0.35,
+	"room_tower_chance": 0.06,
 	"room_grunts_per_factory": 2.0,
 	"room_heavies_per_factory": 1.0,
 	"room_factory_spacing": 260.0,
@@ -60,6 +61,11 @@ const AREA_MARGIN := Vector2(260, 180)
 ## Zet de fabrieken van deze kamer neer, als kinderen van 'parent'.
 ## Roep dit aan VOOR de kamer bewaarde objecten terugzet: fabrieken die al stonden, halen hun
 ## eigen gegevens (HP, teller) zelf op, en de kamer slaat ze dan over.
+const TOWER_SEED_SALT := 0x7A11
+## Afstand van een verdedigingstoren tot het gebouw dat hij bewaakt.
+const TOWER_RING_DISTANCE := 320.0
+
+
 static func populate(parent: Node, ring: int, room_index: int) -> void:
 	var war: Node = parent.get_node_or_null("/root/FactionWar")
 	if war == null or not war.active:
@@ -153,9 +159,40 @@ static func populate(parent: Node, ring: int, room_index: int) -> void:
 		_place(parent, scene, second_rng, second, second_count, second_area, placed, heavy_chance, grunts, heavies, front_total)
 		_place_commandos(parent, second_rng, second, second_area, placed, "%d_%d_%d" % [ring, room_index, gen], fill)
 
+	# Torens (Daan, 7 dec): vooral verdediging bij HQ's en outposts (komen later via
+	# place_defense_towers). In een gewone kamer heel soms één toren naast een fabriek van de bezitter
+	# (world/room_tower_chance). Eigen random-generator, zodat de fabrieken op hun plek blijven.
+	if count > 0 and not late_front:
+		var tower_rng := RandomNumberGenerator.new()
+		tower_rng.seed = RunState.room_seed(ring, room_index, gen) ^ TOWER_SEED_SALT
+		if tower_rng.randf() < clampf(_setting("room_tower_chance"), 0.0, 1.0):
+			var near: Vector2 = placed[tower_rng.randi_range(0, mini(count, placed.size()) - 1)]
+			place_defense_towers(parent, owner, near, 1, tower_rng, placed)
+
 	print("KAMER: ring ", ring, " kamer ", room_index, " = factie ", owner, ", ", count, " fabriek(en)",
 			(", plus factie %s met %d fabriek(en)" % [second, second_count]) if second != "" else "",
 			" (generatie ", gen, ").")
+
+
+## Zet 'amount' torens van 'faction' rond 'center' (een fabriek, en later een HQ of outpost), op
+## TOWER_RING_DISTANCE afstand, gelijk verdeeld met een willekeurige start. Torens zijn gebouwen
+## (building_type "tower", rij unit_tower) en maken geen units.
+static func place_defense_towers(parent: Node, faction: String, center: Vector2, amount: int,
+		rng: RandomNumberGenerator, placed: Array[Vector2]) -> void:
+	var scene: PackedScene = load(FACTORY_SCENE)
+	if scene == null or amount <= 0 or not Ssot.has_row("unit_tower"):
+		return
+	var area: Rect2 = _area()
+	var start: float = rng.randf() * TAU
+	for i in amount:
+		var pos: Vector2 = center + Vector2.from_angle(start + TAU * float(i) / float(amount)) * TOWER_RING_DISTANCE
+		pos = pos.clamp(area.position, area.end)
+		placed.append(pos)
+		var tower: Node = scene.instantiate()
+		tower.faction = faction
+		tower.building_type = "tower"
+		tower.position = pos
+		parent.add_child(tower)
 
 
 ## Haalt de bewaarde fabrieken (run-id begint met "Spawner_") uit de momentopname van deze kamer.

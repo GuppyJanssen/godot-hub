@@ -117,6 +117,9 @@ const DEFAULT_FORMATION_SPREAD := 160.0
 const FORMATION_PUSH := 0.6
 const FORMATION_CLOSE := 260.0
 var _separation: Vector2 = Vector2.ZERO
+var _swarm_sound: bool = false
+## Hooguit zoveel zoemende spores tegelijk (anders wordt het een brij).
+const MAX_SWARM_SOUNDS := 3
 var _formation_side: float = 0.0
 ## Loopt af na een treffer; bij 0 slaat de vijand alarm. -1 = er loopt niets.
 var _hit_alarm_timer: float = -1.0
@@ -415,7 +418,7 @@ func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 					_weapon.explosion_damage, _weapon.damage_type):
 		_fire_cooldown = SIGHT_CHECK_SECONDS
 		return
-	_fire_cooldown = EnemyGun.fire_interval(_weapon, faction, unit_type)
+	_fire_cooldown = EnemyGun.fire_interval(_weapon, stat_faction, unit_type)
 	EnemyGun.fire(self, _weapon, target.global_position, body_radius + 8.0)
 
 
@@ -887,7 +890,16 @@ func _physics_process(delta: float) -> void:
 	if _sight_timer <= 0.0:
 		_sight_timer = SIGHT_CHECK_SECONDS
 		_look_around(player)
+		var saw_before: bool = _player_in_sight
 		_player_in_sight = (behavior_searching == "hunt" or alerted) and _can_see(player)
+		if _player_in_sight and not saw_before and alerted and not passive:
+			Sfx.play("enemy_alert", global_position)  # een gealarmeerde vijand krijgt je (weer) in zicht
+		# Spores: zoemende zwerm zodra ze achter de speler aan gaan (één keer per spore).
+		if behavior_agro == "kamikaze" and not _swarm_sound and not passive and (alerted or not _leads.is_empty()) \
+				and get_tree().get_nodes_in_group("swarm_sound").size() < MAX_SWARM_SOUNDS:
+			_swarm_sound = true
+			add_to_group("swarm_sound")
+			Sfx.attach_loop("spore_swarm_loop", self)
 		if _player_in_sight:
 			_remember_player(player.global_position)
 		elif alerted and scan_radius > 0.0:
@@ -1397,7 +1409,7 @@ func _raise_alarm() -> void:
 
 ## Hoort deze vijand het alarm van dit unit-type meteen? (SSOT: alarm_instant_from, types met /.)
 func hears_alarm_instantly_from(sender_type: String) -> bool:
-	var list: String = EnemyStats.text(faction, unit_type, "alarm_instant_from", "")
+	var list: String = EnemyStats.text(stat_faction, unit_type, "alarm_instant_from", "")
 	for part in list.split("/", false):
 		if part.strip_edges().to_lower() == sender_type.to_lower():
 			return true
@@ -1468,6 +1480,8 @@ func charm() -> bool:
 	if _charmed or passive or current_health <= 0 or is_queued_for_deletion():
 		return false
 	_charmed = true
+	# Oude stats houden (Daan, 7 dec): de factie voor stats blijft de oude, alleen de kant wisselt.
+	_original_faction = faction
 	faction = Decoy.ALLY_SIDE
 	alerted = false
 	_leads.clear()
@@ -1479,6 +1493,13 @@ func charm() -> bool:
 	add_to_group("player_allies")
 	modulate = Color(1.0, 0.55, 0.85)
 	return true
+
+
+## De factie waar de stats van komen: de oude factie bij een verliefde vijand, anders gewoon faction.
+var _original_faction: String = ""
+var stat_faction: String:
+	get:
+		return _original_faction if _charmed and _original_faction != "" else faction
 
 
 func is_charmed() -> bool:
@@ -1521,12 +1542,12 @@ func _explode() -> void:
 	
 	# Spore: een corrosive wolkje blijft hangen (SSOT: explosion_cloud_duration, explosion_cloud_radius,
 	# base_corrosive_damage). Leeg of 0 = geen wolkje.
-	var cloud_radius: float = EnemyStats.value(faction, unit_type, "explosion_cloud_radius", explosion_radius)
+	var cloud_radius: float = EnemyStats.value(stat_faction, unit_type, "explosion_cloud_radius", explosion_radius)
 	CorrosiveCloud.spawn(get_tree().current_scene, center,
-			EnemyStats.value(faction, unit_type, "explosion_cloud_duration", 0.0),
+			EnemyStats.value(stat_faction, unit_type, "explosion_cloud_duration", 0.0),
 			cloud_radius if cloud_radius > 0.0 else explosion_radius,
-			EnemyStats.value(faction, unit_type, "corrosive_damage", 0.0),
-			EnemyStats.value(faction, unit_type, "explosion_cloud_growth", 3.0))
+			EnemyStats.value(stat_faction, unit_type, "corrosive_damage", 0.0),
+			EnemyStats.value(stat_faction, unit_type, "explosion_cloud_growth", 3.0))
 	
 	# Zelf dood, en maar een fractie van de loot.
 	_loot_factor = kamikaze_loot_factor
@@ -1538,7 +1559,7 @@ func _explode() -> void:
 ## Schade die de speler krijgt als hij tegen deze vijand aan vliegt: base_damage van het type
 ## (met _modifier van type en factie). Leeg = 10.
 func get_contact_damage() -> float:
-	return maxf(0.0, EnemyStats.value(faction, unit_type, "damage", 10.0))
+	return maxf(0.0, EnemyStats.value(stat_faction, unit_type, "damage", 10.0))
 
 
 func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZERO) -> void:

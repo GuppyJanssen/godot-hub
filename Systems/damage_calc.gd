@@ -112,8 +112,8 @@ static func factor(damage_type: String, target: Node) -> float:
 	var parts: PackedStringArray = types_of(damage_type)
 	var own: PackedStringArray = PackedStringArray()
 	var hybrid_neutral: PackedStringArray = PackedStringArray()
-	if "faction" in target and str(target.faction) != "":
-		var letters: String = str(target.faction).to_lower()
+	if "faction" in target and stats_faction_of(target) != "":
+		var letters: String = stats_faction_of(target).to_lower()
 		if is_hybrid(letters):
 			hybrid_neutral = triangle_elements(letters)
 		else:
@@ -202,7 +202,7 @@ static func _armor_side(target: Node, bullet_direction: Vector2) -> int:
 static func _armor_value(target: Node, column: String, fallback: float) -> float:
 	var unit: String = str(target.unit_type) if "unit_type" in target else (str(target.building_type) if "building_type" in target else "")
 	# Eigen vijand-rij, dan factie, dan type (zelfde volgorde als de andere factie-kolommen).
-	var text: String = EnemyStats.text(str(target.faction), unit, column, "").strip_edges().replace(",", ".")
+	var text: String = EnemyStats.text(stats_faction_of(target), unit, column, "").strip_edges().replace(",", ".")
 	if text == "" or not text.is_valid_float():
 		return fallback
 	return text.to_float()
@@ -248,11 +248,22 @@ static func attack_type(attacker: Node) -> String:
 		unit = str(attacker.unit_type)
 	elif "building_type" in attacker:
 		unit = str(attacker.building_type)
-	return normalize(EnemyStats.text(str(attacker.faction), unit, "base_damage_type", ""))
+	return normalize(EnemyStats.text(stats_faction_of(attacker), unit, "base_damage_type", ""))
 
 
 ## Onthoudt welke factie het doel zo raakt (een vijand die door een andere factie geraakt wordt,
 ## slaat dan geen alarm over de speler). Lees het uit met take_hit_by().
+## De factie waarvan de stats van 'node' komen (zwaktes, weerstanden, damage type). Meestal gewoon
+## node.faction; een verliefde vijand (Liefdesdrankje) vecht voor de speler maar houdt de stats van zijn
+## oude factie (Daan, 7 dec): die geeft test_body door als stat_faction.
+static func stats_faction_of(node: Object) -> String:
+	if node == null:
+		return ""
+	if "stat_faction" in node:
+		return str(node.stat_faction)
+	return str(node.faction) if "faction" in node else ""
+
+
 static func mark_attacker(target: Node, attacker_faction: String) -> void:
 	if is_instance_valid(target) and attacker_faction != "":
 		target.set_meta(HIT_BY_META, attacker_faction)
@@ -288,7 +299,7 @@ static func _text_for(target: Node) -> String:
 			unit = str(target.unit_type)
 		elif "building_type" in target:
 			unit = str(target.building_type)
-		return EnemyStats.text(str(target.faction), unit, COLUMN, "")
+		return EnemyStats.text(stats_faction_of(target), unit, COLUMN, "")
 	return ""
 
 

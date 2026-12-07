@@ -115,7 +115,7 @@ const CATALOG := {
 	"spore_swarm_loop": {"vol": -10.0, "voices": 3},
 	# --- Loot, winkel en skill tree ---
 	"loot_pickup": {"vol": -8.0, "voices": 4, "gap": 0.03, "pitch": 0.12},
-	"loot_merge": {"vol": -12.0, "voices": 2, "gap": 0.1},
+	"loot_merge": {"vol": -24.0, "voices": 1, "gap": 0.35, "pitch": 0.15},  # heel subtiel (Daan, 7 dec)
 	"weapon_pickup": {"voices": 2, "pitch": 0.0},
 	"module_pickup": {"voices": 2, "fallback": "weapon_pickup", "pitch": 0.0},
 	"item_pickup": {"voices": 2, "fallback": "weapon_pickup", "pitch": 0.0},

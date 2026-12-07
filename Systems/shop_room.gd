@@ -15,7 +15,7 @@ class_name ShopRoom
 ##     wapen  = cost_unlock van de wapenrij × shop_price_factor (0.2: lage testprijzen)
 ##     module = shop_module_price (world, "olrite 15")
 ##     item   = cost_unlock van de itemrij (item_chaos)
-##   Kopen = op het ding staan en F / driehoekje drukken. Een gekocht wapen of gekochte module geldt
+##   Kopen = op het ding staan en F / vierkantje drukken. Een gekocht wapen of gekochte module geldt
 ##   alleen voor deze run, net als iets wat je vindt.
 ##
 ## Ontwikkelaarsnotities:
@@ -35,7 +35,7 @@ const DEFAULT_MODULE_PRICE := "olrite 15"
 ## Afstand tussen de vakken (pixels, alleen indeling).
 ## Indeling (Daan, 6 dec): de gewone vakken in een veelhoek rond het midden (4 = vierkant, 5 = vijfhoek
 ## ...), het zeldzaamste in het hart. Alleen indeling, geen balans.
-const RING_RADIUS := 390.0  # Daan 6 dec: meer ruimte tussen de vakken (vijfhoek, shop_slots 5)
+const RING_RADIUS := 540.0  # Daan 7 dec: nog meer ruimte tussen de vakken (was 390)
 ## Meer dan één zeldzaam vak: in een klein kringetje in het midden.
 const RARE_RADIUS := 110.0
 const MAX_SLOTS := 10

@@ -34,6 +34,10 @@ var _armed_left: float = -1.0
 var _done: bool = false
 var _time: float = 0.0
 var _texture: Texture2D = null
+## Drift na een duw van de golfkanon (pixels per seconde), remt af met PUSH_FRICTION.
+var _drift: Vector2 = Vector2.ZERO
+const PUSH_FRICTION := 260.0
+const MAX_PUSH_SPEED := 900.0
 
 
 func _ready() -> void:
@@ -85,6 +89,14 @@ func _on_area_entered(area: Area2D) -> void:
 		take_damage()
 
 
+## Golfkanon (Daan, 7 dec): de mijn schuift weg maar gaat niet af. Komt hij daarbij tegen een schip,
+## asteroïde of wrakstuk, dan gaat hij wel gewoon af (body_entered). De nieuwe plek wordt niet bewaard:
+## bij terugkomst ligt hij weer op zijn plek uit de seed.
+func push_without_trigger(push: Vector2) -> void:
+	if not _done and push.is_finite():
+		_drift = (_drift + push).limit_length(MAX_PUSH_SPEED)
+
+
 ## Een explosie ernaast (of iets anders dat schade doet): meteen afgaan.
 func take_damage(_amount: float = 0.0, _flash: bool = true, _hit_dir: Vector2 = Vector2.ZERO) -> void:
 	if not _done and (_armed_left < 0.0 or _armed_left > 0.05):
@@ -93,6 +105,9 @@ func take_damage(_amount: float = 0.0, _flash: bool = true, _hit_dir: Vector2 = 
 
 func _process(delta: float) -> void:
 	_time += delta
+	if _drift != Vector2.ZERO:
+		position += _drift * delta
+		_drift = _drift.move_toward(Vector2.ZERO, PUSH_FRICTION * delta)
 	if _armed_left >= 0.0 and not _done:
 		_armed_left -= delta
 		if _armed_left <= 0.0:

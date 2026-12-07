@@ -180,8 +180,14 @@ func _ready() -> void:
 			SanctuaryRoom.build(self, my_layer, my_room)
 			Sfx.play_music("safe_room")  # nog geen eigen track: valt terug op ambient_space
 		else:
-			Sfx.play_music("ambient_space")
 			RoomPopulator.populate(factory_parent if factory_parent != null else self, my_layer, my_room)
+			# Eigen sfeer voor de boss room en voor een front (Daan, 7 dec); anders de gewone ruimte.
+			if my_layer == LevelManager.LAYER_WIDTHS.size() - 1:
+				Sfx.play_music("boss")
+			elif str(RunState.get_room_change(my_layer, my_room, "pop_second", "")) != "":
+				Sfx.play_music("front")
+			else:
+				Sfx.play_music("ambient_space")
 		# Neutrals (asteroïden, kometen, zwarte gaten): ook vóór het terugzetten, zie NeutralPopulator.
 		NeutralPopulator.populate(self, my_layer, my_room)
 
@@ -259,6 +265,9 @@ func _show_planet_text(planet_kind: String) -> void:
 func _fade_in() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if not LevelManager.in_test_room:
+		Sfx.play_ui("room_enter")  # zacht 'aankomst'-geluid (stond nog stil)
+		FloorManager.on_room_entered()
 	if not is_instance_valid(_cover):
 		return
 	var tween: Tween = create_tween()
@@ -308,6 +317,7 @@ func _check_barriers() -> void:
 	# Net leeggeschoten: geluid (alleen de overgang van vijanden naar leeg, niet bij binnenkomen).
 	if _had_enemies == 1 and not enemies_alive and not LevelManager.in_test_room:
 		Sfx.play_ui("room_cleared")
+		FloorManager.on_room_cleared()
 	_had_enemies = 1 if enemies_alive else 0
 	
 	if LevelManager.in_test_room:

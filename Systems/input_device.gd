@@ -64,7 +64,8 @@ const ALT_FIRE := "fire_secondary"
 const MODULE_MODIFIER := "module_modifier"
 ## Gekozen module droppen (alleen samen met MODULE_MODIFIER): G of vierkantje.
 const MODULE_DROP := "module_drop"
-## Ruilen met een wapen of module op de grond (Daan, 5 dec): F of driehoekje.
+## Ruilen met een wapen of module op de grond: F of vierkantje (Daan, 7 dec; eerst driehoekje).
+## Met L1 ingedrukt is vierkantje "module droppen"; dan telt het niet als ruilen (weapon_pickup).
 const SWAP_ITEM := "swap_item"
 ## Item uit het itemvak gebruiken (Daan, 5 dec): Q of R1. Zie ItemSlots. (De grijper zit daarom op R3.)
 const USE_ITEM := "use_item"
@@ -112,7 +113,7 @@ static func ensure_bindings() -> void:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
 	_add_key(SWAP_ITEM, KEY_F)
-	_add_button(SWAP_ITEM, JOY_BUTTON_Y)
+	_add_button(SWAP_ITEM, JOY_BUTTON_X)  # vierkantje (Daan, 7 dec; was driehoekje)
 	if not InputMap.has_action(USE_ITEM):
 		InputMap.add_action(USE_ITEM)
 	_add_key(USE_ITEM, KEY_Q)

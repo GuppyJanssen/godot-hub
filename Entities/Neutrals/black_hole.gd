@@ -28,6 +28,9 @@ const ROW := "neutral_black_hole"
 const SHADER_PATH := "res://Entities/Neutrals/black_hole.gdshader"
 ## Hoe groot het beeld is, in keer de straal van het midden (schijf + kolk-slierten).
 const VISUAL_REACH := 9.0
+## Kolk-slierten tot dit deel van de trekafstand zichtbaar (Daan, 7 dec: het gat is sterker, dus de
+## krachtlijnen moeten al van verder weg te zien zijn). Alleen uiterlijk.
+const VISUAL_PULL_SHARE := 0.85
 ## Snelheid van de schijf en de kolk-slierten in beeld (alleen uiterlijk).
 const SPIN_SPEED := 1.2
 const SWIRL_SPEED := 4.5
@@ -72,7 +75,8 @@ func _build_visual() -> void:
 	if shader == null:
 		push_warning("BlackHole: shader niet gevonden; geen beeld.")
 		return
-	var side: float = _core * VISUAL_REACH * 2.0
+	var reach: float = _visual_reach()
+	var side: float = _core * reach * 2.0
 	var rect := ColorRect.new()
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rect.size = Vector2(side, side)
@@ -83,12 +87,17 @@ func _build_visual() -> void:
 	mat.set_shader_parameter("core_px", _core / 1.1)  # de schaduw iets kleiner dan het dodelijke midden
 	mat.set_shader_parameter("pixel_size", clampf(Ssot.get_number("world", "background_pixel_size", 8.0) * 0.5, 1.0, 32.0))
 	mat.set_shader_parameter("tilt", fposmod(global_position.x * 0.013 + global_position.y * 0.007, 0.7) - 0.35)
-	mat.set_shader_parameter("swirl_reach", VISUAL_REACH)
+	mat.set_shader_parameter("swirl_reach", reach)
 	# Snellere schijf en kolk: het gat zuigt hard (Daan, 6 dec). Alleen uiterlijk.
 	mat.set_shader_parameter("spin_speed", SPIN_SPEED)
 	mat.set_shader_parameter("swirl_speed", SWIRL_SPEED)
 	rect.material = mat
 	add_child(rect)
+
+
+## Hoe ver (in kernstralen) het beeld loopt: minstens VISUAL_REACH, en tot ~85% van de trekafstand.
+func _visual_reach() -> float:
+	return clampf(maxf(VISUAL_REACH, _pull_radius / maxf(1.0, _core) * VISUAL_PULL_SHARE), VISUAL_REACH, 60.0)
 
 
 func _physics_process(delta: float) -> void:

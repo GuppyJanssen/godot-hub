@@ -328,7 +328,9 @@ func _slider(key: String) -> HSlider:
 	s.step = 0.05
 	s.value = float(GameSettings.get_value(key))
 	s.custom_minimum_size = Vector2(240, 28)
-	s.value_changed.connect(func(v: float) -> void: GameSettings.set_value(key, v))
+	s.value_changed.connect(func(v: float) -> void:
+		GameSettings.set_value(key, v)
+		Sfx.play_ui("ui_slider"))  # tikje, zodat je het volume hoort
 	return s
 
 

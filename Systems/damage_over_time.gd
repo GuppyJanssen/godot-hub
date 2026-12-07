@@ -61,3 +61,5 @@ func _process(delta: float) -> void:
 	if attacker_side != "":
 		DamageCalc.mark_attacker(target, attacker_side)
 	target.take_damage(DamageCalc.scaled(dps * TICK, damage_type, target), false, Vector2.ZERO)
+	if is_instance_valid(target) and target is Node2D:
+		Sfx.play("acid_hiss", (target as Node2D).global_position)

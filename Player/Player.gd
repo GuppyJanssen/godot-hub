@@ -53,6 +53,8 @@ const MAX_DRIFT := 1500.0
 ## Golfkanon: tijd tot een golf weer kogels kan wegduwen (telt alleen als het spel loopt).
 ## Tijd tot het schild weer mag laden (na een treffer).
 var _shield_delay_left: float = 0.0
+## Is het geluid 'schild laadt weer' al gespeeld sinds de laatste treffer?
+var _shield_regen_sounded: bool = true
 var _shield_accumulator: float = 0.0
 var _health_accumulator: float = 0.0
 var _energy_accumulator: float = 0.0
@@ -391,6 +393,10 @@ func _regenerate(delta: float) -> void:
 	if _shield_delay_left > 0.0:
 		_shield_delay_left -= delta
 	elif stats.current_shield < stats.max_shield and (stats.current_energy > 0 or god):
+		# Geluid: het schild begint weer te laden (één keer per keer, niet elke frame).
+		if not _shield_regen_sounded:
+			_shield_regen_sounded = true
+			Sfx.play_ui("shield_regen")
 		_shield_accumulator += maxf(0.0, _stat("shield_regen_amount", 5.0)) * delta
 		var points: int = mini(int(_shield_accumulator), stats.max_shield - stats.current_shield)
 		if points > 0:
@@ -828,6 +834,8 @@ func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2
 	# Het schild laadt pas weer na de wachttijd.
 	_shield_delay_left = maxf(0.0, _stat("shield_regen_delay", 3.0))
 	_shield_accumulator = 0.0
+	_shield_regen_sounded = false
+	var health_before: int = stats.current_health
 
 	# Sommige damage types zijn sterker tegen schilden (DamageCalc.shield_factor_for).
 	var shield_factor: float = maxf(0.01, DamageCalc.shield_factor_for(self))
@@ -840,6 +848,10 @@ func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2
 	elif shield_hit > 0:
 		Sfx.play("player_shield_hit", global_position)
 	_try_drop_decoy()
+	# Weinig leven: waarschuwing op het moment dat je onder low_health_fraction zakt.
+	var low: int = roundi(stats.max_health * clampf(_stat("low_health_fraction", LOW_HEALTH_FRACTION), 0.0, 1.0))
+	if health_before > low and stats.current_health <= low and stats.current_health > 0:
+		Sfx.play_ui("low_health")
 	# Schild net leeg geraakt (was er nog iets, nu 0): eigen waarschuwingsgeluid.
 	if shield_hit > 0 and stats.current_shield <= 0:
 		Sfx.play_ui("shield_down")
@@ -1011,6 +1023,20 @@ func _update_bow_wave(delta: float) -> void:
 			_bow_hit_at[id] = now
 			DamageCalc.mark_attacker(node, DamageCalc.PLAYER_SIDE)
 			node.take_damage(roundi(damage), true, offset / distance)
+	# Vijandkogels wegduwen (Daan, 7 dec): niet standaard, misschien op level 150. Stat
+	# bow_wave_bullet_push (0..1, zoals bullet_push van het golfkanon) uit de skill-mijlpalen.
+	var bullet_push: float = clampf(_stat("bow_wave_bullet_push", 0.0), 0.0, 1.0)
+	if bullet_push > 0.0:
+		for bullet in get_tree().get_nodes_in_group("projectiles"):
+			if not is_instance_valid(bullet) or not bullet is Node2D or not bool(bullet.get("from_enemy")) \
+					or not bullet.has_method("push_by_wave"):
+				continue
+			var b_offset: Vector2 = (bullet as Node2D).global_position - global_position
+			var b_distance: float = b_offset.length()
+			if b_distance > BOW_REACH or b_distance < 1.0 or b_offset.dot(direction) < b_distance * BOW_CONE_DOT:
+				continue
+			bullet.push_by_wave(b_offset / b_distance, bullet_push)
+			hit_any = true
 	if hit_any:
 		Sfx.play("bow_wave", global_position)
 	if _bow_hit_at.size() > 64:

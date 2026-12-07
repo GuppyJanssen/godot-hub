@@ -44,6 +44,8 @@ const CORE_RADIUS := 40.0
 const SHADER_PATH := "res://Entities/Neutrals/black_hole.gdshader"
 ## Hoe groot het beeld is, in keer de kernstraal.
 const VISUAL_REACH := 8.0
+## Krachtlijnen tot dit deel van de duwafstand zichtbaar (Daan, 7 dec). Alleen uiterlijk.
+const VISUAL_PULL_SHARE := 0.85
 const DEFAULT_PUSH_RADIUS := 700.0
 const DEFAULT_PUSH_STRENGTH := 260.0
 const DEFAULT_SWIRL := 0.8
@@ -85,7 +87,8 @@ func _build_visual() -> void:
 	var core: float = CORE_RADIUS * size
 	_visual = ColorRect.new()
 	_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_visual.size = Vector2.ONE * core * VISUAL_REACH * 2.0
+	var reach: float = clampf(maxf(VISUAL_REACH, _push_radius / maxf(1.0, core) * VISUAL_PULL_SHARE), VISUAL_REACH, 60.0)
+	_visual.size = Vector2.ONE * core * reach * 2.0
 	_visual.position = -_visual.size * 0.5
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
@@ -94,7 +97,7 @@ func _build_visual() -> void:
 	mat.set_shader_parameter("core_px", core)
 	mat.set_shader_parameter("pixel_size", clampf(Ssot.get_number("world", "background_pixel_size", 8.0) * 0.5, 1.0, 32.0))
 	mat.set_shader_parameter("tilt", fposmod(global_position.x * 0.011 + global_position.y * 0.005, 0.7) - 0.35)
-	mat.set_shader_parameter("swirl_reach", VISUAL_REACH)
+	mat.set_shader_parameter("swirl_reach", reach)
 	mat.set_shader_parameter("spin_speed", 0.8)
 	mat.set_shader_parameter("swirl_speed", 3.0)
 	_visual.material = mat

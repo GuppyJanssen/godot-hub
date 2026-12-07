@@ -175,11 +175,16 @@ func _push_factor(edge_distance: float) -> float:
 
 
 func _hit(target: Node2D, direction: Vector2, edge_distance: float = 0.0) -> void:
+	# Mijnen (Daan, 7 dec): de golf duwt ze weg zonder dat ze afgaan.
+	if target.has_method("push_without_trigger"):
+		target.push_without_trigger(direction * push_force * _push_factor(edge_distance))
+		return
 	if damage > 0.0:
 		if target.has_method("on_hit_info"):
 			target.on_hit_info(damage, damage_type)
 		DamageCalc.mark_attacker(target, shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
 		target.take_damage(DamageCalc.scaled(damage, damage_type, target), true, direction)
+	Sfx.play("push_hit", target.global_position)
 	var force: float = push_force * _push_factor(edge_distance)
 	if force > 0.0 and is_instance_valid(target):
 		if target.has_method("external_push"):

@@ -29,6 +29,7 @@ var _texture: Texture2D = null
 ## (Daan, 6 dec: de wolk leek klein omdat het plaatje veel lege rand heeft).
 var _used: Rect2 = Rect2()
 var _sparks: PackedVector2Array = PackedVector2Array()
+var _zap_left: float = 1.0
 
 
 func setup(new_size: float, drift_angle: float) -> void:
@@ -75,6 +76,11 @@ func _process(delta: float) -> void:
 	var player: Node2D = Game.active_player
 	if is_instance_valid(player) and player.global_position.distance_to(global_position) <= r and player.has_method("block_shield_regen"):
 		player.block_shield_regen()
+		# Af en toe een vonk-geluid als de speler in de wolk zit.
+		_zap_left -= delta
+		if _zap_left <= 0.0:
+			_zap_left = randf_range(0.8, 2.2)
+			Sfx.play("ion_zap", player.global_position)
 	for unit in get_tree().get_nodes_in_group("enemies"):
 		if unit is Node2D and unit.global_position.distance_to(global_position) <= r:
 			var shield: Variant = unit.get("shield")

@@ -21,7 +21,7 @@ class_name WeaponPickup
 
 const SCENE_PATH := "res://Entities/Loot/weapon_pickup.tscn"
 ## De gebruik-knop (voorlopig F).
-## Ruilen: actie InputDevice.SWAP_ITEM (F of driehoekje, Daan 5 dec).
+## Ruilen: actie InputDevice.SWAP_ITEM (F of vierkantje, Daan 7 dec).
 const SWAP_KEY := KEY_F
 ## Even wachten voordat je een net gevallen wapen kunt oppakken of ruilen.
 const PICKUP_DELAY := 0.6
@@ -109,6 +109,9 @@ func _process(delta: float) -> void:
 
 static func _swap_down() -> bool:
 	if InputMap.has_action(InputDevice.SWAP_ITEM):
+		# Vierkantje met L1 (modulemodus) = module droppen, niet ruilen.
+		if InputMap.has_action(InputDevice.MODULE_MODIFIER) and Input.is_action_pressed(InputDevice.MODULE_MODIFIER):
+			return false
 		return Input.is_action_pressed(InputDevice.SWAP_ITEM)
 	return Input.is_key_pressed(SWAP_KEY)
 

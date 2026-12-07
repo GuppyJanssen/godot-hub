@@ -104,6 +104,9 @@ static var _range_warning_shown: bool = false
 
 func _ready() -> void:
 	collision_mask |= 2  # ook asteroïden en kometen (laag 2) raken
+	# Raket: eigen lanceergeluid (naast het schot). weapon_id staat er al (Player/EnemyGun vóór add_child).
+	if weapon_id == "weapon_missile":
+		Sfx.play("rocket_launch", global_position)
 	add_to_group("projectiles")
 	# Deze kogel wil onthouden worden (zie game_room.gd), maar alleen bij
 	# "terug naar hoofdmenu". Bij een kamerwissel vervalt hij.
@@ -261,6 +264,7 @@ func _physics_process(delta: float) -> void:
 		if bounced:
 			global_position = pos
 			bounce_left -= 1
+			Sfx.play("bullet_bounce", global_position)
 			damage *= bounce_damage_multiplier
 			_hit_ids.clear()  # na een stuit tegen de rand mag hij vijanden opnieuw raken
 	
@@ -345,6 +349,7 @@ func _after_hit(target: Node2D) -> void:
 		pierce_left -= 1
 	elif bounce_left > 0:
 		bounce_left -= 1
+		Sfx.play("bullet_bounce", global_position)
 		damage *= bounce_damage_multiplier
 		# Na een stuit mag de kogel eerdere doelen opnieuw raken (heen en weer tussen twee vijanden);
 		# alleen het doel waar hij net vanaf stuit niet, anders raakt hij het meteen nog eens.

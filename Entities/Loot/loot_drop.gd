@@ -222,7 +222,8 @@ func _physics_process(delta: float) -> void:
 		if distance <= float(_frame_cache["pickup_radius"]):
 			_execute_pickup(player)
 			return
-		if distance <= float(_frame_cache["magnet_radius"]):
+		# Floor Manager: even zonder afstandsgrens naar de speler (FloorManager.vacuum_active).
+		if distance <= float(_frame_cache["magnet_radius"]) or bool(_frame_cache.get("vacuum", false)):
 			var magnet_speed: float = float(_frame_cache["magnet_speed"])
 			velocity = (player.global_position - global_position).normalized() * magnet_speed
 			global_position += velocity * delta
@@ -469,6 +470,7 @@ func _ensure_grid() -> void:
 			"pickup_radius": StatCalc.player_value(PLAYER_ROW, "pickup_radius", 30.0),
 			"magnet_radius": StatCalc.player_value(PLAYER_ROW, "magnet_radius", 150.0),
 			"magnet_speed": StatCalc.player_value(PLAYER_ROW, "magnet_speed", 550.0),
+			"vacuum": FloorManager.vacuum_active(),
 		}
 		for setting_name in MERGE_DEFAULTS:
 			_frame_cache[setting_name] = Ssot.get_number("world", setting_name, float(MERGE_DEFAULTS[setting_name]))
@@ -715,6 +717,8 @@ func _recompose(group: Array, center: Vector2, stones: int, chunks: int, singles
 	for piece in group:
 		piece._consumed = true
 		piece.queue_free()
+	# Heel zacht tikje als blokjes samenklonteren (Daan, 7 dec: heel subtiel).
+	Sfx.play("loot_merge", center)
 	for piece_amount in pieces:
 		var loot: Node = scene.instantiate()
 		loot.init_loot(resource_id, piece_amount)
