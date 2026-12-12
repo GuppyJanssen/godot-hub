@@ -665,6 +665,19 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - Alle `print()` weggehaald (behalve Debug_Overlay); fouten gaan via push_warning.
 - Volgende ronde: zie project-doc `claude/plan-ronde-21.md` en Open punten 11.
 
+## Toegevoegd op 12 december 2026 (21) (ronde 21, t/m 9f7f889)
+- **Piloot per run**: `Systems/character_picker.gd` (venster bij New Run in hoofdmenu en death screen). Keuze in `RunState.extra["character"]` (`RunState.run_character()`); MetaProgress.character = alleen de laatste keuze.
+- **Schade**: StatCalc FLAT_AFTER_PERCENT (damage, explosion_damage) = basis × (1 + %) + vast. Schadeformule als uitleg onderaan tabblad Player. **Schade-afval**: WeaponOutput `_setup_falloff`/`fall_factor` (kolom damage_fall_of_range, world/bullet_settings min_damage en max_size).
+- **Speciale wapens**: `Systems/special_weapons.gd` (weapon_type emp / mine, kolom special_settings); clustermortier in WeaponOutput (`cluster_count`, `cluster_damage`). EMP: `emp()` op test_body, Player en BossBody.
+- **Supermijnen**: SpaceMine `kind` (normal/strong/push/flash/homing/emp/black_hole), gekozen in `NeutralPopulator._pick_mine_kind` (super_mine_chance, super_mine_table, super_mine_settings). Gelegde mijnen: `owner_side`. BlackHole `lifetime`.
+- **Bazen**: `Entities/Bosses/` (BossBody basis, HippieBoss + WheelObstacle, CandyBoss + CandyBowl), `Systems/boss_room.gd`, `Systems/candy_room.gd`. SSoT-rijen boss_hippie / boss_candy (boss_settings, boss_loot).
+- **Skill token**: grondstof skill_token (`Systems/skill_token.gd`, world/skill_token_drops). Skill tree: T / driehoekje op een geselecteerde skill (`_use_token`, MetaProgress.token_skills).
+- **Zones**: `Entities/Neutrals/space_zone.gd` (wind, dust, nebula, radiation, heat, cold), rij neutral_zones. Speler in stof: `SpaceZone.player_dust_left` in Player.is_hidden_from.
+- **Element-gedrag**: test_body `_element_style` (world/element_movement). Fronten nooit in ring 1, 4, 7 (RoomPopulator.RINGS_PER_TRIANGLE).
+- **Skill tree**: T0,5 = skill_tier < 1 (SkillTreeLayout.is_half_tier, binnenste deel van ring 0). Startwaarden base_start_health/shield/energy (Player.\_restore_status).
+- **Death screen**: oorzaak (`Player._death_cause`) en teruggelopen skillpunten (`SkillDecay.last_lost`).
+- Let op sheet: de CSV tab moet genoeg kolommen hebben voor alle SSoT-kolommen (anders #REF!). Volgende ronde: project-doc `claude/plan-ronde-22.md`.
+
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).
 - Claude gebruikt de sheet zelf (alle tabbladen) in de ingebouwde browser; Godot kan hij niet starten, Daan test.

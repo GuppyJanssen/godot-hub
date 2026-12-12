@@ -170,7 +170,8 @@ func _update_ammo_row() -> void:
 	_ammo_bar.max_value = clip
 	_ammo_bar.value = in_mag
 	if is_instance_valid(_ammo_label):
-		_ammo_label.text = "%d / %d   %s" % [in_mag, clip, "∞" if reloads < 0 else "×%d" % reloads]
+		# "×∞" = oneindig vaak herladen; het magazijn zelf raakt wel leeg (Daan 12 dec).
+		_ammo_label.text = "%d / %d   ×%s" % [in_mag, clip, "∞" if reloads < 0 else str(reloads)]
 
 
 func _find_active_player() -> void:
