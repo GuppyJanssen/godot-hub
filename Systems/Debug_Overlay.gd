@@ -410,6 +410,7 @@ func _add_special_rooms() -> void:
 		["Lagrangepunten (%d)" % SpecialRooms.rooms_of("lagrange").size(), _go_to_special.bind("lagrange")],
 		["Supernovarest (%d)" % SpecialRooms.rooms_of("supernova").size(), _go_to_special.bind("supernova")],
 		["Donkere materie (%d)" % SpecialRooms.rooms_of("dark_matter").size(), _go_to_special.bind("dark_matter")],
+		["Wormhole" if Wormhole.openings().size() == 2 and not Wormhole.used() else "Wormhole (weg)", _go_to_wormhole],
 		["Testkamer (God Mode)", _jump_to.bind(0, 0, true, false)],
 		["Imperial Arena (God Mode)", _jump_to.bind(0, 0, true, true)],
 		["Planeetteksten opnieuw", _reset_planet_texts],
@@ -454,6 +455,15 @@ func _go_to_candy() -> void:
 		return
 	spots.sort()
 	var target: Vector2i = spots[0]
+	_jump_to(target.x, target.y, false, false)
+
+
+## Naar de eerste opening van de wormhole (ronde 25).
+func _go_to_wormhole() -> void:
+	var ends: Array = Wormhole.openings()
+	if ends.size() != 2 or Wormhole.used():
+		return
+	var target: Vector2i = ends[0]
 	_jump_to(target.x, target.y, false, false)
 
 

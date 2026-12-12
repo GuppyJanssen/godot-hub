@@ -105,6 +105,8 @@ const CATALOG := {
 	"special_dark_matter": {"vol": -8.0, "voices": 1},
 	"flare_warning": {"vol": -6.0, "voices": 1},       # zonnevlam komt eraan
 	"flare_wave": {"vol": -5.0, "voices": 1},          # hittegolf rolt door de kamer
+	"wormhole_open": {"vol": -9.0, "voices": 1},       # wormhole-opening in de kamer (ronde 25)
+	"wormhole_travel": {"vol": -5.0, "voices": 1},     # door de wormhole vliegen
 	"reload_start": {"vol": -8.0, "voices": 2},    # herladen begint (12 dec)
 	"reload_done": {"vol": -8.0, "voices": 2},     # herladen klaar
 	"reload_perfect": {"vol": -6.0, "voices": 1},  # actief herladen: precies op tijd

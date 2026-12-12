@@ -89,6 +89,7 @@ static func populate(parent: Node, ring: int, room: int) -> void:
 	_place_wild_aliens(parent, ring, room, filler == "wild")
 	_place_zones(parent, ring, room, filler == "zone")
 	SpecialRooms.place(parent, ring, room, first_visit)  # bijzondere kamers (pulsar, magnetar, ...)
+	Wormhole.place(parent, ring, room)  # één eenmalige shortcut per run
 	if RunState.get_room_change(ring, room, DONE_KEY, false):
 		return
 	RunState.set_room_change(ring, room, DONE_KEY, true)

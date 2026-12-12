@@ -102,6 +102,8 @@ Status: **P** = placeholder van Claude, **→ x** = nog geen bestand, gebruikt x
 | special_dark_matter | Donkere materie binnenkomen | P | ja (12 dec (24)) |
 | flare_warning | Zonnevlam komt eraan (waarschuwing) | P | ja (12 dec (24)) |
 | flare_wave | Hittegolf van de zonnevlam | P | ja (12 dec (24)) |
+| wormhole_open | Kamer met een wormhole-opening binnenkomen | P | ja (12 dec (25)) |
+| wormhole_travel | Door de wormhole vliegen | P | ja (12 dec (25)) |
 | victory (muziek) | Eindbaas verslagen (kort, geen loop); nu terugval op run_start | - | nee |
 
 Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
