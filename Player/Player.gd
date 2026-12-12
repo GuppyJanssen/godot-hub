@@ -719,6 +719,8 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 		var spray_range: float = 1.0
 		var spray_size: float = 1.0
 		if is_spray:
+			# Zuursproeier (Brainstorm 12 dec): blijft altijd sproeien, ook met hoge accuracy. Accuracy telt
+			# hier bewust niet mee; alleen bullet_spread van het wapen bepaalt hoe breed de nevel is.
 			# Nevel: elk druppeltje ergens binnen de spreiding, iets sneller/trager, verder/korter, groter/kleiner.
 			final_spread = randf_range(-spread_rad, spread_rad)
 			spray_speed = randf_range(SPRAY_SPEED_RANGE.x, SPRAY_SPEED_RANGE.y)

@@ -678,6 +678,18 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - **Death screen**: oorzaak (`Player._death_cause`) en teruggelopen skillpunten (`SkillDecay.last_lost`).
 - Let op sheet: de CSV tab moet genoeg kolommen hebben voor alle SSoT-kolommen (anders #REF!). Volgende ronde: project-doc `claude/plan-ronde-22.md`.
 
+## Toegevoegd op 12 december 2026 (22) (ronde 22, t/m 52b0544 + afronding)
+- **Skill token** (`skill_tree.gd`): skill met punten selecteren, T / △ = richten (gouden lijn + ring), schieten raakt de eerste skill op de lijn (`_token_target`). Mis = token blijft. Te weinig loot voor 1 level = ConfirmationDialog. De tak wordt getekend (`token_from` in skills_data, `_draw_token_lines`).
+- **DeathCause** (`Systems/death_cause.gd`): elke bron die de speler raakt roept `DeathCause.note(target, tekst)` aan vóór de schade; `Player._death_cause()` leest `DeathCause.last()` (max 8 s oud).
+- **CharacterPicker**: eigen dekkende achtergrond en `centered_column(..., layer + 1)` (stond eerst onder het menu).
+- **Startwaarden**: tabblad Player, groep "Startwaarden (snel instellen)" bovenaan.
+- **Eindscherm**: `Player.win_run()` (HippieBoss.on_death) → `_finish_run(true)`, `meta.boss_wins` +1, death_screen toont "BAAS VERSLAGEN!". Muziek-id `victory` valt terug op run_start.
+- **IceBlock** (`Entities/Neutrals/ice_block.gd`): kou-units (`_element_style` "cold" → `_drop_ice`) leggen blokken neer; laag 2 (houdt kogels tegen), kapot te schieten, smelt, remt de speler af. Waarden in world/element_movement (`ice_interval/ice_max/ice_hp/ice_life/ice_radius/ice_drag`).
+- **Front-regel** (`test_body._try_shoot`): een fabriek als doel buiten `scan_radius` → niet schieten (wel erheen vliegen).
+- **Wapenwiel**: magazijn per vak ("12/12 ×3", "×∞").
+- **Balans per factie**: tabel bij Open punten 10, voorstellen keuze Claude; na invullen naar Units.
+- CSV-hash na ronde 22: e8d908d3.
+
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).
 - Claude gebruikt de sheet zelf (alle tabbladen) in de ingebouwde browser; Godot kan hij niet starten, Daan test.
