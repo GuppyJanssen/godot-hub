@@ -11,7 +11,7 @@ class_name Characters
 ## Buffs en wapens zijn "keuze Claude, nog bekijken".
 ##
 ## Ontwikkelaarsnotities:
-## - De keuze staat in de save: MetaProgress.character (entry_id). Leeg of onbekend = geen buffs.
+## - Keuze per run (CharacterPicker): RunState.extra["character"]. Leeg of onbekend = geen buffs.
 ## - Mods-bron "character:<id>", gezet in SkillEffects.apply_all (wordt dus ook na verval/aankoop
 ##   opnieuw gezet).
 ## - Geen rijen in de SSoT? Dan slaat het keuzemenu zichzelf over (CharacterSelect).

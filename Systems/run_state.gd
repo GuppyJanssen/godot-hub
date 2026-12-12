@@ -83,7 +83,8 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- run starten en eindigen
 
 ## Begin een schone run. 'seed_value' -1 = een willekeurige seed.
-func start_new_run(new_difficulty: int = 1, seed_value: int = -1) -> void:
+## character_id: de piloot van deze run (CharacterPicker; "" = geen). Staat in extra["character"].
+func start_new_run(new_difficulty: int = 1, seed_value: int = -1, character_id: String = "") -> void:
 	# Liep er nog een run (New Run terwijl er een run openstond)? Dan eerst het skill-verval daarvan.
 	if active:
 		SkillDecay.persist_after_run(run_seconds, difficulty)
@@ -100,6 +101,7 @@ func start_new_run(new_difficulty: int = 1, seed_value: int = -1) -> void:
 	rooms.clear()
 	run_points.clear()
 	extra.clear()
+	extra[CHARACTER_KEY] = character_id if Characters.is_valid(character_id) else ""
 	reset_weapons()
 	reset_modules()
 	
@@ -224,6 +226,14 @@ func is_cleared(room_ring: int, room_index: int) -> bool:
 	return rooms[key]["cleared"]
 
 
+## Piloot van deze run (Daan, 12 dec: per run te kiezen). "" = geen.
+const CHARACTER_KEY := "character"
+
+
+func run_character() -> String:
+	return str(extra.get(CHARACTER_KEY, ""))
+
+
 ## --- WAPENS ---
 
 ## Begin van een run: de vakken uit de loadout (WeaponUnlocks; met 4 of minder vrijgespeelde wapens
@@ -240,7 +250,7 @@ func reset_weapons() -> void:
 			weapon_selected = slot
 			break
 	# Personage (Daan, 12 dec): zijn startwapen in het eerste lege vak, met oneindige kogels.
-	var extra_weapon: String = Characters.start_weapon(meta.character) if meta != null else ""
+	var extra_weapon: String = Characters.start_weapon(run_character())
 	if extra_weapon != "" and not weapon_slots.has(extra_weapon):
 		var free: int = weapon_slots.find("")
 		if free >= 0:

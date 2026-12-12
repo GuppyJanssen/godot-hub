@@ -59,6 +59,11 @@ func _on_continue_button_pressed() -> void:
 
 # --- GECORRIGEERDE NIEUWE RUN AFHANDELING ---
 func _on_new_run_button_pressed() -> void:
+	# Eerst de piloot kiezen (Daan, 12 dec: elke run opnieuw); daarna start de run.
+	CharacterPicker.open(self, _start_new_run)
+
+
+func _start_new_run(character_id: String) -> void:
 	# De seed uit het invulveld (leeg = willekeurig). Zelfde seed = zelfde oorlog en kamers.
 	# Stond er nog een run open? Dan gaat die buit eerst naar de kluis, daarna begint de nieuwe run
 	# (start_new_run wist RunState.loot). Na een herstart laadt RunState eerst de oude run in.
@@ -66,7 +71,7 @@ func _on_new_run_button_pressed() -> void:
 		RunState.load_run()
 	LootResources.bank_run_loot()
 	# Moeilijkheid van dit slot (gekozen bij het nieuwe spel, Daan 5 dec).
-	RunState.start_new_run(SaveSystem.new().get_loaded_meta_progress().difficulty, _read_seed())
+	RunState.start_new_run(SaveSystem.new().get_loaded_meta_progress().difficulty, _read_seed(), character_id)
 	Sfx.play_music("run_start", 0.3)  # korte stinger; de kamer zet daarna zijn eigen muziek
 	
 	# =========================================================================

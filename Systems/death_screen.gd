@@ -124,7 +124,13 @@ func _on_new_run() -> void:
 		_reminder.visible = true
 		_new_run_button.text = "Toch nieuwe run starten"
 		return
-	RunState.start_new_run(clampi(int(_summary.get("difficulty", 1)), 0, 2), -1)
+	CharacterPicker.open(self, _start_after_pick)
+
+
+func _start_after_pick(character_id: String) -> void:
+	if _leaving:
+		return
+	RunState.start_new_run(clampi(int(_summary.get("difficulty", 1)), 0, 2), -1, character_id)
 	if is_instance_valid(Game):
 		Game.should_load_run = false
 	if is_instance_valid(LevelManager):

@@ -44,7 +44,8 @@ class_name MetaProgress
 ## Moeilijkheid van dit slot (Daan, 5 dec): 0 = Easy, 1 = Normal, 2 = Hard. Gekozen bij een nieuw spel;
 ## alleen een nieuw spel (leeg slot) kan hem veranderen.
 @export var difficulty: int = 1
-## Gekozen personage (Daan, 12 dec): entry_id van een character-rij in de SSoT. Leeg = nog niet gekozen.
+## Laatst gekozen piloot (alleen om die knop in het keuzevenster voor te selecteren). De piloot van een
+## run zelf staat in RunState.extra["character"] (Daan, 12 dec: elke run opnieuw te kiezen).
 @export var character: String = ""
 
 

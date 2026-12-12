@@ -56,7 +56,7 @@ static var _bought_cache: Dictionary = {}
 static var _keepium_cache: Dictionary = {}
 ## Bewaarde rest-tijd van negatieve deuren (SkillDecay), voor het verval tijdens de run op Hard.
 static var _door_carry_cache: Dictionary = {}
-## Gekozen personage van deze save (MetaProgress.character), gezet in refresh_from_save.
+## Piloot van deze run (RunState.extra["character"]), gezet in refresh_from_save.
 static var _character: String = ""
 
 
@@ -65,7 +65,7 @@ static var _character: String = ""
 static func refresh_from_save() -> void:
 	var meta: MetaProgress = SaveSystem.new().get_loaded_meta_progress()
 	_bought_cache = {}
-	_character = meta.character
+	_character = RunState.run_character()
 	_keepium_cache = SkillDecay.keepium_skills(meta)
 	_door_carry_cache = {}
 	for skill_id in meta.skills_data:

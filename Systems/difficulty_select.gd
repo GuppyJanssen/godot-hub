@@ -4,8 +4,7 @@ extends Control
 ## (MetaProgress.difficulty); veranderen kan alleen met een nieuw spel (een leeg slot).
 ## Wat de standen doen, staat in SkillDecay (verval van skills).
 
-## Na de moeilijkheid: personage kiezen (Daan, 12 dec). Geen personages in de SSoT = meteen het menu.
-const NEXT_SCENE := "res://Systems/character_select.tscn"
+const NEXT_SCENE := "res://Systems/main_menu.tscn"
 const NAMES := ["Easy", "Normal", "Hard"]
 const DESCRIPTIONS := [
 	"Skills lopen nooit terug.",
