@@ -120,6 +120,7 @@ static func fire(shooter: Node2D, weapon: SsotWeapon, target_pos: Vector2, muzzl
 		wave.shooter = shooter
 		if "faction" in shooter:
 			wave.shooter_faction = str(shooter.faction)
+		wave.shooter_name = "%s (%s)" % [DeathCause.name_of(shooter), Ssot.get_text(weapon.id, "ingame_name", weapon.id)]
 		wave.damage = weapon.damage
 		wave.damage_min = weapon.damage_min
 		wave.damage_max = weapon.damage_max
@@ -140,6 +141,7 @@ static func fire(shooter: Node2D, weapon: SsotWeapon, target_pos: Vector2, muzzl
 		bullet.weapon_id = weapon.id  # eigen kogelvorm (raket) ook bij vijanden
 		if "faction" in shooter:
 			bullet.shooter_faction = str(shooter.faction)
+		bullet.shooter_name = "%s (%s)" % [DeathCause.name_of(shooter), Ssot.get_text(weapon.id, "ingame_name", weapon.id)]
 		bullet.damage = weapon.damage
 		bullet.size_scale = weapon.size
 		bullet.speed = weapon.projectile_speed * (randf_range(0.65, 1.15) if weapon.is_spray else 1.0)

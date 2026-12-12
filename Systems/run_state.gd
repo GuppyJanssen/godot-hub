@@ -102,6 +102,7 @@ func start_new_run(new_difficulty: int = 1, seed_value: int = -1, character_id: 
 	run_points.clear()
 	extra.clear()
 	extra[CHARACTER_KEY] = character_id if Characters.is_valid(character_id) else ""
+	DeathCause.clear()
 	reset_weapons()
 	reset_modules()
 	

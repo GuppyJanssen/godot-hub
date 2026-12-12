@@ -25,6 +25,8 @@ var damage_type: String = ""
 var from_enemy: bool = false
 ## De factie van de schutter (alleen bij from_enemy). Zet EnemyGun vóór add_child.
 var shooter_faction: String = ""
+## Wie schoot (voor het death screen, DeathCause): bijv. "Apex Frame heavy (raketwerper)".
+var shooter_name: String = ""
 ## Bereik van het wapen. De schutter zet dit; -1 = uit de wapenwaarden van de speler lezen (oud).
 var range_override: float = -1.0
 ## Snelheid van de schutter op het moment van schieten. Een deel ervan gaat mee met de kogel
@@ -366,6 +368,7 @@ func _spawn_cluster(center: Vector2) -> void:
 		var bit = packed.instantiate()
 		bit.from_enemy = from_enemy
 		bit.shooter_faction = shooter_faction
+		bit.shooter_name = shooter_name
 		bit.damage = cluster_damage
 		bit.damage_type = damage_type
 		bit.size_scale = CLUSTER_SIZE
@@ -412,6 +415,7 @@ func _on_area_entered(area: Area2D) -> void:
 			queue_free()
 			return
 	if player.has_method("take_damage"):
+		DeathCause.note(player, shooter_name if shooter_name != "" else tr("een vijandelijke kogel"))
 		player.take_damage(DamageCalc.scaled(damage * fall_factor(), damage_type, player))
 	if knockback_force > 0.0 and "velocity" in player:
 		player.velocity += transform.x.normalized() * knockback_force
@@ -518,6 +522,7 @@ func _explode() -> void:
 	if from_enemy and shooter_faction != Decoy.ALLY_SIDE:
 		var player: Node2D = Game.active_player
 		if is_instance_valid(player) and player.global_position.distance_to(center) <= explosion_radius:
+			DeathCause.note(player, (shooter_name + " (ontploffing)") if shooter_name != "" else tr("een ontploffing"))
 			player.take_damage(DamageCalc.scaled(explosion_damage, damage_type, player))
 		if shooter_faction == "":
 			return

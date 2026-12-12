@@ -740,6 +740,7 @@ func _touch_unit(target: Node2D, distance: float, delta: float) -> void:
 		return
 	_contact_left = maxf(0.1, Ssot.get_number("world", "contact_damage_interval", 1.0))
 	DamageCalc.mark_attacker(target, faction)
+	DeathCause.note(target, DeathCause.name_of(self) + tr(" (beet)"))
 	target.take_damage(DamageCalc.scaled(get_contact_damage(), DamageCalc.attack_type(self), target),
 			true, (target.global_position - global_position).normalized())
 
@@ -1880,6 +1881,7 @@ func _explode() -> void:
 		var push: Vector2 = (victim.global_position - center).normalized()
 		if "faction" in victim and str(victim.faction) != faction:
 			DamageCalc.mark_attacker(victim, faction)
+		DeathCause.note(victim, DeathCause.name_of(self) + tr(" (ontploffing)"))
 		victim.take_damage(DamageCalc.scaled(explosion_damage, DamageCalc.attack_type(self), victim), true, push)
 	
 	# Spore: een corrosive wolkje blijft hangen (SSOT: explosion_cloud_duration, explosion_cloud_radius,

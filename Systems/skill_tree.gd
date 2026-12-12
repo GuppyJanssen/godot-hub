@@ -413,14 +413,31 @@ func _door_open(skill_id: String) -> bool:
 
 # =========================================================================
 # --- SKILL TOKEN (Daan, 12 dec) ---
-# Een skill token (grondstof skill_token, dropt bij minibosses) maakt een tijdelijke tak naar een skill die
-# je in de boom kunt zien (buiten de mist) maar normaal nog niet kunt bereiken. Selecteer de skill en druk
-# T (of driehoekje). Die skill telt daarna als bereikbaar: vrijspelen en punten zetten kan, en vanuit
-# daar ga je gewoon verder. Loopt hij door verval terug naar 0, dan ben je de tak weer kwijt (de mist
-# blijft daar wel weg, want de skill is ontdekt). Tegenpolen blijven gelden.
-# Opslag: MetaProgress.token_skills; skills_data[id]["token_bought"] = er zijn ooit punten in gezet.
+# Een skill token (grondstof skill_token, valt bij minibosses) schiet een tijdelijke tak vanuit een skill
+# die je hebt. Werkwijze (Daan, 12 dec):
+#   1. Selecteer een skill met punten (of het midden) en druk T / driehoekje: je krijgt een vizier.
+#   2. Richt met de muis (of de rechter stick) en klik / kruisje: de token schiet in die richting.
+#   3. De eerste skill die je raakt wordt bereikbaar: daar kun je nu in investeren (vrijspelen is gratis,
+#      keuze Claude). Ook skills in de mist kun je raken.
+#   4. Heb je te weinig loot om er meteen een level in te kopen, dan vraagt het spel eerst "Weet je het
+#      zeker?": de tak geldt alleen nu (verlaat je de boom zonder te kopen, dan is hij weg).
+#   5. Mis je alles, dan houd je je token. Esc / rondje = stoppen met richten.
+# Loopt de skill later terug naar 0, dan ben je de tak kwijt (de mist blijft daar wel weg).
+# Opslag: MetaProgress.token_skills; skills_data[id]["token_bought"] = er zijn punten in gezet.
+# Tegenpolen blijven gelden (een rivaal van een skill die je hebt kun je niet raken).
 # =========================================================================
 const TOKEN_ACTION := "reload"
+## Hoe ver de token vliegt (pixels in de boom) en hoe dicht hij langs een skill moet om te raken.
+const TOKEN_RANGE := 1600.0
+const TOKEN_HIT_SLACK := 10.0
+const TOKEN_COLOR := Color(1.0, 0.83, 0.28)
+var _aiming: bool = false
+var _aim_from: String = ""
+var _aim_dir: Vector2 = Vector2.RIGHT
+var _aim_line: Line2D = null
+var _aim_ring: Line2D = null
+var _token_dialog: ConfirmationDialog = null
+var _token_pending: String = ""
 
 
 func _has_token(skill_id: String) -> bool:
@@ -431,25 +448,122 @@ func _tokens() -> int:
 	return int(current_meta.resources.get(SkillToken.RESOURCE, 0))
 
 
+## Stap 1: richten vanaf de geselecteerde skill.
 func _use_token(skill_id: String) -> void:
 	var node: SkillTreeNode = _nodes.get(skill_id)
-	if node == null or not node.visible or _has_token(skill_id):
+	if node == null or not node.visible:
 		return
-	if _can_reach(skill_id) and _door_open(skill_id):
-		_keepium_message = tr("Deze skill kun je al gewoon kopen; je token blijft bewaard.")
-	elif _exclusive_rival(skill_id) != "":
-		_keepium_message = _exclusive_text(skill_id)
-	elif _tokens() <= 0:
+	if _tokens() <= 0:
 		_keepium_message = tr("Je hebt geen skill token. Ze vallen bij minibosses.")
+	elif _parents.get(skill_id, "") != "" and _level_of(skill_id) <= 0:
+		_keepium_message = tr("Schiet een token vanuit een skill waar je punten in hebt (of vanuit het midden).")
 	else:
-		current_meta.resources[SkillToken.RESOURCE] = _tokens() - 1
-		current_meta.token_skills.append(skill_id)
-		if not current_meta.discovered_skills.has(skill_id):
-			current_meta.discovered_skills.append(skill_id)
-		_keepium_message = tr("Skill token gebruikt: deze skill is nu bereikbaar.")
-		Sfx.play_ui("skill_token")
-		_save_meta()
-		update_skill_tree_visuals()
+		_aiming = true
+		_aim_from = skill_id
+		_keepium_message = tr("Richt met de muis of stick en klik / ✕ om te schieten. Esc / ◯ = stoppen.")
+		_show_aim(true)
+	_update_popup()
+
+
+func _show_aim(on: bool) -> void:
+	if _aim_line == null:
+		_aim_line = Line2D.new()
+		_aim_line.width = 4.0
+		_aim_line.default_color = TOKEN_COLOR
+		_aim_line.z_index = 20
+		_canvas.add_child(_aim_line)
+		_aim_ring = Line2D.new()
+		_aim_ring.width = 3.0
+		_aim_ring.default_color = TOKEN_COLOR
+		_aim_ring.z_index = 20
+		_canvas.add_child(_aim_ring)
+	_aim_line.visible = on
+	_aim_ring.visible = on
+	if not on:
+		_aiming = false
+
+
+func _update_aim() -> void:
+	var from: Vector2 = (_nodes[_aim_from] as Node2D).position
+	var stick: Vector2 = InputDevice.aim_vector() if InputDevice.using_sticks() else Vector2.ZERO
+	if stick.length() > 0.3:
+		_aim_dir = stick.normalized()
+	else:
+		var to_mouse: Vector2 = _canvas.get_local_mouse_position() - from
+		if to_mouse.length() > 5.0:
+			_aim_dir = to_mouse.normalized()
+	var target: String = _token_target()
+	var end: Vector2 = (_nodes[target] as Node2D).position if target != "" else from + _aim_dir * TOKEN_RANGE
+	_aim_line.points = PackedVector2Array([from, end])
+	var ring := PackedVector2Array()
+	var r: float = SkillTreeNode.RADIUS + 12.0 if target != "" else 18.0
+	for i in 33:
+		ring.append(end + Vector2.from_angle(TAU * i / 32.0) * r)
+	_aim_ring.points = ring
+
+
+## De eerste skill langs de schietlijn (niet de bron, niet al vrijgespeeld en bereikbaar, geen tegenpool).
+func _token_target() -> String:
+	var from: Vector2 = (_nodes[_aim_from] as Node2D).position
+	var best: String = ""
+	var best_t: float = TOKEN_RANGE
+	for skill_id in _nodes:
+		if skill_id == _aim_from or _has_token(skill_id) or _exclusive_rival(skill_id) != "":
+			continue
+		if _is_unlocked(skill_id) and _can_reach(skill_id) and _door_open(skill_id):
+			continue  # daar kun je al gewoon komen
+		var rel: Vector2 = (_nodes[skill_id] as Node2D).position - from
+		var along: float = rel.dot(_aim_dir)
+		if along <= 0.0 or along >= best_t:
+			continue
+		if absf(rel.cross(_aim_dir)) <= SkillTreeNode.RADIUS + TOKEN_HIT_SLACK:
+			best_t = along
+			best = skill_id
+	return best
+
+
+## Stap 2: schieten. Raak = (na eventueel "Weet je het zeker?") de skill wordt bereikbaar.
+func _fire_token() -> void:
+	var target: String = _token_target()
+	_show_aim(false)
+	if target == "":
+		_keepium_message = tr("Mis! Je token is niet gebruikt.")
+		_update_popup()
+		return
+	_select(target)
+	# Weinig loot: je kunt er nu geen level in kopen, dus de tak (en je token) is meteen weg.
+	var saved_step: int = buy_amount
+	buy_amount = 1
+	var affordable: bool = int(_buy_plan(target).get("qty", 0)) > 0
+	buy_amount = saved_step
+	if affordable:
+		_apply_token(target)
+		return
+	_token_pending = target
+	if _token_dialog == null:
+		_token_dialog = ConfirmationDialog.new()
+		_token_dialog.title = tr("Weet je het zeker?")
+		_token_dialog.ok_button_text = tr("Toch gebruiken")
+		_token_dialog.cancel_button_text = tr("Niet doen")
+		_token_dialog.confirmed.connect(func() -> void: _apply_token(_token_pending))
+		add_child(_token_dialog)
+	_token_dialog.dialog_text = tr("Je hebt te weinig loot om nu een level in %s te kopen.\nDe tak geldt alleen nu: verlaat je de boom zonder te kopen, dan is je token verspild.") \
+			% Ssot.get_text(target, "ingame_name", target)
+	_token_dialog.popup_centered()
+
+
+func _apply_token(skill_id: String) -> void:
+	if skill_id == "" or _tokens() <= 0 or _has_token(skill_id):
+		return
+	current_meta.resources[SkillToken.RESOURCE] = _tokens() - 1
+	current_meta.token_skills.append(skill_id)
+	if not current_meta.discovered_skills.has(skill_id):
+		current_meta.discovered_skills.append(skill_id)
+	_keepium_message = tr("Raak! Je kunt nu in deze skill investeren (alleen nu).")
+	Sfx.play_ui("skill_token")
+	_save_meta()
+	update_skill_tree_visuals()
+	_select(skill_id)
 	_update_popup()
 
 
@@ -460,9 +574,11 @@ func _expire_tokens() -> void:
 		var level: int = _level_of(skill_id)
 		if level > 0 and entry is Dictionary:
 			entry["token_bought"] = true
-		elif level <= 0 and entry is Dictionary and bool(entry.get("token_bought", false)):
+		elif level <= 0:
+			# Verval tot 0, of nooit gekocht (de tak gold alleen op het moment van inzetten): weg.
 			current_meta.token_skills.erase(skill_id)
-			entry.erase("token_bought")
+			if entry is Dictionary:
+				entry.erase("token_bought")
 
 
 ## De niet-volle deur die deze skill blokkeert, of "" als hij open is (zie _door_open).
@@ -536,6 +652,8 @@ const PAD_PAN_SPEED := 900.0
 
 func _process(_delta: float) -> void:
 	_pad_camera(_delta)
+	if _aiming and _nodes.has(_aim_from):
+		_update_aim()
 	var under: String = _skill_under_mouse()
 	if under != _hovered_id:
 		if _nodes.has(_hovered_id):
@@ -654,6 +772,23 @@ func _activate_skill(skill_id: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# Richten met een skill token: alles gaat naar het vizier.
+	if _aiming:
+		var fire: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) \
+				or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A) \
+				or (event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_SPACE])
+		var stop: bool = event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE)
+		if fire:
+			_fire_token()
+			get_viewport().set_input_as_handled()
+		elif stop:
+			_show_aim(false)
+			_keepium_message = tr("Gestopt met richten; je token is niet gebruikt.")
+			_update_popup()
+			get_viewport().set_input_as_handled()
+		elif event is InputEventMouseButton and event.pressed:
+			get_viewport().set_input_as_handled()
+		return
 	if _selected_id != "" and ((event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T) \
 			or (InputMap.has_action(TOKEN_ACTION) and event.is_action_pressed(TOKEN_ACTION) and not event is InputEventKey)):
 		_use_token(_selected_id)
@@ -1000,7 +1135,7 @@ func _update_popup() -> void:
 		data["status_lines"] = lock_lines
 		data["hint"] = tr("Nu niet te kopen of vrij te spelen.")
 		if _tokens() > 0 and _exclusive_rival(id) == "":
-			data["hint"] = tr("Skill token: druk T / △ om deze skill toch bereikbaar te maken (je hebt er %d).") % _tokens()
+			data["hint"] = tr("Skill token (je hebt er %d): selecteer een skill met punten, druk T / △ en schiet deze kant op.") % _tokens()
 	elif not unlocked:
 		data["status_tone"] = "warn"
 		data["status_title"] = tr("NOG VRIJ TE SPELEN")
@@ -1033,6 +1168,8 @@ func _update_popup() -> void:
 	elif _level_of(id) >= NORMAL_MAX and id != OVERCHARGE_ID:
 		extra.append(tr("Overcharge: %d van %d skills boven 100. Levels boven 100 kosten %s× zoveel.") % [
 				_overcharge_used(), _overcharge_slots(), str(Ssot.get_number(SETTINGS_ROW, "overcharge_cost_multiplier", 2.5))])
+	if _tokens() > 0 and (_level_of(id) > 0 or _parents.get(id, "") == ""):
+		extra.append(tr("Skill token (%d): druk T / △ om vanuit hier een tak te schieten.") % _tokens())
 	data["extra_lines"] = extra
 
 	# Keepium-slot (alleen als je weet wat de skill is).

@@ -198,6 +198,7 @@ func _hurt(node: Node, delta: float) -> void:
 		var whole: int = floori(stored)
 		stored -= whole
 		var type: String = SsotWeapon.normalize_damage_type(Ssot.get_text(ROW, "base_damage_type", "physical"))
+		DeathCause.note(node, tr("een zwart gat"))
 		node.take_damage(DamageCalc.scaled(float(whole), type, node), false, Vector2.ZERO)
 	_damage_left[id] = stored
 	if _damage_left.size() > 64:

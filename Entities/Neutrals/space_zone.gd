@@ -123,6 +123,7 @@ func _update_dust(player: Node2D, targets: Array, delta: float) -> void:
 func _hurt(player: Node2D, targets: Array) -> void:
 	var amount: float = setting("hazard_dps") * TICK
 	if is_instance_valid(player) and contains(player.global_position) and not _player_protected():
+		DeathCause.note(player, tr("een gevarenzone (%s)") % kind)
 		player.take_damage(DamageCalc.scaled(amount, kind, player))
 	for node in targets:
 		if node is Node2D and node.has_method("take_damage") and contains((node as Node2D).global_position) \

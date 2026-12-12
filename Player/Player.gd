@@ -963,6 +963,7 @@ func _on_player_hitbox_body_entered(body: Node2D) -> void:
 	var incoming: float = _stat("damage", 10.0)
 	if body.has_method("get_contact_damage"):
 		incoming = float(body.get_contact_damage())
+	DeathCause.note(self, tr("botsing met %s") % DeathCause.name_of(body))
 	if take_damage(DamageCalc.scaled(incoming, DamageCalc.attack_type(body), self)):
 		return
 
@@ -1088,6 +1089,10 @@ const DEATH_CAUSE_REACH := 900.0
 
 
 func _death_cause() -> String:
+	# Eerst wat de speler echt als laatste raakte (DeathCause, Daan 12 dec); anders een schatting.
+	var noted: String = DeathCause.last()
+	if noted != "":
+		return noted
 	var best: Node2D = null
 	var best_d: float = DEATH_CAUSE_REACH
 	for node in get_tree().get_nodes_in_group("enemies"):

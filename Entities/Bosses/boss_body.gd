@@ -146,6 +146,7 @@ func contact_damage(delta: float, amount: float, reach: float) -> void:
 		return
 	if player.global_position.distance_to(global_position) <= reach:
 		_contact_left = CONTACT_INTERVAL
+		DeathCause.note(player, DeathCause.name_of(self))
 		player.take_damage(DamageCalc.scaled(amount, "physical", player))
 
 
@@ -160,6 +161,7 @@ func throw(sprite_id: String, target: Vector2, speed: float, damage: float, reac
 	bullet.shooter_faction = BOSS_FACTION
 	bullet.weapon_id = sprite_id  # eigen plaatje: Placeholders/Bullets/<sprite_id>.png
 	bullet.damage = damage
+	bullet.shooter_name = DeathCause.name_of(self)
 	bullet.size_scale = size
 	bullet.speed = speed
 	bullet.range_override = reach

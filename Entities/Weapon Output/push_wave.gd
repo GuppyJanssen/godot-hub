@@ -36,6 +36,8 @@ var damage_type: String = "physical"
 ## Grenzen aan de schade per treffer, na resistenties (Daan, 12 dec: golfkanon 1 tot 5). 0 = geen grens.
 ## Uit de SSoT-kolommen damage_min / damage_max van het wapen.
 var damage_min: float = 0.0
+## Wie de golf afvuurde (DeathCause).
+var shooter_name: String = ""
 var damage_max: float = 0.0
 var push_force: float = 0.0
 ## In radialen (Player rekent de graden om).
@@ -192,6 +194,7 @@ func _hit(target: Node2D, direction: Vector2, edge_distance: float = 0.0) -> voi
 			dealt = minf(dealt, damage_max)
 		if damage_min > 0.0:
 			dealt = maxf(dealt, damage_min)
+		DeathCause.note(target, shooter_name)
 		target.take_damage(dealt, true, direction)
 	Sfx.play("push_hit", target.global_position)
 	var force: float = push_force * _push_factor(edge_distance)

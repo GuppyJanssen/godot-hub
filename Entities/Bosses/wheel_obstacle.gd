@@ -35,6 +35,7 @@ func _physics_process(delta: float) -> void:
 	var player: Node2D = Game.active_player
 	if _contact_left <= 0.0 and is_instance_valid(player) and player.global_position.distance_to(global_position) <= radius + 30.0:
 		_contact_left = 1.0
+		DeathCause.note(player, tr("een los wiel van de hippie-auto"))
 		player.take_damage(DamageCalc.scaled(damage, "physical", player))
 		if "velocity" in player:
 			player.velocity += (player.global_position - global_position).normalized() * 500.0

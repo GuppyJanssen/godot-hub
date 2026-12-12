@@ -810,5 +810,93 @@
  "een baas": {
   "nl": "een baas",
   "en": "a boss"
+ },
+ "Schiet een token vanuit een skill waar je punten in hebt (of vanuit het midden).": {
+  "nl": "Schiet een token vanuit een skill waar je punten in hebt (of vanuit het midden).",
+  "en": "Fire a token from a skill you have points in (or from the centre)."
+ },
+ "Richt met de muis of stick en klik / ✕ om te schieten. Esc / ◯ = stoppen.": {
+  "nl": "Richt met de muis of stick en klik / ✕ om te schieten. Esc / ◯ = stoppen.",
+  "en": "Aim with mouse or stick and click / ✕ to fire. Esc / ◯ = stop."
+ },
+ "Mis! Je token is niet gebruikt.": {
+  "nl": "Mis! Je token is niet gebruikt.",
+  "en": "Missed! Your token was not used."
+ },
+ "Weet je het zeker?": {
+  "nl": "Weet je het zeker?",
+  "en": "Are you sure?"
+ },
+ "Toch gebruiken": {
+  "nl": "Toch gebruiken",
+  "en": "Use anyway"
+ },
+ "Niet doen": {
+  "nl": "Niet doen",
+  "en": "Cancel"
+ },
+ "Je hebt te weinig loot om nu een level in %s te kopen.\nDe tak geldt alleen nu: verlaat je de boom zonder te kopen, dan is je token verspild.": {
+  "nl": "Je hebt te weinig loot om nu een level in %s te kopen.\nDe tak geldt alleen nu: verlaat je de boom zonder te kopen, dan is je token verspild.",
+  "en": "You don't have enough loot to buy a level in %s now.\nThe branch only lasts now: leave the tree without buying and your token is wasted."
+ },
+ "Raak! Je kunt nu in deze skill investeren (alleen nu).": {
+  "nl": "Raak! Je kunt nu in deze skill investeren (alleen nu).",
+  "en": "Hit! You can invest in this skill now (only now)."
+ },
+ "Gestopt met richten; je token is niet gebruikt.": {
+  "nl": "Gestopt met richten; je token is niet gebruikt.",
+  "en": "Stopped aiming; your token was not used."
+ },
+ "Skill token (je hebt er %d): selecteer een skill met punten, druk T / △ en schiet deze kant op.": {
+  "nl": "Skill token (je hebt er %d): selecteer een skill met punten, druk T / △ en schiet deze kant op.",
+  "en": "Skill token (you have %d): select a skill with points, press T / △ and fire this way."
+ },
+ "Skill token (%d): druk T / △ om vanuit hier een tak te schieten.": {
+  "nl": "Skill token (%d): druk T / △ om vanuit hier een tak te schieten.",
+  "en": "Skill token (%d): press T / △ to fire a branch from here."
+ },
+ "een vijandelijke kogel": {
+  "nl": "een vijandelijke kogel",
+  "en": "an enemy bullet"
+ },
+ "een ontploffing": {
+  "nl": "een ontploffing",
+  "en": "an explosion"
+ },
+ "de snoepschaal": {
+  "nl": "de snoepschaal",
+  "en": "the candy bowl"
+ },
+ "een los wiel van de hippie-auto": {
+  "nl": "een los wiel van de hippie-auto",
+  "en": "a loose wheel of the hippie car"
+ },
+ "een mijn": {
+  "nl": "een mijn",
+  "en": "a mine"
+ },
+ "een supermijn (%s)": {
+  "nl": "een supermijn (%s)",
+  "en": "a super mine (%s)"
+ },
+ "een gevarenzone (%s)": {
+  "nl": "een gevarenzone (%s)",
+  "en": "a hazard zone (%s)"
+ },
+ " (beet)": {
+  "nl": " (beet)",
+  "en": " (bite)"
+ },
+ " (ontploffing)": {
+  "nl": " (ontploffing)",
+  "en": " (explosion)"
+ },
+ "botsing met %s": {
+  "nl": "botsing met %s",
+  "en": "crash into %s"
+ },
+ "een zwart gat": {
+  "nl": "een zwart gat",
+  "en": "a black hole"
  }
 }

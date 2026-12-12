@@ -317,6 +317,7 @@ func _hit_target(other: Object, approach: float, normal: Vector2, push_other: bo
 	var amount: float = _num("base_damage", 10.0) * size * approach / reference
 	var type: String = SsotWeapon.normalize_damage_type(Ssot.get_text(ROWS[kind], "base_damage_type", "physical"))
 	if other.has_method("take_damage"):
+		DeathCause.note(other, Ssot.get_text(ROWS[kind], "ingame_name", kind))
 		other.take_damage(DamageCalc.scaled(amount, type, other), true, -normal)
 	if not push_other:
 		return

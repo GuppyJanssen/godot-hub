@@ -75,6 +75,7 @@ func _pull_into_bowl(player: Node2D, delta: float) -> void:
 		_bowl_tick -= delta
 		if _bowl_tick <= 0.0:
 			_bowl_tick = 0.5
+			DeathCause.note(player, tr("de snoepschaal"))
 			player.take_damage(DamageCalc.scaled(setting("bowl_dps", 12.0) * 0.5, "physical", player))
 
 

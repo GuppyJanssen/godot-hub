@@ -29,15 +29,18 @@ static func open(parent: Node, done: Callable) -> void:
 	parent.add_child(picker)
 
 
+## Daan (12 dec): het venster lag ónder het menu (MenuUi maakt een eigen laag 1) en je zag er doorheen.
+## Nu: een (bijna) dichte achtergrond op deze laag en de knoppen op een laag erboven.
+const BACKDROP := Color(0.02, 0.02, 0.05, 0.96)
+
+
 func _ready() -> void:
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.7)
+	dim.color = BACKDROP
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP  # klikken gaan niet door naar het menu eronder
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	var holder := Control.new()
-	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(holder)
-	var box: VBoxContainer = MenuUi.centered_column(holder, 620.0)
+	var box: VBoxContainer = MenuUi.centered_column(self, 620.0, layer + 1)
 	box.add_child(MenuUi.spacer(60))
 	box.add_child(MenuUi.title("Kies je piloot"))
 	box.add_child(MenuUi.label("Elke run kun je opnieuw kiezen."))
