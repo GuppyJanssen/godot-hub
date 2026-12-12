@@ -403,6 +403,7 @@ func _add_special_rooms() -> void:
 		["Engelenplaneet (%d)" % SanctuaryRoom.list().size(), _go_to_sanctuary],
 		["Boss room", _jump_to.bind(boss_ring, 0, false, false)],
 		["Snoepjeskamer (%d)" % CandyRoom.list().size(), _go_to_candy],
+		["Pulsar-kamer (%d)" % NeutralPopulator.pulsar_rooms().size(), _go_to_pulsar],
 		["Testkamer (God Mode)", _jump_to.bind(0, 0, true, false)],
 		["Imperial Arena (God Mode)", _jump_to.bind(0, 0, true, true)],
 		["Planeetteksten opnieuw", _reset_planet_texts],
@@ -443,6 +444,16 @@ func _reset_planet_texts() -> void:
 ## Naar de eerste Engelenplaneet (veilige kamer met de fontein tegen vloeken).
 func _go_to_candy() -> void:
 	var spots: Array = CandyRoom.list()
+	if spots.is_empty():
+		return
+	spots.sort()
+	var target: Vector2i = spots[0]
+	_jump_to(target.x, target.y, false, false)
+
+
+## Naar de eerste kamer met een pulsar (ronde 23).
+func _go_to_pulsar() -> void:
+	var spots: Array = NeutralPopulator.pulsar_rooms()
 	if spots.is_empty():
 		return
 	spots.sort()

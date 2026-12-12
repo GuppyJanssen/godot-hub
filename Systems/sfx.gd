@@ -94,6 +94,7 @@ const CATALOG := {
 	"phase_jump": {"vol": -10.0, "voices": 4},         # phasing-unit springt
 	"ice_block": {"vol": -10.0, "voices": 4},          # kou-unit legt een ijsblok (ronde 22)
 	"ice_break": {"vol": -8.0, "voices": 4},           # ijsblok kapot
+	"pulsar_pulse": {"vol": -9.0, "voices": 2},        # pulsar: elke halve draai een puls (ronde 23)
 	"reload_start": {"vol": -8.0, "voices": 2},    # herladen begint (12 dec)
 	"reload_done": {"vol": -8.0, "voices": 2},     # herladen klaar
 	"reload_perfect": {"vol": -6.0, "voices": 1},  # actief herladen: precies op tijd

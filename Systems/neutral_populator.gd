@@ -87,6 +87,7 @@ static func populate(parent: Node, ring: int, room: int) -> void:
 	_place_ion_clouds(parent, ring, room)
 	_place_wild_aliens(parent, ring, room, filler == "wild")
 	_place_zones(parent, ring, room, filler == "zone")
+	_place_pulsar(parent, ring, room)
 	if RunState.get_room_change(ring, room, DONE_KEY, false):
 		return
 	RunState.set_room_change(ring, room, DONE_KEY, true)
@@ -109,6 +110,7 @@ static func _filler(ring: int, room: int) -> String:
 	if not allowed(ASTEROID_ROW, ring) or is_safe_room(ring, room):
 		return ""
 	if _rolls(ASTEROID_ROW, SEED_ASTEROIDS, 0.5, ring, room) or _rolls(COMET_ROW, SEED_COMET, 0.06, ring, room) \
+			or has_pulsar(ring, room) \
 			or _rolls(WILD_ROW, SEED_WILD, 0.0, ring, room) or _rolls(ZONE_ROW, SEED_ZONES, 0.0, ring, room) \
 			or not black_hole_at(ring, room).is_empty():
 		return ""
@@ -653,6 +655,39 @@ static func _place_ion_clouds(parent: Node, ring: int, room: int) -> void:
 	cloud.setup(_size(rng, ION_ROW), rng.randf() * TAU)
 	cloud.position = Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
 	parent.add_child(cloud)
+
+
+# --- PULSAR (bijzondere kamer, plan 29 nov) ---
+const PULSAR_ROW := "neutral_pulsar"
+const SEED_PULSAR := 7010
+
+
+## Heeft deze kamer een pulsar? (Vast per seed; niet in veilige kamers of op de polen.)
+static func has_pulsar(ring: int, room: int) -> bool:
+	return not is_safe_room(ring, room) and _rolls(PULSAR_ROW, SEED_PULSAR, 0.0, ring, room)
+
+
+static func _place_pulsar(parent: Node, ring: int, room: int) -> void:
+	if not has_pulsar(ring, room):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RunState.room_seed(ring, room, SEED_PULSAR + 100)
+	var pulsar := Pulsar.new()
+	var area: Rect2 = _area().grow(-RoomBounds.size().x * 0.25)
+	pulsar.position = Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y)) \
+		if area.has_area() else RoomBounds.center()
+	pulsar.start_angle = rng.randf() * TAU
+	parent.add_child(pulsar)
+
+
+## Alle kamers met een pulsar (voor F1).
+static func pulsar_rooms() -> Array:
+	var out: Array = []
+	for ring in LevelManager.LAYER_WIDTHS.size():
+		for room in LevelManager.LAYER_WIDTHS[ring]:
+			if has_pulsar(ring, room):
+				out.append(Vector2i(ring, room))
+	return out
 
 
 # --- HULP ---
