@@ -79,17 +79,72 @@ const PLACE_TRIES := 8
 static func populate(parent: Node, ring: int, room: int) -> void:
 	if parent == null or LevelManager.in_test_room:
 		return
+	# Nooit een helemaal lege kamer (Daan 12 dec): valt geen enkele soort, dan één vulling (zie _filler).
+	var filler: String = _filler(ring, room)
 	_place_black_holes(parent, ring, room)
 	_place_white_hole(parent, ring, room, not RunState.get_room_change(ring, room, DONE_KEY, false))
 	_place_mines(parent, ring, room)
 	_place_ion_clouds(parent, ring, room)
-	_place_wild_aliens(parent, ring, room)
-	_place_zones(parent, ring, room)
+	_place_wild_aliens(parent, ring, room, filler == "wild")
+	_place_zones(parent, ring, room, filler == "zone")
 	if RunState.get_room_change(ring, room, DONE_KEY, false):
 		return
 	RunState.set_room_change(ring, room, DONE_KEY, true)
-	_place_asteroids(parent, ring, room)
+	_place_asteroids(parent, ring, room, filler == "asteroids")
 	_place_comet(parent, ring, room)
+
+
+## Vulling voor een kamer waar anders niets neutraals zou komen (Daan 12 dec: "er moet altijd wel iets
+## in de kamer zijn, zoals asteroïden, bepaalde gebieden, aliens"). Vijanden tellen niet mee: een kamer
+## zonder factie is leeg van vijanden, maar heeft dan toch dit.
+## SSoT world, kolom room_filler: soort:gewicht met / ertussen, bijv. "asteroids:5/zone:3/wild:2".
+## Geeft "" als de kamer al iets heeft (of een pool/veilige kamer is), anders "asteroids", "zone" of "wild".
+## Ontwikkelaarsnotities: de kansworpen hieronder zijn dezelfde als de eerste randf() van elke
+## _place_-functie (zelfde seed), dus het antwoord is bij elk bezoek gelijk.
+const DEFAULT_FILLER := "asteroids:5/zone:3/wild:2"
+const SEED_FILLER := 7009
+
+
+static func _filler(ring: int, room: int) -> String:
+	if not allowed(ASTEROID_ROW, ring) or is_safe_room(ring, room):
+		return ""
+	if _rolls(ASTEROID_ROW, SEED_ASTEROIDS, 0.5, ring, room) or _rolls(COMET_ROW, SEED_COMET, 0.06, ring, room) \
+			or _rolls(WILD_ROW, SEED_WILD, 0.0, ring, room) or _rolls(ZONE_ROW, SEED_ZONES, 0.0, ring, room) \
+			or not black_hole_at(ring, room).is_empty():
+		return ""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RunState.room_seed(ring, room, SEED_FILLER)
+	var weights: Dictionary = {}
+	var total: float = 0.0
+	for part in Ssot.get_text("world", "room_filler", DEFAULT_FILLER).split("/", false):
+		var bits: PackedStringArray = part.split(":", false)
+		if bits.size() != 2 or not bits[0].strip_edges() in ["asteroids", "zone", "wild"]:
+			continue
+		var w: float = clampf(bits[1].strip_edges().to_float(), 0.0, 1000.0)
+		if bits[0].strip_edges() == "wild" and (not Ssot.has_row(WILD_ROW) or not allowed(WILD_ROW, ring)):
+			w = 0.0
+		if bits[0].strip_edges() == "zone" and (not Ssot.has_row(ZONE_ROW) or not allowed(ZONE_ROW, ring)):
+			w = 0.0
+		if w > 0.0:
+			weights[bits[0].strip_edges()] = w
+			total += w
+	if total <= 0.0:
+		return "asteroids"
+	var pick: float = rng.randf() * total
+	for kind in weights:
+		pick -= weights[kind]
+		if pick <= 0.0:
+			return kind
+	return "asteroids"
+
+
+## Valt de kansworp van deze soort in deze kamer? (Zelfde worp als in de _place_-functie.)
+static func _rolls(row: String, seed_generation: int, fallback: float, ring: int, room: int) -> bool:
+	if not Ssot.has_row(row) or not allowed(row, ring):
+		return false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RunState.room_seed(ring, room, seed_generation)
+	return rng.randf() < Ssot.get_number(row, "neutral_room_chance", fallback)
 
 
 ## Mag deze soort op deze ring? Nooit op de polen.
@@ -115,12 +170,12 @@ static func _size(rng: RandomNumberGenerator, row: String) -> float:
 
 # --- ASTEROÏDEN ---
 
-static func _place_asteroids(parent: Node, ring: int, room: int) -> void:
+static func _place_asteroids(parent: Node, ring: int, room: int, forced: bool = false) -> void:
 	if not allowed(ASTEROID_ROW, ring):
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = RunState.room_seed(ring, room, SEED_ASTEROIDS)
-	if rng.randf() >= Ssot.get_number(ASTEROID_ROW, "neutral_room_chance", 0.5):
+	if rng.randf() >= Ssot.get_number(ASTEROID_ROW, "neutral_room_chance", 0.5) and not forced:
 		return
 	var low: int = maxi(0, roundi(Ssot.get_number(ASTEROID_ROW, "neutral_count_min", 4.0)))
 	var high: int = maxi(low, roundi(Ssot.get_number(ASTEROID_ROW, "neutral_count_max", 14.0)))
@@ -448,12 +503,12 @@ static func _place_mines(parent: Node, ring: int, room: int) -> void:
 		parent.add_child(mine)
 
 
-static func _place_wild_aliens(parent: Node, ring: int, room: int) -> void:
+static func _place_wild_aliens(parent: Node, ring: int, room: int, forced: bool = false) -> void:
 	if not Ssot.has_row(WILD_ROW) or not allowed(WILD_ROW, ring) or is_safe_room(ring, room):
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = RunState.room_seed(ring, room, SEED_WILD)
-	if rng.randf() >= Ssot.get_number(WILD_ROW, "neutral_room_chance", 0.0):
+	if rng.randf() >= Ssot.get_number(WILD_ROW, "neutral_room_chance", 0.0) and not forced:
 		return
 	var packed: PackedScene = load(UNIT_SCENE) as PackedScene
 	if packed == null:
@@ -524,12 +579,12 @@ static func _pick_mine_kind(rng: RandomNumberGenerator, ring: int) -> String:
 	return "normal"
 
 
-static func _place_zones(parent: Node, ring: int, room: int) -> void:
+static func _place_zones(parent: Node, ring: int, room: int, forced: bool = false) -> void:
 	if not Ssot.has_row(ZONE_ROW) or not allowed(ZONE_ROW, ring) or is_safe_room(ring, room):
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = RunState.room_seed(ring, room, SEED_ZONES)
-	if rng.randf() >= Ssot.get_number(ZONE_ROW, "neutral_room_chance", 0.0):
+	if rng.randf() >= Ssot.get_number(ZONE_ROW, "neutral_room_chance", 0.0) and not forced:
 		return
 	var table: Dictionary = {}
 	var total: float = 0.0

@@ -326,7 +326,6 @@ func on_room_cleared(ring: int, room_index: int) -> void:
 	var room: Dictionary = _get_room(ring, room_index)
 	if room.is_empty() or room["owner"] == "":
 		return
-	var old_owner: String = room["owner"]
 	room["owner"] = ""
 	room["strength"] = 0.0
 	room["cleared_at"] = war_time

@@ -218,13 +218,31 @@ func _stat(stat_name: String, fallback: float) -> float:
 	return StatCalc.player_value(PLAYER_ROW, stat_name, fallback)
 
 
+## Max levens/schild/energy per piloot (Daan 12 dec): staat er op de rij van de gekozen piloot een
+## waarde in max_health / max_shield / max_energy, dan is dat zijn basis in plaats van player_base.
+## Skills en de procenten van de piloot (bijv. Thomas max_health_modifier) komen er nog bovenop.
+func _max_stat(stat_name: String, fallback: float) -> float:
+	var pilot: String = RunState.run_character()
+	if Characters.is_valid(pilot) and Ssot.has_value(pilot, stat_name):
+		var own: float = clampf(Ssot.get_number(pilot, stat_name, fallback), 1.0, 100000.0)
+		return StatCalc.player_value_from(PLAYER_ROW, stat_name, own)
+	return _stat(stat_name, fallback)
+
+
+## Hoeveel de echte max boven de basis-max ligt (basis = piloot-rij of player_base, zonder skills).
+func _above_base(stat_name: String, fallback: float, current_max: int) -> float:
+	var pilot: String = RunState.run_character()
+	var row: String = pilot if Characters.is_valid(pilot) and Ssot.has_value(pilot, stat_name) else PLAYER_ROW
+	return maxf(0.0, float(current_max) - Ssot.get_number(row, stat_name, fallback))
+
+
 ## Maxima uit de SSOT (met skills). Huidige waarden worden zo nodig begrensd.
 func _refresh_max_stats() -> void:
 	if stats == null:
 		return
-	stats.max_health = maxi(1, roundi(_stat("max_health", 100.0)))
-	stats.max_shield = maxi(0, roundi(_stat("max_shield", 50.0)))
-	stats.max_energy = maxi(0, roundi(_stat("max_energy", 100.0)))
+	stats.max_health = maxi(1, roundi(_max_stat("max_health", 100.0)))
+	stats.max_shield = maxi(0, roundi(_max_stat("max_shield", 50.0)))
+	stats.max_energy = maxi(0, roundi(_max_stat("max_energy", 100.0)))
 	stats.current_health = clampi(stats.current_health, 0, stats.max_health)
 	stats.current_shield = clampi(stats.current_shield, 0, stats.max_shield)
 	stats.current_energy = clampi(stats.current_energy, 0, stats.max_energy)
@@ -245,9 +263,11 @@ func _restore_status() -> void:
 	if source.is_empty():
 		# Begin van een run (Daan 12 dec): start_health / start_shield / start_energy op player_base
 		# (plus skills uit de T0,5-laag). Leeg = vol.
-		stats.current_health = clampi(roundi(_stat("start_health", float(stats.max_health))), 1, stats.max_health)
-		stats.current_shield = clampi(roundi(_stat("start_shield", float(stats.max_shield))), 0, stats.max_shield)
-		stats.current_energy = clampi(roundi(_stat("start_energy", float(stats.max_energy))), 0, stats.max_energy)
+		# Wat skills of de piloot bovenop de basis-max doen (bijv. Thomas +25% levens), krijg je bij de
+		# start ook (Daan 12 dec: anders loopt het schild meteen vol en lijkt de startwaarde een fout).
+		stats.current_health = clampi(roundi(_stat("start_health", float(stats.max_health)) + _above_base("max_health", 100.0, stats.max_health)), 1, stats.max_health)
+		stats.current_shield = clampi(roundi(_stat("start_shield", float(stats.max_shield)) + _above_base("max_shield", 50.0, stats.max_shield)), 0, stats.max_shield)
+		stats.current_energy = clampi(roundi(_stat("start_energy", float(stats.max_energy)) + _above_base("max_energy", 100.0, stats.max_energy)), 0, stats.max_energy)
 		return
 	stats.current_health = clampi(SaveSystem._safe_int(source.get("health", stats.max_health)), 1, stats.max_health)
 	stats.current_shield = clampi(SaveSystem._safe_int(source.get("shield", stats.max_shield)), 0, stats.max_shield)

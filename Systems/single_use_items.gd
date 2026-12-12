@@ -248,12 +248,10 @@ static func _love_potion(player: Node2D) -> void:
 		flash.modulate = Color(1.0, 0.45, 0.8)
 		scene.add_child(flash)
 		flash.global_position = player.global_position
-	var count: int = 0
 	for enemy in player.get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(enemy) and enemy is Node2D and enemy.has_method("charm") \
 				and (enemy as Node2D).global_position.distance_to(player.global_position) <= radius:
-			if enemy.charm():
-				count += 1
+			enemy.charm()
 
 
 ## Rode laarzen: huidige kamer bewaren en naar de thuisplaneet (ring 0, kamer 0). We komen binnen

@@ -9,6 +9,9 @@ class_name EnemyGun
 ##   weapon_drop_chance           op de TYPE-rij: kans dat het wapen valt als hij sterft, 0 t/m 1.
 ##   weapon_fire_interval_factor  op de TYPE-rij: zoveel keer trager dan de speler met hetzelfde wapen
 ##                                schiet. 2 = half zo vaak. Leeg = 2.
+##   weapon_fire_interval         op de unit-rij (Units, groep Wapen; Daan 12 dec): seconden tussen twee
+##                                schoten van deze unit, voor elk wapen uit zijn pool. Leeg of 0 = de
+##                                vuursnelheid van het wapen (base_fire_rate) × weapon_fire_interval_factor.
 ##
 ## Ontwikkelaarsnotities:
 ## - Het gekozen wapen wordt bewaard met de vijand (test_body.gd, get_run_state), zodat een commando
@@ -42,6 +45,9 @@ static func pick_weapon(faction: String, unit_type: String = "") -> String:
 
 ## Seconden tussen twee schoten van deze vijand met dit wapen.
 static func fire_interval(weapon: SsotWeapon, faction: String, unit_type: String) -> float:
+	var own: float = EnemyStats.value(faction, unit_type, "weapon_fire_interval", 0.0)
+	if own > 0.0:
+		return clampf(own, 0.05, 60.0)
 	var factor: float = EnemyStats.value(faction, unit_type, "weapon_fire_interval_factor", DEFAULT_FIRE_FACTOR)
 	return maxf(0.05, weapon.fire_interval * maxf(factor, 0.1))
 

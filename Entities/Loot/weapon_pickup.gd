@@ -350,9 +350,8 @@ func _convert_duplicate() -> void:
 	var player: Node = Game.active_player
 	var energy_part: float = clampf(Ssot.get_number("world", "duplicate_weapon_energy", 0.5), 0.0, 1.0)
 	var metal_part: float = clampf(Ssot.get_number("world", "duplicate_weapon_metal", 0.5), 0.0, 10.0)
-	var gained_energy: int = 0
 	if is_instance_valid(player) and player.has_method("add_energy_fraction"):
-		gained_energy = player.add_energy_fraction(energy_part)
+		player.add_energy_fraction(energy_part)
 	var total: int = 0
 	var cost: Dictionary = CostText.unlock(weapon_id)
 	if not CostText.is_invalid(cost):

@@ -30,6 +30,11 @@ static func player_value(row_id: String, stat: String, fallback: float = 0.0) ->
 	return _calculate(row_id, stat, fallback, true)
 
 
+## Zoals player_value, maar met een andere basis (bijv. de max levens van de gekozen piloot).
+static func player_value_from(row_id: String, stat: String, base_value: float) -> float:
+	return _calculate(row_id, stat, base_value, true, true)
+
+
 ## Zoals player_value, maar nooit lager dan 'minimum'.
 ## Gebruik dit voor waarden die niet onder nul mogen komen, zoals de tijd tussen schoten.
 static func player_value_min(row_id: String, stat: String, minimum: float, fallback: float = 0.0) -> float:
@@ -41,9 +46,11 @@ static func applies(row_id: String, stat: String) -> bool:
 	return Ssot.has_value(row_id, "base_" + stat) or Ssot.has_value(row_id, stat)
 
 
-static func _calculate(row_id: String, stat: String, fallback: float, with_mods: bool) -> float:
+static func _calculate(row_id: String, stat: String, fallback: float, with_mods: bool, base_given: bool = false) -> float:
 	var base: float = fallback
-	if Ssot.has_value(row_id, "base_" + stat):
+	if base_given:
+		pass  # fallback IS de basis (player_value_from)
+	elif Ssot.has_value(row_id, "base_" + stat):
 		base = Ssot.get_number(row_id, "base_" + stat, fallback)
 	elif Ssot.has_value(row_id, stat):
 		base = Ssot.get_number(row_id, stat, fallback)
