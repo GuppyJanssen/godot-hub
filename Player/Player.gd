@@ -280,6 +280,9 @@ const HIDDEN_SHOT_REVEAL := 1.0
 var _reveal_left: float = 0.0
 
 func is_hidden_from(from: Vector2) -> bool:
+	# Stofwolk (Daan 12 dec): in het stof zien vijanden je pas van dichtbij.
+	if SpaceZone.player_dust_left > 0.0 and global_position.distance_to(from) > SpaceZone.setting("dust_reveal"):
+		return true
 	if _hidden_left <= 0.0 or _reveal_left > 0.0:
 		return false
 	var reveal: float = clampf(Ssot.get_number("item_invisibility", "item_power", HIDDEN_REVEAL_DISTANCE), 0.0, 1000.0)

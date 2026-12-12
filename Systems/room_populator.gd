@@ -37,6 +37,8 @@ class_name RoomPopulator
 ## rood pulserende ring met ∞ en moeten kapot voor de speler weg kan (FactoryIndicator).
 ## Een front blijft een front tot de speler de kamer leegmaakt.
 
+## Ringen per driehoek (thuisplaneet = ring 0; driehoek 1 = ring 1-3 enz.).
+const RINGS_PER_TRIANGLE := 3
 const FACTORY_SCENE := "res://Entities/Spawners/factory.tscn"
 const UNIT_SCENE := "res://Entities/Objects/test_body.tscn"
 const SETTINGS_ROW := "world"
@@ -118,7 +120,9 @@ static func populate(parent: Node, ring: int, room_index: int) -> void:
 	# (zelfde plekken = zelfde run-id's, anders zou hij dubbel in de kamer komen).
 	# Ook na een herstart: een kamer die ooit "laat" front werd, blijft zo geteld (pop_late_front).
 	var late_front: bool = saved_second != null and bool(RunState.get_room_change(ring, room_index, "pop_late_front", false))
-	if second == "":
+	# Daan (12 dec): geen fronten in de onderste ring van een driehoek (ring 1, 4, 7 ...). De oorlog gaat
+	# daar wel door; komt de speler binnen, dan zit er alleen de factie die op dat moment de baas is.
+	if second == "" and (ring - 1) % RINGS_PER_TRIANGLE != 0:
 		second = _pick_second(war, ring, room_index, owner)
 		if second != "" and saved_second != null:
 			late_front = true

@@ -62,6 +62,12 @@ const SEED_WILD := 7007
 const MAX_HERDS := 6
 const MAX_PER_TYPE := 12
 const UNIT_SCENE := "res://Entities/Objects/test_body.tscn"
+## Zones (Daan, Brainstorm 12 dec): zonnewind, stofwolken, nevels, gevarenzones (SpaceZone).
+## Rij neutral_zones: neutral_room_chance, neutral_min_ring, neutral_count_min/max (aantal zones),
+## zone_table "soort:gewicht:vanaf_ring/...", bijv. "wind:30:1/dust:25:1/nebula:25:1/radiation:7:4/heat:7:4/cold:6:4".
+const ZONE_ROW := "neutral_zones"
+const SEED_ZONES := 7008
+const MAX_ZONES := 4
 const SEED_ASTEROIDS := 7001
 const SEED_COMET := 7002
 const SEED_HOLE := 7003
@@ -78,6 +84,7 @@ static func populate(parent: Node, ring: int, room: int) -> void:
 	_place_mines(parent, ring, room)
 	_place_ion_clouds(parent, ring, room)
 	_place_wild_aliens(parent, ring, room)
+	_place_zones(parent, ring, room)
 	if RunState.get_room_change(ring, room, DONE_KEY, false):
 		return
 	RunState.set_room_change(ring, room, DONE_KEY, true)
@@ -515,6 +522,45 @@ static func _pick_mine_kind(rng: RandomNumberGenerator, ring: int) -> String:
 		if roll <= 0.0:
 			return key
 	return "normal"
+
+
+static func _place_zones(parent: Node, ring: int, room: int) -> void:
+	if not Ssot.has_row(ZONE_ROW) or not allowed(ZONE_ROW, ring) or is_safe_room(ring, room):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RunState.room_seed(ring, room, SEED_ZONES)
+	if rng.randf() >= Ssot.get_number(ZONE_ROW, "neutral_room_chance", 0.0):
+		return
+	var table: Dictionary = {}
+	var total: float = 0.0
+	for part in Ssot.get_text(ZONE_ROW, "zone_table", "wind:30:1/dust:25:1/nebula:25:1").split("/", false):
+		var bits: PackedStringArray = part.split(":", false)
+		if bits.size() < 2 or not bits[0].strip_edges() in SpaceZone.KINDS:
+			continue
+		var from_ring: int = bits[2].strip_edges().to_int() if bits.size() > 2 else 1
+		var weight: float = maxf(0.0, bits[1].strip_edges().to_float())
+		if ring >= from_ring and weight > 0.0:
+			table[bits[0].strip_edges()] = weight
+			total += weight
+	if total <= 0.0:
+		return
+	var low: int = clampi(roundi(Ssot.get_number(ZONE_ROW, "neutral_count_min", 1.0)), 1, MAX_ZONES)
+	var high: int = clampi(roundi(Ssot.get_number(ZONE_ROW, "neutral_count_max", 1.0)), low, MAX_ZONES)
+	var area: Rect2 = _area().grow(-300.0)
+	for i in rng.randi_range(low, high):
+		var roll: float = rng.randf() * total
+		var kind: String = "dust"
+		for key in table:
+			roll -= float(table[key])
+			if roll <= 0.0:
+				kind = key
+				break
+		var zone := SpaceZone.new()
+		zone.name = "zone_%d" % i
+		zone.kind = kind
+		zone.direction = Vector2.from_angle(rng.randf() * TAU)
+		zone.position = Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+		parent.add_child(zone)
 
 
 static func _pick_mine_shape(rng: RandomNumberGenerator, text: String) -> String:

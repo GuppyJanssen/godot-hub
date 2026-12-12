@@ -1,0 +1,159 @@
+extends Node2D
+class_name SpaceZone
+## SpaceZone – gebieden in een kamer (Daan, Brainstorm 12 dec). Gezet door NeutralPopulator._place_zones
+## (rij neutral_zones), elke keer dat je de kamer binnenkomt (zelfde seed = zelfde plek).
+##   wind       zonnewind: een baan dwars door de kamer (golvende streepjes in één richting). Duwt alles wat
+##              erin zit mee: speler, units, loot en neutrals. Ertegenin vliegen kost moeite.
+##   dust       stofwolk: units erin zie je niet (alleen met de radar-skill, dan als schim); zit jij erin,
+##              dan zien vijanden je pas van dichtbij.
+##   nebula     nevel: remt alles af (speler en units).
+##   radiation / heat / cold   gevarenzone: schade over tijd van dat element. Een actieve scheepsmodule
+##              van hetzelfde element beschermt je; units van dat element hebben er weinig last van
+##              (hun eigen weerstand, DamageCalc).
+## Instellingen: neutral_zones/zone_settings (keuze Claude, nog bekijken), bijv.
+##   "wind_force:380/wind_width:520/dust_radius:600/nebula_radius:650/nebula_drag:900/
+##    hazard_radius:520/hazard_dps:6/dust_reveal:220"
+##
+## Ontwikkelaarsnotities:
+## - Niets wordt bewaard; het effect werkt elke frame op wat binnen het gebied is (prestaties: alleen de
+##   groepen enemies, loot en neutrals, en alleen elke TICK seconden voor schade).
+## - Speler in stof: static player_dust_left, gelezen door Player.is_hidden_from.
+
+const ROW := "neutral_zones"
+const KINDS := ["wind", "dust", "nebula", "radiation", "heat", "cold"]
+const DEFAULTS := {"wind_force": 380.0, "wind_width": 520.0, "dust_radius": 600.0, "nebula_radius": 650.0,
+	"nebula_drag": 900.0, "hazard_radius": 520.0, "hazard_dps": 6.0, "dust_reveal": 220.0}
+const COLORS := {"dust": Color(0.6, 0.5, 0.4, 0.55), "nebula": Color(0.55, 0.35, 0.75, 0.35),
+	"radiation": Color(0.6, 1.0, 0.3, 0.25), "heat": Color(1.0, 0.45, 0.2, 0.25), "cold": Color(0.4, 0.75, 1.0, 0.25),
+	"wind": Color(1.0, 0.95, 0.7, 0.35)}
+const TICK := 0.5
+
+static var player_dust_left: float = 0.0
+
+var kind: String = "dust"
+var direction: Vector2 = Vector2.RIGHT  # wind
+var radius: float = 600.0
+var _time: float = 0.0
+var _tick_left: float = 0.0
+var _hidden: Dictionary = {}
+
+
+static func setting(key: String) -> float:
+	var out: float = float(DEFAULTS.get(key, 0.0))
+	for part in Ssot.get_text(ROW, "zone_settings", "").split("/", false):
+		var kv: PackedStringArray = part.split(":", false)
+		if kv.size() == 2 and kv[0].strip_edges() == key and kv[1].strip_edges().is_valid_float():
+			out = kv[1].strip_edges().to_float()
+	return clampf(out, 0.0, 100000.0)
+
+
+func _ready() -> void:
+	if not kind in KINDS:
+		kind = "dust"
+	z_index = -20
+	match kind:
+		"dust": radius = setting("dust_radius")
+		"nebula": radius = setting("nebula_radius")
+		"wind": radius = setting("wind_width") / 2.0
+		_: radius = setting("hazard_radius")
+
+
+func _exit_tree() -> void:
+	for node in _hidden:
+		if is_instance_valid(node):
+			(node as CanvasItem).modulate.a = 1.0
+
+
+## Ligt 'p' in het gebied? Wind: een baan door het midden in de windrichting, over de hele kamer.
+func contains(p: Vector2) -> bool:
+	if kind == "wind":
+		var rel: Vector2 = p - global_position
+		return absf(rel.dot(direction.orthogonal())) <= radius
+	return p.distance_to(global_position) <= radius
+
+
+func _physics_process(delta: float) -> void:
+	_time += delta
+	var player: Node2D = Game.active_player
+	var targets: Array = get_tree().get_nodes_in_group("enemies")
+	match kind:
+		"wind":
+			var push: Vector2 = direction * setting("wind_force") * delta
+			if is_instance_valid(player) and contains(player.global_position) and "velocity" in player:
+				player.velocity += push
+			for node in targets + get_tree().get_nodes_in_group("loot") + get_tree().get_nodes_in_group("neutrals"):
+				if node is Node2D and contains((node as Node2D).global_position):
+					if node.has_method("external_push") and not node is CharacterBody2D:
+						node.external_push(push * 4.0)
+					elif "velocity" in node and node.get("velocity") is Vector2:
+						node.velocity += push
+		"nebula":
+			var drag: float = setting("nebula_drag") * delta
+			if is_instance_valid(player) and contains(player.global_position) and "velocity" in player:
+				player.velocity = player.velocity.move_toward(Vector2.ZERO, drag)
+			for node in targets:
+				if node is CharacterBody2D and contains((node as Node2D).global_position):
+					node.velocity = node.velocity.move_toward(Vector2.ZERO, drag)
+		"dust":
+			_update_dust(player, targets, delta)
+		_:
+			_tick_left -= delta
+			if _tick_left <= 0.0:
+				_tick_left = TICK
+				_hurt(player, targets)
+	queue_redraw()
+
+
+func _update_dust(player: Node2D, targets: Array, delta: float) -> void:
+	player_dust_left = maxf(0.0, player_dust_left - delta)
+	if is_instance_valid(player) and contains(player.global_position):
+		player_dust_left = 0.2
+	var shown: float = 0.3 if RadarBlips.radar_range() > 0.0 else 0.0
+	for node in targets:
+		if not node is CanvasItem or not is_instance_valid(node):
+			continue
+		if contains((node as Node2D).global_position):
+			(node as CanvasItem).modulate.a = shown
+			_hidden[node] = true
+		elif _hidden.has(node):
+			(node as CanvasItem).modulate.a = 1.0
+			_hidden.erase(node)
+
+
+func _hurt(player: Node2D, targets: Array) -> void:
+	var amount: float = setting("hazard_dps") * TICK
+	if is_instance_valid(player) and contains(player.global_position) and not _player_protected():
+		player.take_damage(DamageCalc.scaled(amount, kind, player))
+	for node in targets:
+		if node is Node2D and node.has_method("take_damage") and contains((node as Node2D).global_position) \
+				and not node is BossBody:
+			node.take_damage(DamageCalc.scaled(amount, kind, node), false)
+
+
+## Een actieve scheepsmodule van hetzelfde element beschermt (Daan: "de modules van dat type moeten hier
+## ook bescherming tegen bieden").
+func _player_protected() -> bool:
+	for slot in RunState.MODULE_SLOT_COUNT:
+		if RunState.module_active(slot) and ShipModules.element_of(str(RunState.module_slots[slot])) == kind:
+			return true
+	return false
+
+
+func _draw() -> void:
+	var color: Color = COLORS.get(kind, Color(1, 1, 1, 0.2))
+	if kind == "wind":
+		# Golvende streepjes die in de windrichting meebewegen, over de hele kamer.
+		var along: Vector2 = direction
+		var side: Vector2 = direction.orthogonal()
+		var length: float = RoomBounds.size().length()
+		for i in 24:
+			var lane: float = (float(i % 6) / 5.0 - 0.5) * radius * 1.8
+			var at: float = fmod(float(i) * 397.0 + _time * 260.0, length) - length / 2.0
+			var start: Vector2 = along * at + side * (lane + sin(_time * 2.0 + i) * 12.0)
+			draw_line(start, start + along * 70.0, color, 3.0, true)
+		return
+	draw_circle(Vector2.ZERO, radius, color)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 64, Color(color.r, color.g, color.b, 0.6), 3.0)
+	if kind in ["radiation", "heat", "cold"]:
+		var font: Font = ThemeDB.fallback_font
+		draw_string(font, Vector2(-120, -radius - 12), tr("Gevarenzone: ") + kind, HORIZONTAL_ALIGNMENT_CENTER, 240, 22, Color(color.r, color.g, color.b, 0.9))

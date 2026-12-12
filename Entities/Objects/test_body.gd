@@ -1257,6 +1257,7 @@ func _spawn_escort() -> void:
 ## schiet voorbij; veel friction = scherp draaien. Per factie in de SSoT via friction_modifier op de
 ## factie-rij (EnemyStats.value telt type + factie op).
 func _steer(target_velocity: Vector2, accel_scale: float, delta: float) -> void:
+	target_velocity = _element_style(target_velocity, delta)
 	# Formatie-regel 1: zachtjes afstand houden van factiegenoten (geen kluitjes).
 	if _separation != Vector2.ZERO:
 		target_velocity += _separation * movement_speed * FORMATION_PUSH
@@ -1264,6 +1265,66 @@ func _steer(target_velocity: Vector2, accel_scale: float, delta: float) -> void:
 	if velocity.dot(target_velocity) < velocity.length_squared():
 		rate += friction
 	velocity = velocity.move_toward(target_velocity, rate * delta)
+
+
+## GEDRAG PER ELEMENT (Daan, Brainstorm 12 dec). Op basis van het damage type van de unit:
+##   phasing   geen gewoon vliegen maar kleine teleport-sprongetjes
+##   heat      met een booster vooruitschieten, dan afremmen (en daarna weer)
+##   electric  korte snelle sprints in een bliksem-zigzag, dan even stil om te mikken
+##   cold      staat nooit stil: blijft rondjes vliegen (ijsbarrière volgt later)
+## Instellingen: world/element_movement (keuze Claude, nog bekijken), bijv.
+##   "heat_boost:2.2/heat_cycle:1.5/zig_angle:50/zig_flip:0.3/zig_cycle:1.5/phase_jump:140/phase_interval:1.2/cold_orbit:0.6"
+## Kamikaze (spores), schuwe units en gebouwen doen niet mee.
+const STYLE_DEFAULTS := {"heat_boost": 2.2, "heat_cycle": 1.5, "zig_angle": 50.0, "zig_flip": 0.3, "zig_cycle": 1.5,
+	"phase_jump": 140.0, "phase_interval": 1.2, "cold_orbit": 0.6}
+var _move_style: String = "-"
+var _style_time: float = 0.0
+var _phase_left: float = 0.0
+
+
+static func style_setting(key: String) -> float:
+	var out: float = float(STYLE_DEFAULTS.get(key, 0.0))
+	for part in Ssot.get_text("world", "element_movement", "").split("/", false):
+		var kv: PackedStringArray = part.split(":", false)
+		if kv.size() == 2 and kv[0].strip_edges() == key and kv[1].strip_edges().is_valid_float():
+			out = kv[1].strip_edges().to_float()
+	return clampf(out, 0.0, 10000.0)
+
+
+func _element_style(target_velocity: Vector2, delta: float) -> Vector2:
+	if _move_style == "-":
+		_move_style = ""
+		if not (behavior_agro in ["kamikaze", "skittish"]) and movement_speed > 0.0 and not passive:
+			var element: String = DamageCalc.normalize(_attack_damage_type())
+			if element in ["phasing", "heat", "electric", "cold"]:
+				_move_style = element
+	if _move_style == "" or _charmed:
+		return target_velocity
+	_style_time += delta
+	match _move_style:
+		"heat":
+			var cycle: float = maxf(0.2, style_setting("heat_cycle"))
+			var boost: bool = fmod(_style_time, cycle) < cycle * 0.4
+			return target_velocity * (style_setting("heat_boost") if boost else 0.25)
+		"electric":
+			var cycle: float = maxf(0.2, style_setting("zig_cycle"))
+			if fmod(_style_time, cycle) > cycle * 0.75:
+				return Vector2.ZERO  # even stil om te mikken
+			var flip: float = 1.0 if fmod(_style_time, maxf(0.05, style_setting("zig_flip")) * 2.0) < style_setting("zig_flip") else -1.0
+			return target_velocity.rotated(deg_to_rad(style_setting("zig_angle")) * flip) * 1.6
+		"cold":
+			if target_velocity.length() < movement_speed * 0.3:
+				var around: Vector2 = velocity.normalized() if velocity.length_squared() > 1.0 else Vector2.from_angle(_style_time)
+				return around.rotated(style_setting("cold_orbit") * delta * 10.0) * movement_speed * 0.7
+			return target_velocity
+		"phasing":
+			_phase_left -= delta
+			if _phase_left <= 0.0 and target_velocity.length_squared() > 1.0:
+				_phase_left = maxf(0.2, style_setting("phase_interval"))
+				global_position += target_velocity.normalized() * style_setting("phase_jump")
+				Sfx.play("phase_jump", global_position)
+			return target_velocity * 0.2
+	return target_velocity
 
 
 ## Vluchten bij weinig leven (idee Daan uit de gedragstabel, gebouwd 7 dec: Cyborg-grunt "bij weinig
