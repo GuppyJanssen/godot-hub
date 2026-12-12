@@ -43,7 +43,8 @@ func _physics_process(delta: float) -> void:
 	var radius: float = _s("radius", 2200.0, 200.0, 8000.0)
 	var core: float = _s("core", 90.0, 10.0, 600.0)
 	var player: Node2D = Game.active_player
-	if is_instance_valid(player):
+	# Een actieve magnetic-module beschermt je schild en tegen de kern (zoals bij gevarenzones).
+	if is_instance_valid(player) and not SpecialRooms.player_protected(SpecialRooms.damage_type(KIND, "magnetic")):
 		var dist: float = player.global_position.distance_to(global_position)
 		if dist < radius:
 			if player.has_method("block_shield_regen"):

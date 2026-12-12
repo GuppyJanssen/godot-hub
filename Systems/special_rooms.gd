@@ -34,6 +34,24 @@ const TINTS := {
 }
 
 
+## Element van een soort als base_damage_type leeg is ("" = geen element, altijd toegestaan).
+const DEFAULT_ELEMENTS := {"pulsar": "radiation", "magnetar": "magnetic", "solar_flare": "heat", "supernova": "radiation"}
+
+
+## Kan de speler in deze ring al een module van dit element hebben? (Daan 12 dec: een stralingskamer pas
+## in de driehoek waar de stralingsmodule te krijgen is, of later. Geldt voor alle elementen.)
+## De driehoek van een module = die van de factie met dat element (ShopRoom.module_tier). Geen factie met
+## dat element (bijv. magnetic) = er is geen module om op te wachten: altijd toegestaan.
+static func element_ready(element: String, ring: int) -> bool:
+	element = element.strip_edges()
+	if element == "" or element == ShipModules.NO_ELEMENT:
+		return true
+	var tier: int = ShopRoom.module_tier(ShipModules.ROW_PREFIX + element)
+	if tier >= 99:
+		return true
+	return LevelManager.triangle_of_ring(ring) + 1 >= tier
+
+
 static func row(kind: String) -> String:
 	return "neutral_" + kind
 
@@ -49,6 +67,8 @@ static func kind_at(ring: int, room: int) -> String:
 		var roll: float = rng.randf()  # altijd werpen: de volgorde van worpen blijft zo vast
 		if not Ssot.has_row(row(kind)) or ring < roundi(Ssot.get_number(row(kind), "neutral_min_ring", 1.0)):
 			continue
+		if not element_ready(damage_type(kind, DEFAULT_ELEMENTS.get(kind, "")), ring):
+			continue  # nog geen module tegen dit element te krijgen in deze driehoek
 		if roll < clampf(Ssot.get_number(row(kind), "neutral_room_chance", 0.0), 0.0, 1.0):
 			return kind
 	return ""

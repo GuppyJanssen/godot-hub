@@ -597,7 +597,10 @@ static func _place_zones(parent: Node, ring: int, room: int, forced: bool = fals
 			continue
 		var from_ring: int = bits[2].strip_edges().to_int() if bits.size() > 2 else 1
 		var weight: float = maxf(0.0, bits[1].strip_edges().to_float())
-		if ring >= from_ring and weight > 0.0:
+		# Gevarenzones (straling, hitte, kou) pas vanaf de driehoek waar je de module van dat element kunt
+		# krijgen (Daan 12 dec), zodat je je ertegen kunt beschermen.
+		var hazard_ok: bool = not bits[0].strip_edges() in ["radiation", "heat", "cold"] or SpecialRooms.element_ready(bits[0].strip_edges(), ring)
+		if ring >= from_ring and weight > 0.0 and hazard_ok:
 			table[bits[0].strip_edges()] = weight
 			total += weight
 	if total <= 0.0:
@@ -616,6 +619,8 @@ static func _place_zones(parent: Node, ring: int, room: int, forced: bool = fals
 		var zone := SpaceZone.new()
 		zone.name = "zone_%d" % i
 		zone.kind = kind
+		zone.size_factor = rng.randf()
+		zone.shape_seed = rng.randi()
 		zone.direction = Vector2.from_angle(rng.randf() * TAU)
 		zone.position = Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
 		parent.add_child(zone)

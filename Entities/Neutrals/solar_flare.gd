@@ -103,6 +103,8 @@ func _hurt_band() -> void:
 			shelter.take_damage(amount * _s("asteroid_factor", 1.0, 0.0, 100.0), false)
 			continue
 		if node == player:
+			if SpecialRooms.player_protected(kind):
+				continue  # hittemodule beschermt (Daan 12 dec)
 			DeathCause.note(player, tr("een zonnevlam"))
 			player.take_damage(DamageCalc.scaled(amount, kind, player))
 		else:

@@ -14,6 +14,10 @@ class_name SpaceZone
 ##   "wind_force:380/wind_width:520/dust_radius:600/nebula_radius:650/nebula_drag:900/
 ##    hazard_radius:520/hazard_dps:6/dust_reveal:220"
 ##
+## Vorm en grootte (Daan 12 dec, Feedback): geen cirkel maar een grillige vlek (BlobShape), en de grootte
+## wisselt tussen een derde van de ionenwolk en de ionenwolk zelf: zone_settings size_min / size_max
+## (factor op de grootste ionenwolk, IonCloud.max_radius()). NeutralPopulator geeft size_factor en shape_seed.
+##
 ## Ontwikkelaarsnotities:
 ## - Niets wordt bewaard; het effect werkt elke frame op wat binnen het gebied is (prestaties: alleen de
 ##   groepen enemies, loot en neutrals, en alleen elke TICK seconden voor schade).
@@ -22,7 +26,8 @@ class_name SpaceZone
 const ROW := "neutral_zones"
 const KINDS := ["wind", "dust", "nebula", "radiation", "heat", "cold"]
 const DEFAULTS := {"wind_force": 380.0, "wind_width": 520.0, "dust_radius": 600.0, "nebula_radius": 650.0,
-	"nebula_drag": 900.0, "hazard_radius": 520.0, "hazard_dps": 6.0, "dust_reveal": 220.0}
+	"nebula_drag": 900.0, "hazard_radius": 520.0, "hazard_dps": 6.0, "dust_reveal": 220.0,
+	"size_min": 0.333, "size_max": 1.0}
 const COLORS := {"dust": Color(0.6, 0.5, 0.4, 0.55), "nebula": Color(0.55, 0.35, 0.75, 0.35),
 	"radiation": Color(0.6, 1.0, 0.3, 0.25), "heat": Color(1.0, 0.45, 0.2, 0.25), "cold": Color(0.4, 0.75, 1.0, 0.25),
 	"wind": Color(1.0, 0.95, 0.7, 0.35)}
@@ -33,6 +38,10 @@ static var player_dust_left: float = 0.0
 var kind: String = "dust"
 var direction: Vector2 = Vector2.RIGHT  # wind
 var radius: float = 600.0
+## 0..1 tussen size_min en size_max (NeutralPopulator); < 0 = oude vaste straal uit zone_settings.
+var size_factor: float = -1.0
+var shape_seed: int = 0
+var _waves: Array = []
 var _time: float = 0.0
 var _tick_left: float = 0.0
 var _hidden: Dictionary = {}
@@ -56,6 +65,11 @@ func _ready() -> void:
 		"nebula": radius = setting("nebula_radius")
 		"wind": radius = setting("wind_width") / 2.0
 		_: radius = setting("hazard_radius")
+	if kind != "wind" and size_factor >= 0.0:
+		var lo: float = clampf(setting("size_min"), 0.05, 3.0)
+		var hi: float = clampf(setting("size_max"), lo, 3.0)
+		radius = IonCloud.max_radius() * lerpf(lo, hi, clampf(size_factor, 0.0, 1.0))
+	_waves = BlobShape.make(shape_seed)
 
 
 func _exit_tree() -> void:
@@ -69,7 +83,7 @@ func contains(p: Vector2) -> bool:
 	if kind == "wind":
 		var rel: Vector2 = p - global_position
 		return absf(rel.dot(direction.orthogonal())) <= radius
-	return p.distance_to(global_position) <= radius
+	return BlobShape.contains(_waves, p - global_position, radius)
 
 
 func _physics_process(delta: float) -> void:
@@ -153,8 +167,10 @@ func _draw() -> void:
 			var start: Vector2 = along * at + side * (lane + sin(_time * 2.0 + i) * 12.0)
 			draw_line(start, start + along * 70.0, color, 3.0, true)
 		return
-	draw_circle(Vector2.ZERO, radius, color)
-	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 64, Color(color.r, color.g, color.b, 0.6), 3.0)
+	var edge: PackedVector2Array = BlobShape.outline(_waves, radius)
+	draw_colored_polygon(edge, color)
+	edge.append(edge[0])
+	draw_polyline(edge, Color(color.r, color.g, color.b, 0.6), 3.0)
 	if kind in ["radiation", "heat", "cold"]:
 		var font: Font = ThemeDB.fallback_font
 		draw_string(font, Vector2(-120, -radius - 12), tr("Gevarenzone: ") + kind, HORIZONTAL_ALIGNMENT_CENTER, 240, 22, Color(color.r, color.g, color.b, 0.9))

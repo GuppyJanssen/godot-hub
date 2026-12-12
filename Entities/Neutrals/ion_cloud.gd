@@ -34,8 +34,28 @@ var _sparks: PackedVector2Array = PackedVector2Array()
 var _zap_left: float = 1.0
 
 
+## Vorm (Daan 12 dec, Feedback): geen perfecte cirkel maar een ovaal in een willekeurige richting.
+## _squash = verhouding korte/lange as (0,6 – 1), _turn = draaiing. Grootte varieert via de sheet
+## (neutral_size_min tot neutral_size_max; min = een derde van max).
+var _squash: float = 1.0
+var _turn: float = 0.0
+
+
+## Straal van de grootst mogelijke ionenwolk (neutral_size_max); zones rekenen hun grootte hiermee.
+static func max_radius() -> float:
+	return BASE_RADIUS * clampf(Ssot.get_number(ROW, "neutral_size_max", 18.0), 0.3, 24.0)
+
+
+## Ligt 'p' in de wolk (ovaal)?
+func contains(p: Vector2) -> bool:
+	var rel: Vector2 = (p - global_position).rotated(-_turn)
+	return Vector2(rel.x, rel.y / _squash).length() <= radius()
+
+
 func setup(new_size: float, drift_angle: float) -> void:
 	size = clampf(new_size, 0.3, 24.0)  # 6 dec (11): kamers zijn 7680 × 4320, wolk mag veel groter
+	_squash = 0.6 + 0.4 * absf(sin(drift_angle * 3.7))  # vast per wolk (uit de seed-hoek)
+	_turn = fmod(drift_angle * 2.3, TAU)
 	_drift = Vector2.from_angle(drift_angle) * clampf(Ssot.get_number(ROW, "base_speed", 12.0), 0.0, 200.0)
 
 
@@ -74,9 +94,8 @@ func _process(delta: float) -> void:
 	if position.y < 0.0 or position.y > room.y:
 		_drift.y = -_drift.y
 	position = position.clamp(Vector2.ZERO, room)
-	var r: float = radius()
 	var player: Node2D = Game.active_player
-	if is_instance_valid(player) and player.global_position.distance_to(global_position) <= r and player.has_method("block_shield_regen"):
+	if is_instance_valid(player) and contains(player.global_position) and player.has_method("block_shield_regen"):
 		player.block_shield_regen()
 		# Af en toe een vonk-geluid als de speler in de wolk zit.
 		_zap_left -= delta
@@ -84,7 +103,7 @@ func _process(delta: float) -> void:
 			_zap_left = randf_range(0.8, 2.2)
 			Sfx.play("ion_zap", player.global_position)
 	for unit in get_tree().get_nodes_in_group("enemies"):
-		if unit is Node2D and unit.global_position.distance_to(global_position) <= r:
+		if unit is Node2D and contains(unit.global_position):
 			var shield: Variant = unit.get("shield")
 			if shield is Object and is_instance_valid(shield) and shield.has_method("block_regen"):
 				shield.block_regen()
@@ -93,6 +112,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var r: float = radius()
+	draw_set_transform(Vector2.ZERO, _turn, Vector2(1.0, _squash))
 	if _texture != null:
 		# Het zichtbare deel precies over de hele straal (de langste kant = 2 × straal).
 		var side: float = maxf(1.0, maxf(_used.size.x, _used.size.y))

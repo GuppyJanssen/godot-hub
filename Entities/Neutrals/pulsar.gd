@@ -120,7 +120,9 @@ func _hurt(tick: float) -> void:
 	var amount: float = clampf(Ssot.get_number(ROW, "base_damage", 12.0), 0.0, 10000.0) * tick
 	var kind: String = Ssot.get_text(ROW, "base_damage_type", "radiation")
 	var player: Node2D = Game.active_player
-	if is_instance_valid(player) and player.has_method("take_damage") and in_beam(player.global_position):
+	# Een actieve module van hetzelfde element beschermt (Daan 12 dec; zoals bij gevarenzones).
+	if is_instance_valid(player) and player.has_method("take_damage") and in_beam(player.global_position) \
+			and not SpecialRooms.player_protected(kind):
 		DeathCause.note(player, tr("de straal van een pulsar"))
 		player.take_damage(DamageCalc.scaled(amount, kind, player))
 	for node in get_tree().get_nodes_in_group("enemies"):
