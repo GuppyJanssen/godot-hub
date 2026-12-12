@@ -179,6 +179,9 @@ func get_loaded_meta_progress() -> MetaProgress:
 	for skill_id in array_or_empty(save_dict.get("discovered_skills")):
 		if skill_id is String and Ssot.has_row(skill_id) and not meta_res.discovered_skills.has(skill_id):
 			meta_res.discovered_skills.append(skill_id)
+	for skill_id in array_or_empty(save_dict.get("token_skills")):
+		if skill_id is String and Ssot.has_row(skill_id) and not meta_res.token_skills.has(skill_id):
+			meta_res.token_skills.append(skill_id)
 	return meta_res
 
 
@@ -190,6 +193,7 @@ func save_meta_progress(meta_resource: MetaProgress) -> void:
 		"skills_data": meta_resource.skills_data,
 		"tree_seed": meta_resource.tree_seed,
 		"discovered_skills": meta_resource.discovered_skills,
+		"token_skills": meta_resource.token_skills,
 		"boss_wins": clampi(meta_resource.boss_wins, 0, MAX_BOSS_WINS),
 		"buy_step": meta_resource.buy_step,
 		"skill_info_expanded": meta_resource.skill_info_expanded,

@@ -93,6 +93,7 @@ func _ready() -> void:
 	buy_amount = current_meta.buy_step if BUY_STEPS.has(current_meta.buy_step) else BUY_STEPS[0]
 	_ensure_tree_seed()
 	_mark_bought_as_discovered()
+	_expire_tokens()
 
 	if is_instance_valid(tree_camera):
 		tree_camera.global_position = TREE_CENTER
@@ -203,7 +204,7 @@ func update_skill_tree_visuals() -> void:
 	var in_view_of: Dictionary = {}
 	for skill_id in _nodes:
 		var pid: String = _parents.get(skill_id, "")
-		if pid == "" or _level_of(skill_id) > 0 or _viewpoint_within(skill_id, vision_range):
+		if pid == "" or _level_of(skill_id) > 0 or _has_token(skill_id) or _viewpoint_within(skill_id, vision_range):
 			in_view_of[skill_id] = true
 
 	var fog_clear: Dictionary = _fog_clear(in_view_of)
@@ -394,7 +395,7 @@ func _can_reach(skill_id: String) -> bool:
 
 func _parent_unlocked(skill_id: String) -> bool:
 	var parent_id: String = _parents.get(skill_id, "")
-	return parent_id == "" or _is_unlocked(parent_id)
+	return parent_id == "" or _is_unlocked(parent_id) or _has_token(skill_id)
 
 
 ## Uitleg voor de popup: waarom de weg nog dicht is (niet in zicht, of de skill ervoor nog op slot).
@@ -407,7 +408,61 @@ func _needs_parent_text(skill_id: String) -> String:
 
 
 func _door_open(skill_id: String) -> bool:
-	return _blocking_door(skill_id) == ""
+	return _has_token(skill_id) or _blocking_door(skill_id) == ""
+
+
+# =========================================================================
+# --- SKILL TOKEN (Daan, 12 dec) ---
+# Een skill token (grondstof skill_token, dropt bij minibosses) maakt een tijdelijke tak naar een skill die
+# je in de boom kunt zien (buiten de mist) maar normaal nog niet kunt bereiken. Selecteer de skill en druk
+# T (of driehoekje). Die skill telt daarna als bereikbaar: vrijspelen en punten zetten kan, en vanuit
+# daar ga je gewoon verder. Loopt hij door verval terug naar 0, dan ben je de tak weer kwijt (de mist
+# blijft daar wel weg, want de skill is ontdekt). Tegenpolen blijven gelden.
+# Opslag: MetaProgress.token_skills; skills_data[id]["token_bought"] = er zijn ooit punten in gezet.
+# =========================================================================
+const TOKEN_ACTION := "reload"
+
+
+func _has_token(skill_id: String) -> bool:
+	return current_meta != null and current_meta.token_skills.has(skill_id)
+
+
+func _tokens() -> int:
+	return int(current_meta.resources.get(SkillToken.RESOURCE, 0))
+
+
+func _use_token(skill_id: String) -> void:
+	var node: SkillTreeNode = _nodes.get(skill_id)
+	if node == null or not node.visible or _has_token(skill_id):
+		return
+	if _can_reach(skill_id) and _door_open(skill_id):
+		_keepium_message = tr("Deze skill kun je al gewoon kopen; je token blijft bewaard.")
+	elif _exclusive_rival(skill_id) != "":
+		_keepium_message = _exclusive_text(skill_id)
+	elif _tokens() <= 0:
+		_keepium_message = tr("Je hebt geen skill token. Ze vallen bij minibosses.")
+	else:
+		current_meta.resources[SkillToken.RESOURCE] = _tokens() - 1
+		current_meta.token_skills.append(skill_id)
+		if not current_meta.discovered_skills.has(skill_id):
+			current_meta.discovered_skills.append(skill_id)
+		_keepium_message = tr("Skill token gebruikt: deze skill is nu bereikbaar.")
+		Sfx.play_ui("skill_token")
+		_save_meta()
+		update_skill_tree_visuals()
+	_update_popup()
+
+
+## Token-skills die door verval weer op 0 staan (en ooit punten hadden): tak kwijt.
+func _expire_tokens() -> void:
+	for skill_id in current_meta.token_skills.duplicate():
+		var entry: Variant = current_meta.skills_data.get(skill_id)
+		var level: int = _level_of(skill_id)
+		if level > 0 and entry is Dictionary:
+			entry["token_bought"] = true
+		elif level <= 0 and entry is Dictionary and bool(entry.get("token_bought", false)):
+			current_meta.token_skills.erase(skill_id)
+			entry.erase("token_bought")
 
 
 ## De niet-volle deur die deze skill blokkeert, of "" als hij open is (zie _door_open).
@@ -599,6 +654,11 @@ func _activate_skill(skill_id: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _selected_id != "" and ((event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T) \
+			or (InputMap.has_action(TOKEN_ACTION) and event.is_action_pressed(TOKEN_ACTION) and not event is InputEventKey)):
+		_use_token(_selected_id)
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE):
 		# Eerst de selectie weg (vak volgt weer de muis); pas de volgende Esc gaat terug.
 		if _selected_id != "":
@@ -939,6 +999,8 @@ func _update_popup() -> void:
 		data["status_title"] = tr("OP SLOT")
 		data["status_lines"] = lock_lines
 		data["hint"] = tr("Nu niet te kopen of vrij te spelen.")
+		if _tokens() > 0 and _exclusive_rival(id) == "":
+			data["hint"] = tr("Skill token: druk T / △ om deze skill toch bereikbaar te maken (je hebt er %d).") % _tokens()
 	elif not unlocked:
 		data["status_tone"] = "warn"
 		data["status_title"] = tr("NOG VRIJ TE SPELEN")

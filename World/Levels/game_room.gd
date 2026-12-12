@@ -176,10 +176,14 @@ func _ready() -> void:
 		elif SanctuaryRoom.is_sanctuary(my_layer, my_room):
 			SanctuaryRoom.build(self, my_layer, my_room)
 			Sfx.play_music("safe_room")  # nog geen eigen track: valt terug op ambient_space
+		elif CandyRoom.is_candy(my_layer, my_room):
+			CandyRoom.build(self, my_layer, my_room)
+			Sfx.play_music("boss")
 		else:
 			RoomPopulator.populate(factory_parent if factory_parent != null else self, my_layer, my_room)
 			# Eigen sfeer voor de boss room en voor een front (Daan, 7 dec); anders de gewone ruimte.
 			if my_layer == LevelManager.LAYER_WIDTHS.size() - 1:
+				BossRoom.build(self, my_layer, my_room)
 				Sfx.play_music("boss")
 			elif str(RunState.get_room_change(my_layer, my_room, "pop_second", "")) != "":
 				Sfx.play_music("front")

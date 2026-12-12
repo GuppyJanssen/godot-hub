@@ -1942,6 +1942,8 @@ func _drop_specific_loot(hit_dir: Vector2) -> void:
 	if _loot_factor >= 1.0 and (extra >= 1.0 or randf() < extra):
 		LootDrops.spawn_faction_loot(get_tree().current_scene, global_position, hit_dir, faction, unit_type, LootDrops.splatter_settings(faction, unit_type))
 		LootDrops.spawn_bonus_loot(get_tree().current_scene, global_position, hit_dir, faction, unit_type, LootDrops.splatter_settings(faction, unit_type))
+	# Skill token (Daan 12 dec): de alien-koningin (en later andere minibosses).
+	SkillToken.maybe_drop(get_tree().current_scene, global_position, faction + "_" + unit_type)
 
 
 # Extra loot-factor (1 = alles): eeuwige fabriek en dader. Waarden uit SSOT world, begrensd 0..1.

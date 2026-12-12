@@ -22,6 +22,8 @@ class_name MetaProgress
 ## skill-rij). Pas dan kun je er punten in zetten. Skills zonder prijs zijn altijd vrijgespeeld;
 ## ontdekte skills uit oudere saves tellen ook als vrijgespeeld.
 @export var unlocked_skills: Array = []
+## Skills die met een skill token bereikbaar zijn gemaakt (Daan 12 dec, zie skill_tree.gd).
+@export var token_skills: Array = []
 
 # --- VOORTGANG VAN DEZE SAVE ---
 ## Hoe vaak de boss in deze save verslagen is. Bepaalt later hoe groot de wereld wordt
