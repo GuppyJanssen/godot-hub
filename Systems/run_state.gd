@@ -93,7 +93,6 @@ func start_new_run(new_difficulty: int = 1, seed_value: int = -1) -> void:
 	run_seconds = 0.0
 	difficulty = new_difficulty
 	run_seed = seed_value if seed_value >= 0 else randi() % 1000000000
-	print("RUNSTATE: nieuwe run met seed ", run_seed)
 	ring = 0
 	room = 0
 	player_position = Vector2.ZERO
@@ -240,6 +239,12 @@ func reset_weapons() -> void:
 		if str(weapon_slots[slot]) != "":
 			weapon_selected = slot
 			break
+	# Personage (Daan, 12 dec): zijn startwapen in het eerste lege vak, met oneindige kogels.
+	var extra_weapon: String = Characters.start_weapon(meta.character) if meta != null else ""
+	if extra_weapon != "" and not weapon_slots.has(extra_weapon):
+		var free: int = weapon_slots.find("")
+		if free >= 0:
+			weapon_slots[free] = extra_weapon
 	weapons_changed.emit()
 
 
@@ -273,6 +278,7 @@ func replace_selected_weapon(weapon_id: String) -> String:
 	var dropped: String = selected_weapon()
 	weapon_slots[weapon_selected] = weapon_id
 	_ammo_table().erase(dropped)  # de munitie gaat mee met het wapen op de grond (WeaponPickup.ammo)
+	_mag_table().erase(dropped)
 	weapons_changed.emit()
 	return dropped
 
@@ -321,13 +327,18 @@ func _load_weapons(data: Dictionary) -> void:
 	weapons_changed.emit()
 
 
-## --- MUNITIE (Daan, 7 dec (17)) ---
-## Opgeraapte wapens hebben munitie; wapens uit de winkel en uit de skill tree (en het startwapen) niet.
-## Opslag: extra["weapon_ammo"] = {weapon_id: [over, max]} (gaat zo vanzelf mee in de save).
-## Geen regel = oneindig. Op = het wapen verdwijnt uit zijn vak (keuze Claude, nog bekijken); zijn alle
-## vakken leeg, dan krijg je het startwapen terug (dat is altijd vrijgespeeld en dus oneindig).
-## Hoeveel een wapen heeft: SSoT-kolom base_ammo (schoten). Leeg of 0 = oneindig.
+## --- MUNITIE EN MAGAZIJN (Daan, 7 dec (17) en 12 dec (20)) ---
+## Elk wapen heeft een magazijn (SsotWeapon.clip_size schoten, herladen in reload_time seconden). Leeg =
+## herladen (vanzelf, of eerder met R / driehoekje). Kogels zijn oneindig voor wapens uit de winkel, de
+## skill tree en het startwapen/personage. Een GEVONDEN wapen dat je nog niet vrijspeelde heeft een
+## reserve: base_ammo kogels in totaal (magazijn + reserve). Is het magazijn leeg en de reserve op, dan
+## verdwijnt het wapen; zijn alle vakken leeg, dan krijg je het startwapen terug.
+## Opslag (gaat vanzelf mee in de save):
+##   extra["weapon_ammo"] = {weapon_id: [reserve, max]}   geen regel = oneindig
+##   extra["weapon_mag"]  = {weapon_id: kogels in het magazijn}   geen regel = vol
+## HUD: "magazijn / max" met "×N" (zo vaak kun je nog herladen) of "∞".
 const AMMO_KEY := "weapon_ammo"
+const MAG_KEY := "weapon_mag"
 const AMMO_LIMIT := 100000  # bescherming tegen een typfout in de sheet of een aangepaste save
 signal ammo_changed(weapon_id: String)
 
@@ -340,13 +351,28 @@ func _ammo_table() -> Dictionary:
 	return table
 
 
-## Volle munitie van een wapen uit de SSoT (base_ammo). -1 = oneindig.
+func _mag_table() -> Dictionary:
+	var table: Variant = extra.get(MAG_KEY)
+	if not table is Dictionary:
+		table = {}
+		extra[MAG_KEY] = table
+	return table
+
+
+## Totaal aantal kogels van een gevonden wapen uit de SSoT (base_ammo). -1 = oneindig.
 func full_ammo(weapon_id: String) -> int:
 	var amount: int = roundi(Ssot.get_number(weapon_id, "base_ammo", 0.0))
 	return clampi(amount, 1, AMMO_LIMIT) if amount > 0 else -1
 
 
-## Hoeveel schoten dit wapen nog heeft; -1 = oneindig.
+## Magazijngrootte van een wapen voor de speler (met skills). 0 = geen magazijn.
+func clip_of(weapon_id: String) -> int:
+	if weapon_id == "" or not Ssot.has_row(weapon_id):
+		return 0
+	return SsotWeapon.from_ssot(weapon_id, true).clip_size
+
+
+## Reserve-kogels (buiten het magazijn); -1 = oneindig.
 func ammo_left(weapon_id: String) -> int:
 	var entry: Variant = _ammo_table().get(weapon_id)
 	if entry is Array and (entry as Array).size() == 2:
@@ -354,7 +380,6 @@ func ammo_left(weapon_id: String) -> int:
 	return -1
 
 
-## Het maximum voor de balk (wat je had bij het oprapen); -1 = oneindig.
 func ammo_max(weapon_id: String) -> int:
 	var entry: Variant = _ammo_table().get(weapon_id)
 	if entry is Array and (entry as Array).size() == 2:
@@ -362,7 +387,7 @@ func ammo_max(weapon_id: String) -> int:
 	return -1
 
 
-## Zet de munitie van een wapen. left < 0 = oneindig (regel weg).
+## Zet de reserve van een wapen. left < 0 = oneindig (regel weg).
 func set_ammo(weapon_id: String, left: int, maximum: int = -1) -> void:
 	if weapon_id == "":
 		return
@@ -375,7 +400,45 @@ func set_ammo(weapon_id: String, left: int, maximum: int = -1) -> void:
 	ammo_changed.emit(weapon_id)
 
 
-## Munitie erbij (dubbel wapen opgeraapt). Het maximum groeit mee als het boven het oude uitkomt.
+## Kogels in het magazijn (clip = magazijngrootte). -1 = geen magazijn.
+func mag_left(weapon_id: String, clip: int) -> int:
+	if clip <= 0:
+		return -1
+	var value: Variant = _mag_table().get(weapon_id)
+	if value == null:
+		return clip
+	return clampi(SaveSystem._safe_int(value), 0, clip)
+
+
+func set_mag(weapon_id: String, amount: int) -> void:
+	if weapon_id == "":
+		return
+	_mag_table()[weapon_id] = clampi(amount, 0, AMMO_LIMIT)
+	ammo_changed.emit(weapon_id)
+
+
+## Een gevonden wapen oppakken met 'total' kogels (-1 = oneindig): eerst het magazijn vol, de rest reserve.
+func give_weapon_ammo(weapon_id: String, total: int) -> void:
+	var clip: int = clip_of(weapon_id)
+	if total < 0:
+		set_ammo(weapon_id, -1)
+		_mag_table().erase(weapon_id)
+		return
+	var in_mag: int = mini(total, clip) if clip > 0 else 0
+	set_ammo(weapon_id, total - in_mag, total - in_mag)
+	if clip > 0:
+		set_mag(weapon_id, in_mag)
+
+
+## Alle kogels die je van dit wapen hebt (magazijn + reserve), voor het weggooien. -1 = oneindig.
+func total_ammo(weapon_id: String) -> int:
+	var reserve: int = ammo_left(weapon_id)
+	if reserve < 0:
+		return -1
+	return reserve + maxi(0, mag_left(weapon_id, clip_of(weapon_id)))
+
+
+## Munitie erbij (dubbel wapen opgeraapt): gaat in de reserve.
 func add_ammo(weapon_id: String, amount: int) -> void:
 	var left: int = ammo_left(weapon_id)
 	if left < 0 or amount <= 0:
@@ -383,29 +446,54 @@ func add_ammo(weapon_id: String, amount: int) -> void:
 	set_ammo(weapon_id, left + amount, maxi(ammo_max(weapon_id), left + amount))
 
 
-## Eén of meer schoten van het gekozen wapen afhalen. Op = het wapen gaat weg. Geeft false als er
-## niets meer in zat (dan niet schieten).
-func use_ammo(weapon_id: String, amount: int = 1) -> bool:
-	var left: int = ammo_left(weapon_id)
-	if left < 0:
-		return true
-	if left <= 0:
+## Hoe vaak je nog kunt herladen: -1 = oneindig.
+func reloads_left(weapon_id: String, clip: int) -> int:
+	var reserve: int = ammo_left(weapon_id)
+	if reserve < 0:
+		return -1
+	if clip <= 0:
+		return 0
+	return ceili(float(reserve) / float(clip))
+
+
+## n schoten uit het magazijn halen. Geeft het aantal dat over is (of -1 zonder magazijn).
+## Magazijn leeg en geen reserve meer (gevonden wapen): het wapen verdwijnt.
+func use_shots(weapon_id: String, clip: int, amount: int = 1) -> int:
+	if clip <= 0:
+		return -1
+	var left: int = maxi(0, mag_left(weapon_id, clip) - maxi(1, amount))
+	set_mag(weapon_id, left)
+	if left == 0 and ammo_left(weapon_id) == 0:
 		_remove_empty_weapon(weapon_id)
-		return false
-	left = maxi(0, left - maxi(1, amount))
-	set_ammo(weapon_id, left, ammo_max(weapon_id))
-	if left == 0:
-		_remove_empty_weapon(weapon_id)
-	return true
+	return left
+
+
+## Kan dit wapen herladen? (Niet vol en er is nog reserve.)
+func can_reload(weapon_id: String, clip: int) -> bool:
+	return clip > 0 and mag_left(weapon_id, clip) < clip and ammo_left(weapon_id) != 0
+
+
+## Herladen klaar: reserve naar het magazijn (oneindig: gewoon vol).
+func finish_reload(weapon_id: String, clip: int) -> void:
+	if clip <= 0:
+		return
+	var in_mag: int = mag_left(weapon_id, clip)
+	var reserve: int = ammo_left(weapon_id)
+	if reserve < 0:
+		set_mag(weapon_id, clip)
+		return
+	var take: int = mini(clip - in_mag, reserve)
+	set_ammo(weapon_id, reserve - take, ammo_max(weapon_id))
+	set_mag(weapon_id, in_mag + take)
 
 
 func _remove_empty_weapon(weapon_id: String) -> void:
 	var slot: int = weapon_slots.find(weapon_id)
 	_ammo_table().erase(weapon_id)
+	_mag_table().erase(weapon_id)
 	if slot < 0:
 		return
 	weapon_slots[slot] = ""
-	print("WAPEN: ", weapon_id, " heeft geen munitie meer en is weg.")
 	Sfx.play_ui("ammo_empty")
 	if not weapon_slots.any(func(w: Variant) -> bool: return str(w) != ""):
 		weapon_slots[slot] = STARTER_WEAPON

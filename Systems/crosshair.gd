@@ -99,7 +99,32 @@ func shown_offset() -> Vector2:
 	var player: Node2D = get_parent() as Node2D
 	if not is_instance_valid(player):
 		return aim_offset
-	return Vector2.from_angle(player.global_rotation) * aim_offset.length()
+	var dir: Vector2 = Vector2.from_angle(player.global_rotation)
+	return dir * minf(aim_offset.length(), _room_on_screen(player.global_position, dir))
+
+
+## Binnen beeld blijven (Daan, 12 dec): hoe ver het vizier vanaf 'from' in richting 'dir' mag staan
+## zonder buiten het scherm te komen (met een randje van SCREEN_MARGIN schermpixels).
+const SCREEN_MARGIN := 24.0
+
+
+func _room_on_screen(from: Vector2, dir: Vector2) -> float:
+	var viewport: Viewport = get_viewport()
+	if viewport == null:
+		return INF
+	var to_world: Transform2D = viewport.get_canvas_transform().affine_inverse()
+	var screen: Rect2 = viewport.get_visible_rect().grow(-SCREEN_MARGIN)
+	var view := Rect2(to_world * screen.position, Vector2.ZERO).expand(to_world * screen.end)
+	var best: float = INF
+	if dir.x > 0.0001:
+		best = minf(best, (view.end.x - from.x) / dir.x)
+	elif dir.x < -0.0001:
+		best = minf(best, (view.position.x - from.x) / dir.x)
+	if dir.y > 0.0001:
+		best = minf(best, (view.end.y - from.y) / dir.y)
+	elif dir.y < -0.0001:
+		best = minf(best, (view.position.y - from.y) / dir.y)
+	return maxf(0.0, best)
 
 
 ## Waar je heen wil mikken; hier draait het schip naartoe.

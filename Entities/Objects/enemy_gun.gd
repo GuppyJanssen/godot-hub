@@ -46,6 +46,34 @@ static func fire_interval(weapon: SsotWeapon, faction: String, unit_type: String
 	return maxf(0.05, weapon.fire_interval * maxf(factor, 0.1))
 
 
+## Hoe ver buiten het wapenbereik een vijand al begint te schieten (world/enemy_fire_reach, keer het
+## bereik). 1 = pas binnen bereik. (keuze Claude, nog bekijken: 1.3)
+static func fire_reach() -> float:
+	return clampf(Ssot.get_number("world", "enemy_fire_reach", 1.3), 0.5, 3.0)
+
+
+## Wijst de neus (rotation) binnen de schiethoek naar het doel? Vijanden schieten niet opzij (Daan, 12 dec).
+## world/enemy_fire_cone = halve hoek in graden (keuze Claude: 20). Opzij schieten kan later per
+## unit, maar dan duidelijk aangegeven op tabblad Units.
+static func in_fire_cone(rotation: float, to_target: Vector2) -> bool:
+	var cone: float = deg_to_rad(clampf(Ssot.get_number("world", "enemy_fire_cone", 20.0), 1.0, 180.0))
+	return absf(angle_difference(rotation, to_target.angle())) <= cone
+
+
+## Magazijn van een vijand: het magazijn van het wapen × weapon_clip_factor van het type (Units). 0 = geen.
+static func clip_size(weapon: SsotWeapon, faction: String, unit_type: String) -> int:
+	if weapon.clip_size <= 0:
+		return 0
+	var factor: float = EnemyStats.value(faction, unit_type, "weapon_clip_factor", 1.0)
+	return maxi(1, roundi(weapon.clip_size * clampf(factor, 0.05, 20.0)))
+
+
+## Herlaadtijd van een vijand: die van het wapen × weapon_reload_factor van het type (Units).
+static func reload_time(weapon: SsotWeapon, faction: String, unit_type: String) -> float:
+	var factor: float = EnemyStats.value(faction, unit_type, "weapon_reload_factor", 1.0)
+	return clampf(weapon.reload_time * clampf(factor, 0.05, 20.0), 0.0, 60.0)
+
+
 ## Schiet één salvo vanaf 'shooter' richting 'target_pos'.
 static func fire(shooter: Node2D, weapon: SsotWeapon, target_pos: Vector2, muzzle_distance: float) -> void:
 	var scene: PackedScene = load(BULLET_SCENE)
@@ -63,6 +91,8 @@ static func fire(shooter: Node2D, weapon: SsotWeapon, target_pos: Vector2, muzzl
 		if "faction" in shooter:
 			wave.shooter_faction = str(shooter.faction)
 		wave.damage = weapon.damage
+		wave.damage_min = weapon.damage_min
+		wave.damage_max = weapon.damage_max
 		wave.damage_type = weapon.damage_type
 		wave.push_force = maxf(0.0, weapon.knockback_force)
 		wave.half_angle = deg_to_rad(maxf(0.0, weapon.spread_degrees))

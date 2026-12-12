@@ -275,9 +275,8 @@ func _try_pickup(swap: bool) -> void:
 	# Een leeg vak? Dan meteen oppakken.
 	var slot: int = RunState.add_module(weapon_id) if is_module else RunState.add_weapon(weapon_id)
 	if slot >= 0 and not is_module:
-		RunState.set_ammo(weapon_id, _ammo_on_pickup(bought))
+		RunState.give_weapon_ammo(weapon_id, _ammo_on_pickup(bought))
 	if slot >= 0:
-		print("MODULE: " if is_module else "WAPEN: ", weapon_id, " opgepakt.")
 		_tell_player()
 		_restock()
 		queue_free()
@@ -286,15 +285,14 @@ func _try_pickup(swap: bool) -> void:
 		_refresh_labels()
 		return
 	# Alles vol: ruil met het wapen (of de module) dat de speler nu gekozen heeft.
-	var dropped_ammo: int = -1 if is_module else RunState.ammo_left(RunState.selected_weapon())
+	var dropped_ammo: int = -1 if is_module else RunState.total_ammo(RunState.selected_weapon())
 	var new_ammo: int = -1 if is_module else _ammo_on_pickup(bought)
 	var dropped: String = RunState.replace_selected_module(weapon_id) if is_module else RunState.replace_selected_weapon(weapon_id)
 	if dropped == "":
 		_refresh_labels()
 		return
 	if not is_module:
-		RunState.set_ammo(weapon_id, new_ammo)
-	print("MODULE: " if is_module else "WAPEN: ", dropped, " geruild voor ", weapon_id, ".")
+		RunState.give_weapon_ammo(weapon_id, new_ammo)
 	var drop_at: Vector2 = position + (drop_offset if endless else Vector2.ZERO)
 	var new_pickup: Node = spawn_module(get_parent(), dropped, drop_at) if is_module else spawn(get_parent(), dropped, drop_at)
 	if new_pickup != null:
@@ -341,7 +339,6 @@ func _add_duplicate_ammo() -> void:
 	var extra: int = _ammo_on_pickup(false)
 	RunState.add_ammo(weapon_id, extra)
 	Sfx.play("ammo_pickup", global_position)
-	print("WAPEN: dubbel ", weapon_id, ": +", extra, " munitie.")
 	_restock()
 	queue_free()
 
@@ -364,7 +361,6 @@ func _convert_duplicate() -> void:
 	var metal: int = roundi(total * metal_part)
 	if metal > 0 and LootResources.exists("metal"):
 		RunState.add_loot("metal", metal)
-	print("WAPEN: dubbel ", weapon_id, " omgezet: +", gained_energy, " energy, +", metal, " metal.")
 	_restock()
 	queue_free()
 
@@ -374,7 +370,6 @@ func _convert_duplicate() -> void:
 ## op de grond.
 func _take_item(swap: bool) -> void:
 	if ItemSlots.add(weapon_id):
-		print("ITEM: ", weapon_id, " in het itemvak.")
 		Sfx.play("item_pickup", global_position)
 		_restock()
 		queue_free()
@@ -384,7 +379,6 @@ func _take_item(swap: bool) -> void:
 		return
 	var dropped: String = ItemSlots.swap_in(weapon_id)
 	if dropped != "":
-		print("ITEM: ", dropped, " geruild voor ", weapon_id, ".")
 		Sfx.play("item_pickup", global_position)
 		var new_pickup: Node = spawn(get_parent(), dropped, position + (drop_offset if endless else Vector2.ZERO), true)
 		if new_pickup != null:

@@ -106,4 +106,3 @@ static func bank_run_loot() -> void:
 		for id in RunState.loot:
 			meta.add_amount(str(id), int(RunState.loot[id]))
 		save_system.save_meta_progress(meta)
-		print("KLUIS: run-buit gestort: ", RunState.loot)

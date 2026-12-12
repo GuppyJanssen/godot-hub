@@ -48,6 +48,20 @@ const MINE_ROWS := 2
 const MINE_ROW_GAP := 0.8
 const DEFAULT_MINE_SHAPES := "muur:0.45/boog:0.25/ring:0.15/veld:0.15"
 const DONE_KEY := "neutrals_done"
+## Wild Aliens (Daan, 12 dec): kuddes schuwe beestjes als achtergrondleven. Rij neutral_wild_aliens:
+##   neutral_room_chance, neutral_min_ring   kans per kamer en vanaf welke ring
+##   neutral_count_min / _max                aantal kuddes in de kamer
+##   spawn_entry_id                          samenstelling van één kudde, type:aantal of type:min-max,
+##                                           bijv. "medium:1/light:3-6" (één grote aaseter, 3 tot 6 kleintjes)
+## Elke keer dat je de kamer binnenkomt opnieuw gezet (zelfde seed = zelfde plek en namen); een dode
+## alien blijft dood (RunState.is_dead in test_body.gd) en een levende staat waar je hem achterliet.
+## Wild Aliens houden de uitgangen niet dicht (BasicSpawner.exit_blockers).
+const WILD_ROW := "neutral_wild_aliens"
+const WILD_FACTION := "x"
+const SEED_WILD := 7007
+const MAX_HERDS := 6
+const MAX_PER_TYPE := 12
+const UNIT_SCENE := "res://Entities/Objects/test_body.tscn"
 const SEED_ASTEROIDS := 7001
 const SEED_COMET := 7002
 const SEED_HOLE := 7003
@@ -63,6 +77,7 @@ static func populate(parent: Node, ring: int, room: int) -> void:
 	_place_white_hole(parent, ring, room, not RunState.get_room_change(ring, room, DONE_KEY, false))
 	_place_mines(parent, ring, room)
 	_place_ion_clouds(parent, ring, room)
+	_place_wild_aliens(parent, ring, room)
 	if RunState.get_room_change(ring, room, DONE_KEY, false):
 		return
 	RunState.set_room_change(ring, room, DONE_KEY, true)
@@ -423,6 +438,48 @@ static func _place_mines(parent: Node, ring: int, room: int) -> void:
 		mine.room = room
 		mine.position = points[i].clamp(area.position, area.end)
 		parent.add_child(mine)
+
+
+static func _place_wild_aliens(parent: Node, ring: int, room: int) -> void:
+	if not Ssot.has_row(WILD_ROW) or not allowed(WILD_ROW, ring) or is_safe_room(ring, room):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RunState.room_seed(ring, room, SEED_WILD)
+	if rng.randf() >= Ssot.get_number(WILD_ROW, "neutral_room_chance", 0.0):
+		return
+	var packed: PackedScene = load(UNIT_SCENE) as PackedScene
+	if packed == null:
+		push_warning("NeutralPopulator: %s niet gevonden." % UNIT_SCENE)
+		return
+	var low: int = clampi(roundi(Ssot.get_number(WILD_ROW, "neutral_count_min", 1.0)), 1, MAX_HERDS)
+	var high: int = clampi(roundi(Ssot.get_number(WILD_ROW, "neutral_count_max", 2.0)), low, MAX_HERDS)
+	var herds: int = rng.randi_range(low, high)
+	var recipe: String = Ssot.get_text(WILD_ROW, "spawn_entry_id", "medium:1/light:3-6")
+	var area: Rect2 = _area().grow(-150.0)
+	for herd in herds:
+		var center := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+		var index: int = 0
+		for part in recipe.split("/", false):
+			var kv: PackedStringArray = part.split(":", false)
+			if kv.size() != 2:
+				continue
+			var unit_type: String = kv[0].strip_edges().to_lower()
+			if not EnemyStats.exists(WILD_FACTION, unit_type):
+				push_warning("NeutralPopulator: type '%s' in %s/spawn_entry_id bestaat niet." % [unit_type, WILD_ROW])
+				continue
+			var range_text: PackedStringArray = kv[1].strip_edges().split("-", false)
+			var a: int = range_text[0].to_int() if range_text.size() > 0 else 1
+			var b: int = range_text[1].to_int() if range_text.size() > 1 else a
+			var count: int = clampi(rng.randi_range(mini(a, b), maxi(a, b)), 0, MAX_PER_TYPE)
+			for i in count:
+				var unit: Node2D = packed.instantiate() as Node2D
+				unit.set("faction", WILD_FACTION)
+				unit.set("unit_type", unit_type)
+				unit.name = "wild_alien_%d_%d" % [herd, index]
+				index += 1
+				var spot: Vector2 = center + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 160.0)
+				unit.position = spot.clamp(area.position, area.end)
+				parent.add_child(unit)
 
 
 static func _pick_mine_shape(rng: RandomNumberGenerator, text: String) -> String:

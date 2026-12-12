@@ -44,6 +44,8 @@ class_name MetaProgress
 ## Moeilijkheid van dit slot (Daan, 5 dec): 0 = Easy, 1 = Normal, 2 = Hard. Gekozen bij een nieuw spel;
 ## alleen een nieuw spel (leeg slot) kan hem veranderen.
 @export var difficulty: int = 1
+## Gekozen personage (Daan, 12 dec): entry_id van een character-rij in de SSoT. Leeg = nog niet gekozen.
+@export var character: String = ""
 
 
 func get_amount(id: String) -> int:

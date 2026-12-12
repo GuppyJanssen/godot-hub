@@ -153,7 +153,6 @@ static func apply_effect(id: String) -> void:
 	else:
 		push_warning("ItemSlots: onbekend item '%s', niets gedaan." % id)
 		return
-	print("ITEM: ", id, " gebruikt.")
 
 
 static func display_name(id: String) -> String:

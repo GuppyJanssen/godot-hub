@@ -23,7 +23,6 @@ var _armed_until: int = 0            # Time.get_ticks_msec() tot wanneer
 
 
 func _ready() -> void:
-	print("Kies een Save Slot om verder te gaan...")
 	MenuBackground.create(self)
 	MenuBackground.add_title(self)
 	var old_box: Control = get_node_or_null("VBoxContainer") as Control
@@ -122,6 +121,5 @@ func _activate_save_slot(slot_name: String) -> void:
 		return
 	var is_new: bool = not SaveSystem.slot_has_data(slot_name)
 	Game.active_save_slot = slot_name
-	print("Actief save slot ingesteld op: ", Game.active_save_slot)
 	SaveSystem.new().save_last_used_slot(slot_name)
 	get_tree().change_scene_to_file(DIFFICULTY_SCENE if is_new else MAIN_MENU)

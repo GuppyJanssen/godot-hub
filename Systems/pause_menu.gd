@@ -39,7 +39,6 @@ func toggle_pause() -> void:
 	visible = get_tree().paused
 	Sfx.play_ui("ui_pause" if visible else "ui_back")
 	if visible:
-		print("PAUZEMENU: Game gepauzeerd.")
 		# Pauze = momentopname (Daan, 26 nov): de hele kamer (vijanden, kogels, loot, ...) en het schip
 		# met zijn vaart worden opgeslagen, als een autosave. Afsluiten en Continue gaat dus precies
 		# verder; pauzeren levert niets op. De kluis en skills (meta_data) worden niet aangeraakt.
@@ -66,7 +65,6 @@ func _on_continue_button_pressed() -> void:
 
 # --- GECORRIGEERD: Main Menu Knop Slaat Nu Foutloos Op Via De Global Hub ---
 func _on_main_menu_button_pressed() -> void:
-	print("PAUZEMENU: Terugkeren naar Hoofdmenu via handmatige verlaat-knop. Run-state opslaan...")
 	
 	if is_instance_valid(Game) and is_instance_valid(Game.active_player):
 		# Bestaande save: positie en alle 6 de loot-tellers. Deze functie vult het bestand aan
@@ -82,7 +80,6 @@ func _on_main_menu_button_pressed() -> void:
 		if room_scene and room_scene.has_method("snapshot_room"):
 			room_scene.snapshot_room()
 		RunState.save()
-		print("PAUZEMENU: Run succesvol gebrand op schijf voor Continue.")
 			
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://Systems/main_menu.tscn")
@@ -91,7 +88,6 @@ func _on_main_menu_button_pressed() -> void:
 
 # --- GECORRIGEERD: Surrender Knop Volledig Foutloos Zonder Shadowing Conflict ---
 func _on_surrender_button_pressed() -> void:
-	print("PAUZEMENU: Surrender geactiveerd! Run wordt permanent afgebroken...")
 	
 	# 1. De buit van deze run gaat naar de kluis (zie LootResources).
 	LootResources.bank_run_loot()
@@ -104,7 +100,6 @@ func _on_surrender_button_pressed() -> void:
 	# 2. Wis de fysieke JSON-save van de harde schijf
 	if save_system and save_system.has_method("delete_current_run_save"):
 		save_system.delete_current_run_save()
-		print("PAUZEMENU: Tijdelijke JSON run-save met succes van schijf gewist.")
 	
 	# RunState afsluiten: wist de dodenlijst, de gehaalde kamers en de speeltijd van deze run.
 	RunState.end_run()
@@ -118,5 +113,4 @@ func _on_surrender_button_pressed() -> void:
 		
 	# 4. GECORRIGEERD: Ontdooi de game-engine en flits direct terug naar het hoofdmenu!
 	get_tree().paused = false
-	print("PAUZEMENU: Terugkeren naar het hoofdmenu...")
 	get_tree().change_scene_to_file("res://Systems/main_menu.tscn")

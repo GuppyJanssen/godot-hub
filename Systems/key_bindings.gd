@@ -34,16 +34,17 @@ const REBINDABLE := {
 	"weapon_left": "Wapen 4",
 	"swap_item": "Oppakken / kopen / ruilen",
 	"use_item": "Item gebruiken",
+	"reload": "Herladen",
 	"grab": "Grijper",
 	"module_modifier": "Modulemodus (vasthouden)",
 	"module_drop": "Module droppen",
 }
 const ORDER := ["move_up", "move_left", "move_down", "move_right", "fire_primary", "fire_secondary",
-	"weapon_up", "weapon_right", "weapon_down", "weapon_left", "swap_item", "use_item", "grab",
+	"weapon_up", "weapon_right", "weapon_down", "weapon_left", "swap_item", "use_item", "reload", "grab",
 	"module_modifier", "module_drop"]
 ## Controllerknop per actie, alleen voor hints in beeld.
 const PAD_TEXT := {
-	"swap_item": "△", "use_item": "R1", "grab": "R3", "fire_primary": "R2", "fire_secondary": "L2",
+	"swap_item": "□", "reload": "△", "use_item": "R1", "grab": "R3", "fire_primary": "R2", "fire_secondary": "L2",
 	"module_modifier": "L1", "module_drop": "□",
 }
 const BLOCKED_KEYS := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6,

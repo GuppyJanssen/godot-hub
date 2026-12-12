@@ -33,6 +33,10 @@ class_name PushWave
 
 var damage: float = 0.0
 var damage_type: String = "physical"
+## Grenzen aan de schade per treffer, na resistenties (Daan, 12 dec: golfkanon 1 tot 5). 0 = geen grens.
+## Uit de SSoT-kolommen damage_min / damage_max van het wapen.
+var damage_min: float = 0.0
+var damage_max: float = 0.0
 var push_force: float = 0.0
 ## In radialen (Player rekent de graden om).
 var half_angle: float = deg_to_rad(30.0)
@@ -183,7 +187,12 @@ func _hit(target: Node2D, direction: Vector2, edge_distance: float = 0.0) -> voi
 		if target.has_method("on_hit_info"):
 			target.on_hit_info(damage, damage_type)
 		DamageCalc.mark_attacker(target, shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
-		target.take_damage(DamageCalc.scaled(damage, damage_type, target), true, direction)
+		var dealt: float = DamageCalc.scaled(damage, damage_type, target)
+		if damage_max > 0.0:
+			dealt = minf(dealt, damage_max)
+		if damage_min > 0.0:
+			dealt = maxf(dealt, damage_min)
+		target.take_damage(dealt, true, direction)
 	Sfx.play("push_hit", target.global_position)
 	var force: float = push_force * _push_factor(edge_distance)
 	if force > 0.0 and is_instance_valid(target):

@@ -81,7 +81,6 @@ func toggle() -> void:
 func cycle_speed() -> void:
 	_speed_index = (_speed_index + 1) % SPEEDS.size()
 	FactionWar.debug_time_scale = SPEEDS[_speed_index]
-	print("FACTIEOORLOG-KAART: snelheid ", SPEEDS[_speed_index], "x")
 	_view.queue_redraw()
 
 

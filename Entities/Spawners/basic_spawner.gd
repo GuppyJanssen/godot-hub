@@ -157,7 +157,6 @@ func _ready() -> void:
 	var spawner_already_destroyed: bool = RunState.is_dead(room_layer, room_index, my_id)
 		
 	if spawner_already_destroyed:
-		print("SPAWNER: Object ", my_id, " is permanent kapot. Node verwijderd.")
 		queue_free()
 		return
 	visible = true
@@ -169,7 +168,6 @@ func _ready() -> void:
 	var was_restored: bool = not saved.is_empty()
 	if was_restored:
 		apply_run_state(saved)
-		print("RUNSTATE: ", my_id, " teruggezet met HP ", spawner_current_health, "/", spawner_max_health)
 	
 	if spawn_on_start and not was_restored:
 		spawn_single_enemy()
@@ -326,7 +324,11 @@ func next_unit_progress() -> float:
 static func exit_blockers(tree: SceneTree) -> int:
 	if tree == null:
 		return 0
-	var count: int = tree.get_nodes_in_group("enemies").size()
+	var count: int = 0
+	for node in tree.get_nodes_in_group("enemies"):
+		# Wild Aliens (achtergrondleven, Daan 12 dec) houden de uitgangen niet dicht.
+		if is_instance_valid(node) and node.get("faction") != NeutralPopulator.WILD_FACTION:
+			count += 1
 	for node in tree.get_nodes_in_group("factories"):
 		if is_instance_valid(node) and node.has_method("blocks_exit") and node.blocks_exit():
 			count += 1
@@ -427,7 +429,6 @@ func _on_spawn_timer_timeout() -> void:
 		if not _hostile_factory_left():
 			total_enemies_to_spawn = enemies_spawned_count
 			if is_instance_valid(spawn_timer): spawn_timer.stop()
-			print("SPAWNER: ", name, " stopt: geen andere factie meer in de kamer.")
 			return
 		if _own_units_alive() >= maxi(1, roundi(Ssot.get_number("world", "front_max_units_per_factory", DEFAULT_FRONT_MAX_UNITS))):
 			return  # wacht tot er weer plek is; de klok loopt gewoon door
@@ -562,7 +563,6 @@ func _deferred_destruction() -> void:
 	Sfx.play("factory_destroyed", global_position)
 	if _last_hit_player:
 		EnergyHarvest.on_destroyed("building", global_position)  # skill Energy-oogst (7 dec)
-	print("SPAWNER: ", my_id, " is volledig BESCHOTEN en VERNIETIGD!")
 	
 	# BINGO: Haal de node direct administratief uit de groepen. 
 	# Hierdoor ziet game_room.gd per direct 0 vijanden en zakken de muren direct in!
@@ -572,7 +572,6 @@ func _deferred_destruction() -> void:
 	# Onthoud in RunState dat deze fabriek kapot is (een testfabriek niet).
 	if not passive:
 		RunState.mark_dead(room_layer, room_index, my_id)
-	print("SPAWNER: Destructie onthouden in RunState.")
 				
 	if is_instance_valid(spawn_timer):
 		spawn_timer.stop()
@@ -585,7 +584,6 @@ func _deferred_destruction() -> void:
 		LootDrops.spawn(active_scene, global_position, last_hit_dir, count, resource, LootDrops.splatter_settings(faction, building_type))
 		LootDrops.spawn_faction_loot(active_scene, global_position, last_hit_dir, faction, building_type, LootDrops.splatter_settings(faction, building_type))
 		LootDrops.spawn_bonus_loot(active_scene, global_position, last_hit_dir, faction, building_type, LootDrops.splatter_settings(faction, building_type))
-		print("SPAWNER: ", my_id, " laat ", count, " blokjes vallen.")
 		# Wrakstukken: echte stukken van dit gebouw (Wreckage, world/wreck_pieces "building").
 		Wreckage.shatter(self, active_scene, faction, "building", last_hit_dir)
 		# Zuurwolk bij het slopen (Daan, 6 dec (11): Vanguard-gebouwen). Zelfde kolommen als de spore:

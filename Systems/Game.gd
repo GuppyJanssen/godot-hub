@@ -31,7 +31,6 @@ var debug_zoom_overview: bool = false  # F1 zoomtest: true = camera zoomt uit to
 # 3. JULLIE BESTAANDE READY FUNCTIE (BLIJFT 100% INTACT)
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	print("GAME HUB: Globals succesvol geïnitialiseerd. Cockpit staat live.")
 	
 	# Instellingen (taal, scherm, volume) eerst, zodat het eerste scherm al in de goede taal is.
 	GameSettings.load_settings()

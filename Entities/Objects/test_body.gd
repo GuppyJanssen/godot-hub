@@ -271,7 +271,6 @@ func _ready() -> void:
 	await get_tree().process_frame
 	
 	if RunState.is_dead(LevelManager.current_layer, LevelManager.current_room_index, name):
-		print("RUNSTATE: ", name, " is deze run al gedood. queue_free() geactiveerd!")
 		queue_free()
 		return
 	visible = true
@@ -280,7 +279,6 @@ func _ready() -> void:
 	var saved: Dictionary = RunState.get_saved_unit(LevelManager.current_layer, LevelManager.current_room_index, name)
 	if not saved.is_empty():
 		apply_run_state(saved)
-		print("RUNSTATE: ", name, " teruggezet met HP ", current_health, "/", max_health)
 	
 	# Is er in deze kamer al alarm geslagen voor mijn factie? Dan begin ik meteen in de aanval.
 	if not alerted and faction != "":
@@ -301,7 +299,6 @@ func _load_stats() -> void:
 		friction = maxf(0.0, EnemyStats.value(faction, unit_type, "friction", friction))
 		if shield == null:
 			shield = EnemyShield.create(self, faction, unit_type, body_radius + 8.0)
-		print(name, " geboren als factie ", faction, " / ", unit_type, ". HP: ", max_health)
 	else:
 		# Geen factie of type ingevuld: een oude testvijand. De waarden kwamen vroeger uit de
 		# oude Master-CSV (enemy_test_1 en _2); die zijn hier overgenomen tot alles een factie heeft.
@@ -427,6 +424,25 @@ func _update_rank_badge() -> void:
 
 # Schiet op het doel (de speler of een unit van een andere factie) als hij een wapen heeft,
 # het doel ziet en het binnen bereik is.
+## Markering (Daan, 12 dec): ziet een unit met ogen de speler, dan is de speler "gemarkeerd" voor die
+## factie. Zolang de markering vers is, vliegen de blinde spores van die factie recht op de speler af.
+## world/mark_forget_time seconden nadat niemand van de factie je nog ziet, vergeten ze je (keuze
+## Claude: 3). Per factie: tijdstip (msec) van de laatste keer gezien. Static = gedeeld door alle units.
+static var _marks: Dictionary = {}
+
+
+static func is_marked(for_faction: String) -> bool:
+	if not _marks.has(for_faction):
+		return false
+	var forget_ms: float = clampf(Ssot.get_number("world", "mark_forget_time", 3.0), 0.5, 60.0) * 1000.0
+	return Time.get_ticks_msec() - int(_marks[for_faction]) <= forget_ms
+
+
+## Magazijn van deze vijand: schoten per wapen-id sinds het laatste herladen, en herlaadtijd die nog loopt.
+var _gun_shots: Dictionary = {}
+var _gun_reload: float = 0.0
+
+
 func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 	if _weapon == null:
 		return
@@ -435,7 +451,13 @@ func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 	var gun: SsotWeapon = _weapon
 	if _close_weapon != null and distance <= _close_weapon.weapon_range * CLOSE_WEAPON_SHARE:
 		gun = _close_weapon
-	if _fire_cooldown > 0.0 or distance > gun.weapon_range or not _can_shoot_at(target):
+	if _gun_reload > 0.0:
+		_gun_reload -= delta
+		return
+	if _fire_cooldown > 0.0 or distance > gun.weapon_range * EnemyGun.fire_reach() or not _can_shoot_at(target):
+		return
+	# Alleen naar voren schieten (Daan, 12 dec): eerst de neus naar het doel draaien.
+	if faces_player and not EnemyGun.in_fire_cone(global_rotation, target.global_position - global_position):
 		return
 	# Bom of raket: friendly fire telt mee. Te veel eigen units bij het doel? Even wachten.
 	if gun.explosion_radius > 0.0 and gun.explosion_damage > 0.0 \
@@ -445,6 +467,16 @@ func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 		return
 	_fire_cooldown = EnemyGun.fire_interval(gun, stat_faction, unit_type)
 	EnemyGun.fire(self, gun, target.global_position, body_radius + 8.0)
+	# Magazijn (Daan, 12 dec): ook vijanden moeten herladen. Hun magazijn en herlaadtijd komen van het
+	# wapen, keer weapon_clip_factor / weapon_reload_factor van het type (tabblad Units).
+	var clip: int = EnemyGun.clip_size(gun, stat_faction, unit_type)
+	if clip > 0:
+		var used: int = int(_gun_shots.get(gun.id, 0)) + 1
+		if used >= clip:
+			_gun_shots.erase(gun.id)
+			_gun_reload = EnemyGun.reload_time(gun, stat_faction, unit_type)
+		else:
+			_gun_shots[gun.id] = used
 
 
 # Jaagt deze vijand nu op de speler? Jagers alleen als ze hem zien; de rest na het alarm.
@@ -469,6 +501,8 @@ func _chases_player() -> bool:
 # factie, met de communicatievertraging (alarm_communication_delay; alarm_instant_from = meteen).
 func _remember_player(pos: Vector2) -> void:
 	_unseen = 0.0
+	if scan_radius > 0.0:
+		_marks[faction] = Time.get_ticks_msec()  # gemarkeerd: de spores van deze factie weten waar je bent
 	_leads = [_reachable(pos)]  # zelf gezien: dit is de nieuwste en beste plek
 	_share_left -= SIGHT_CHECK_SECONDS
 	if _share_left > 0.0:
@@ -940,6 +974,11 @@ func _physics_process(delta: float) -> void:
 		_look_around(player)
 		var saw_before: bool = _player_in_sight
 		_player_in_sight = (behavior_searching == "hunt" or alerted) and _can_see(player)
+		# Blinde spore met een verse markering: weet precies waar je bent (behalve met een cloak).
+		var marked_spore: bool = scan_radius <= 0.0 and behavior_agro == "kamikaze" and alerted and not passive
+		if marked_spore and is_marked(faction) and _blind_left <= 0.0 \
+				and not (player.has_method("is_hidden_from") and player.is_hidden_from(global_position)):
+			_player_in_sight = true
 		if _player_in_sight and not saw_before and alerted and not passive:
 			Sfx.play("enemy_alert", global_position)  # een gealarmeerde vijand krijgt je (weer) in zicht
 		# Spores: zoemende zwerm zodra ze achter de speler aan gaan (één keer per spore).
@@ -956,6 +995,9 @@ func _physics_process(delta: float) -> void:
 			_unseen += SIGHT_CHECK_SECONDS
 			if _unseen >= _forget_time():
 				_forget_alarm()
+		elif marked_spore and not is_marked(faction):
+			# Markering verlopen (niemand van de factie ziet je nog): de spores vergeten je.
+			_forget_alarm()
 		elif alerted and player.has_method("is_hidden_from") and player.is_hidden_from(global_position):
 			# Daan 7 dec: een blinde unit (spore) blijft je volgen tot je een cloak (Sluier) gebruikt.
 			# Dan raakt hij je kwijt en zwerft hij weer rond tot het volgende alarm.
@@ -1206,7 +1248,6 @@ func _spawn_escort() -> void:
 	unit.position = global_position + Vector2.from_angle(randf() * TAU) * (body_radius + 24.0)
 	parent.add_child(unit)
 	_escort_count += 1
-	print(name, " maakt escorte (", _escort_unit, "): ", _escort_count, "/", _escort_min)
 
 
 ## Sturen naar een gewenste snelheid (Daan, 29 nov: elke vijand heeft last van en gebruikt friction).
@@ -1276,6 +1317,7 @@ func _update_skittish(player: Node2D, delta: float) -> bool:
 	if _leader_check_left <= 0.0:
 		_leader_check_left = SIGHT_CHECK_SECONDS  # niet elk frame zoeken (prestaties)
 		_leader_close = _leader_near()
+		_herd_leader = _find_herd_leader()
 	if _leader_close:
 		return false  # koningin dichtbij: vechten zoals een gewone unit (chase + bijten)
 	var reach: float = scan_radius if scan_radius > 0.0 else 400.0
@@ -1290,9 +1332,16 @@ func _update_skittish(player: Node2D, delta: float) -> bool:
 	if rival != null and global_position.distance_to(rival.global_position) < best:
 		best = global_position.distance_to(rival.global_position)
 		threat = rival
+	var to_herd: Vector2 = Vector2.ZERO
+	if is_instance_valid(_herd_leader):
+		to_herd = _herd_leader.global_position - global_position
 	if threat == null:
-		_ai_state = "zwerft (schuw)"
-		_wander(delta)
+		if to_herd.length() > HERD_KEEP:
+			_ai_state = "volgt de kudde"
+			_steer(to_herd.normalized() * movement_speed * 0.6, 1.0, delta)
+		else:
+			_ai_state = "zwerft (schuw)"
+			_wander(delta)
 		return true
 	var away: Vector2 = global_position - threat.global_position
 	away = away.normalized() if away.length_squared() > 0.01 else Vector2.from_angle(randf() * TAU)
@@ -1316,9 +1365,37 @@ func _update_skittish(player: Node2D, delta: float) -> bool:
 		# Rand, maar het gevaar is nog ver: langs de rand weg.
 		var side: Vector2 = away.orthogonal()
 		escape = side if velocity.dot(side) >= 0.0 else -side
+	# Kudde (Daan, 12 dec): de kleintjes vluchten een beetje mee met de grotere.
+	if to_herd.length() > HERD_KEEP:
+		escape = escape.normalized() + to_herd.normalized() * HERD_PULL
 	_ai_state = "vlucht (schuw)"
 	_steer(escape.normalized() * movement_speed, 1.0, delta)
 	return true
+
+
+## Kudde (Daan, 12 dec): een schuwe unit volgt de dichtstbijzijnde GROTERE schuwe unit van zijn eigen
+## factie binnen world/herd_radius (keuze Claude: 600). Zo blijven de kleintjes (light) bij de grote
+## aaseter (medium). Wie het grootst is, heeft geen leider. HERD_KEEP: dichterbij dan dit hoeft hij
+## niet te volgen; HERD_PULL: hoe sterk de kudde trekt tijdens het vluchten (gedrag, geen balans).
+const HERD_KEEP := 140.0
+const HERD_PULL := 0.6
+var _herd_leader: Node2D = null
+
+
+func _find_herd_leader() -> Node2D:
+	var radius: float = clampf(Ssot.get_number("world", "herd_radius", 600.0), 0.0, 3000.0)
+	var best: Node2D = null
+	var best_d: float = radius
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if node == self or not node is Node2D or not is_instance_valid(node) or node.get("faction") != faction:
+			continue
+		if node.get("behavior_agro") != "skittish" or float(node.get("body_radius")) <= body_radius + 0.5:
+			continue
+		var d: float = global_position.distance_to(node.global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
 
 
 ## Is er een eigen "leider" (unit met escorte, zoals de alien-koningin) dichtbij? Binnen haar escortestraal.
@@ -1567,7 +1644,6 @@ func _raise_alarm() -> void:
 		return  # stroom (7 dec): zolang het effect loopt slaat hij geen alarm
 	alerted = true
 	_investigating = false
-	print("ALARM: ", name, " heeft de speler gezien! Factie ", faction, " valt aan.")
 	if faction == "":
 		return
 	if not passive:
@@ -1717,7 +1793,6 @@ func _explode() -> void:
 		if player.global_position.distance_to(center) <= explosion_radius:
 			victims.append(player)
 	
-	print("BOEM: ", name, " ontploft en raakt ", victims.size(), " doelen.")
 	for victim in victims:
 		var push: Vector2 = (victim.global_position - center).normalized()
 		if "faction" in victim and str(victim.faction) != faction:
@@ -1812,7 +1887,6 @@ func _deferred_death(hit_dir: Vector2) -> void:
 	var war: Node = get_node_or_null("/root/FactionWar")
 	if war != null:
 		war.on_enemy_killed(LevelManager.current_layer, LevelManager.current_room_index)
-	print("VIJAND: Overlijden van ", name, " onthouden in RunState.")
 
 	_drop_specific_loot(hit_dir)
 	# Wrakstukken: echte stukken van deze unit (Wreckage, world/wreck_pieces per unit_type).
@@ -1827,7 +1901,6 @@ func _drop_specific_loot(hit_dir: Vector2) -> void:
 	# Het wapen van een commando kan vallen (SSOT: weapon_drop_chance op de type-rij).
 	if weapon_id != "" and randf() < clampf(EnemyStats.value(faction, unit_type, "weapon_drop_chance", 0.0), 0.0, 1.0):
 		WeaponPickup.spawn(get_tree().current_scene, weapon_id, global_position)
-		print("VIJAND DROP: '", name, "' laat wapen ", weapon_id, " vallen.")
 	# Aantal, soort en splatter uit de SSOT (zie Entities/Loot/loot_drops.gd).
 	var total_drops: int = LootDrops.roll_count(faction, unit_type)
 
@@ -1847,7 +1920,6 @@ func _drop_specific_loot(hit_dir: Vector2) -> void:
 	if _loot_factor >= 1.0 and (extra >= 1.0 or randf() < extra):
 		LootDrops.spawn_faction_loot(get_tree().current_scene, global_position, hit_dir, faction, unit_type, LootDrops.splatter_settings(faction, unit_type))
 		LootDrops.spawn_bonus_loot(get_tree().current_scene, global_position, hit_dir, faction, unit_type, LootDrops.splatter_settings(faction, unit_type))
-	print("VIJAND DROP: '", name, "' laat ", total_drops, " blokjes vallen.")
 
 
 # Extra loot-factor (1 = alles): eeuwige fabriek en dader. Waarden uit SSOT world, begrensd 0..1.

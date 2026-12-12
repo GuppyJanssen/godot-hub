@@ -120,19 +120,54 @@ func _build_ammo_row() -> void:
 	_ammo_row.visible = false
 
 
+## Magazijn (Daan, 12 dec): "kogels / magazijn  ×N" (N = zo vaak kun je nog herladen) of "∞" voor
+## wapens met oneindige reserve. Tijdens het herladen wordt de balk een herlaadbalk met een geel
+## stukje (sweet spot): druk dan precies op R / driehoekje. Geen magazijn = rij weg.
+var _reload_mark: ColorRect = null
+const RELOAD_COLOR := Color(0.55, 0.75, 1.0)
+const SWEET_COLOR := Color(1.0, 0.85, 0.2, 0.85)
+
+
 func _update_ammo_row() -> void:
 	if _ammo_row == null or _ammo_bar == null:
 		return
 	var weapon: String = RunState.selected_weapon()
-	var left: int = RunState.ammo_left(weapon)
-	_ammo_row.visible = left >= 0
-	if left < 0:
+	var clip: int = RunState.clip_of(weapon)
+	_ammo_row.visible = clip > 0
+	if clip <= 0:
 		return
-	var most: int = maxi(1, RunState.ammo_max(weapon))
-	_ammo_bar.max_value = most
-	_ammo_bar.value = left
+	var player: Node = active_player_node
+	var progress: float = -1.0
+	if is_instance_valid(player) and player.has_method("reload_progress"):
+		progress = player.reload_progress()
+	var fill := _ammo_bar.get_theme_stylebox("fill") as StyleBoxFlat
+	if _reload_mark == null:
+		_reload_mark = ColorRect.new()
+		_reload_mark.color = SWEET_COLOR
+		_reload_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ammo_bar.add_child(_reload_mark)
+		_ammo_bar.move_child(_reload_mark, 0)
+	if progress >= 0.0:
+		_ammo_bar.max_value = 1.0
+		_ammo_bar.value = progress
+		if fill:
+			fill.bg_color = RELOAD_COLOR
+		var sweet: Vector2 = player.reload_sweet_spot()
+		_reload_mark.visible = sweet.y > 0.0
+		_reload_mark.position = Vector2(_ammo_bar.size.x * sweet.x, 0)
+		_reload_mark.size = Vector2(_ammo_bar.size.x * sweet.y, _ammo_bar.size.y)
+		if is_instance_valid(_ammo_label):
+			_ammo_label.text = tr("Herladen") + "…"
+		return
+	_reload_mark.visible = false
+	if fill:
+		fill.bg_color = AMMO_COLOR
+	var in_mag: int = RunState.mag_left(weapon, clip)
+	var reloads: int = RunState.reloads_left(weapon, clip)
+	_ammo_bar.max_value = clip
+	_ammo_bar.value = in_mag
 	if is_instance_valid(_ammo_label):
-		_ammo_label.text = "%d / %d" % [left, most]
+		_ammo_label.text = "%d / %d   %s" % [in_mag, clip, "∞" if reloads < 0 else "×%d" % reloads]
 
 
 func _find_active_player() -> void:

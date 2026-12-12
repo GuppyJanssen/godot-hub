@@ -31,13 +31,11 @@ func _ready() -> void:
 	if is_instance_valid(skill_tree_btn):
 		# JOUW LOGICA: De Skill Tree is UITSLUITEND zichtbaar als er GEEN actieve run draait!
 		skill_tree_btn.visible = not has_active_run
-		print("MAIN MENU: Skill Tree knop zichtbaarheid ingesteld op: ", skill_tree_btn.visible)
 
 
 
 # --- SAMENGEVOEGD: De Sluitende Continue Motor ---
 func _on_continue_button_pressed() -> void:
-	print("MAIN MENU: Continue geactiveerd. Laden van bestaande run...")
 	
 	# RunState: dode vijanden, gehaalde kamers en speeltijd terughalen.
 	# Bestaat er nog geen RunState-bestand (een save van voor deze wijziging), begin dan schoon.
@@ -53,7 +51,6 @@ func _on_continue_button_pressed() -> void:
 		var width: int = LevelManager.LAYER_WIDTHS[LevelManager.current_layer]
 		var room_index: int = SaveSystem._safe_int(run_data.get("current_room_index", run_data.get("room_index", 0)))
 		LevelManager.current_room_index = clampi(room_index, 0, width - 1)
-		print("MAIN MENU: Locatie hersteld: Ring ", LevelManager.current_layer, " | Kamer ", LevelManager.current_room_index)
 
 	# Vertel de hub en de Player dat we een bestaande run hervatten (dit activeert de pixel-spawn en herstelt de +winst!)
 	Game.should_load_run = true
@@ -63,7 +60,6 @@ func _on_continue_button_pressed() -> void:
 # --- GECORRIGEERDE NIEUWE RUN AFHANDELING ---
 func _on_new_run_button_pressed() -> void:
 	# De seed uit het invulveld (leeg = willekeurig). Zelfde seed = zelfde oorlog en kamers.
-	print("MAIN MENU: New Run geactiveerd. Red openstaande buit en forceer schone lei...")
 	# Stond er nog een run open? Dan gaat die buit eerst naar de kluis, daarna begint de nieuwe run
 	# (start_new_run wist RunState.loot). Na een herstart laadt RunState eerst de oude run in.
 	if RunState.loot.is_empty() and RunState.has_saved_run():
@@ -76,7 +72,6 @@ func _on_new_run_button_pressed() -> void:
 	# =========================================================================
 	# 2. HARD-LOCK RESETS & SCHONE LEI CONFORM BLUEPRINT
 	# =========================================================================
-	print("MAIN MENU: Start de hard-lock resets...")
 	if is_instance_valid(Game):
 		Game.should_load_run = false
 		

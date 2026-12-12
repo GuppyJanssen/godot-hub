@@ -60,7 +60,6 @@ static func clear_all() -> bool:
 		var clock: Node = tree.current_scene.get_node_or_null("CurseTeleport")
 		if clock != null:
 			clock.queue_free()
-	print("VLOEK: opgeheven.")
 	return true
 
 
@@ -68,7 +67,6 @@ static func clear_all() -> bool:
 static func activate(room: Node) -> void:
 	RunState.extra[EXTRA_KEY] = true
 	Sfx.play_ui("curse_beep")
-	print("VLOEK: Onrust actief, elke ", _seconds(), " s naar een willekeurige kamer.")
 	attach(room)
 
 
@@ -124,5 +122,4 @@ func _teleport() -> void:
 	LevelManager.set_meta("player_exit_x", RoomBounds.center().x)
 	LevelManager.set_meta("player_exit_y", RoomBounds.center().y)
 	Sfx.play_ui("teleport_home")
-	print("VLOEK: naar ring ", ring, " kamer ", room)
 	tree.call_deferred("change_scene_to_file", ROOM_SCENE)

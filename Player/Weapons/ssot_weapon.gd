@@ -74,6 +74,15 @@ var shield_break: float = 1.0
 ## Plakbom: kolom weapon_alt_fire = "detonate" (bestaande kolom, geen nieuwe). Plakt aan wat hij raakt,
 ## blijft aan het eind van zijn bereik hangen en ontploft alleen via alt fire of als je eigen kogels hem raken.
 var sticky: bool = false
+## Magazijn (Daan, 12 dec): schoten per magazijn (base_clip_size, met clip_size_modifier en skills).
+## 0 = geen magazijn (nooit herladen). Herlaadtijd in seconden (base_reload_speed, met
+## reload_speed_modifier: positief = trager, negatief = sneller).
+var clip_size: int = 0
+var reload_time: float = 0.0
+## Grenzen aan de schade per treffer (kolommen damage_min / damage_max; 0 of leeg = geen grens).
+## Golfkanon: 1 tot 5 (Daan, 12 dec).
+var damage_min: float = 0.0
+var damage_max: float = 0.0
 
 
 ## Maakt een wapen uit een SSOT-rij.
@@ -122,6 +131,10 @@ static func from_ssot(weapon_id: String, for_player: bool = true, rank_bonuses: 
 	w.projectile_health = clampf(_stat(weapon_id, "projectile_health", 0.0, for_player), 0.0, 100000.0)
 	w.shield_break = clampf(_stat(weapon_id, "shield_break", 1.0, for_player), 0.0, 10.0)
 	w.sticky = Ssot.get_text(weapon_id, "weapon_alt_fire", "").strip_edges().to_lower() == "detonate"
+	w.clip_size = clampi(roundi(_stat(weapon_id, "clip_size", 0.0, for_player)), 0, 10000)
+	w.reload_time = clampf(_stat(weapon_id, "reload_speed", 0.0, for_player), 0.0, 60.0)
+	w.damage_min = clampf(Ssot.get_number(weapon_id, "damage_min", 0.0), 0.0, 100000.0)
+	w.damage_max = clampf(Ssot.get_number(weapon_id, "damage_max", 0.0), 0.0, 100000.0)
 	w.damage_type = normalize_damage_type(Ssot.get_text(weapon_id, "base_damage_type", "physical"))
 	w.damage_type_2 = Ssot.get_text(weapon_id, "damage_type_2", "")
 

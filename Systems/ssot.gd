@@ -82,7 +82,6 @@ func load_csv(path: String = CSV_PATH) -> bool:
 			_by_type[type].append(id)
 		_rows[id] = row
 
-	print("Ssot: %d rijen en %d kolommen ingelezen." % [_rows.size(), _columns.size()])
 	load_count += 1
 	loaded.emit()
 	return true

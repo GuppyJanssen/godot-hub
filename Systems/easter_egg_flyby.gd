@@ -36,7 +36,6 @@ static func maybe_spawn(room: Node, ring: int, room_index: int) -> void:
 	egg.texture = load(path) as Texture2D
 	room.add_child(egg)
 	egg._start()
-	print("EASTER EGG: ", id)
 
 
 func _start() -> void:

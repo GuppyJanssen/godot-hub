@@ -268,16 +268,33 @@ func _physics_process(delta: float) -> void:
 			bounce_left -= 1
 			Sfx.play("bullet_bounce", global_position)
 			damage *= bounce_damage_multiplier
+			_grow_on_bounce()
 			_hit_ids.clear()  # na een stuit tegen de rand mag hij vijanden opnieuw raken
 	
 	# Bereik-controle: ruim de kogel op als zijn bereik op is (een explosieve kogel ontploft dan).
 	traveled_distance += move_amount
 	if traveled_distance >= weapon_range:
-		if sticky and not from_enemy:
-			_resting = true  # plakbom: blijft hangen tot alt fire
-			return
+		# Plakbom (Daan, 12 dec): plakt alleen nog als hij iets raakt; aan het eind van zijn bereik
+		# gaat hij gewoon af, net als een orb bomb (vroeger bleef hij daar in de lucht hangen).
 		_explode()
 		queue_free()
+
+
+## Stuiterbal (Daan, 12 dec): wordt bij elke stuit groter, als hij ook sterker wordt
+## (bounce_damage_multiplier > 1). world/bounce_size_growth per stuit (keuze Claude: 1.15), hooguit
+## BOUNCE_SIZE_CAP keer zo groot als bij het afvuren.
+const BOUNCE_SIZE_CAP := 3.0
+var _start_scale: float = 0.0
+
+
+func _grow_on_bounce() -> void:
+	if bounce_damage_multiplier <= 1.0:
+		return
+	if _start_scale <= 0.0:
+		_start_scale = absf(scale.x)
+	var growth: float = clampf(Ssot.get_number("world", "bounce_size_growth", 1.15), 1.0, 2.0)
+	var next: float = minf(absf(scale.x) * growth, _start_scale * BOUNCE_SIZE_CAP)
+	scale = Vector2(next, next)
 
 
 # Vijandkogel raakt de speler.
@@ -376,6 +393,7 @@ func _after_hit(target: Node2D) -> void:
 		bounce_left -= 1
 		Sfx.play("bullet_bounce", global_position)
 		damage *= bounce_damage_multiplier
+		_grow_on_bounce()
 		# Na een stuit mag de kogel eerdere doelen opnieuw raken (heen en weer tussen twee vijanden);
 		# alleen het doel waar hij net vanaf stuit niet, anders raakt hij het meteen nog eens.
 		_hit_ids = {target.get_instance_id(): true}

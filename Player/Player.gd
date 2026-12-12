@@ -330,7 +330,6 @@ func full_repair() -> void:
 	stats.current_shield = stats.max_shield
 	stats.current_energy = stats.max_energy
 	_publish_status()
-	print("THUISPLANEET: schip gerepareerd en gehealed.")
 
 
 func _on_run_points_changed(_skill_id: String, _total: float) -> void:
@@ -403,7 +402,9 @@ func _physics_process(delta: float) -> void:
 		var enemies_alive: bool = EnemySpawner.exit_blockers(get_tree()) > 0
 		RoomBounds.apply(self, body_radius, enemies_alive)
 
-	# 5. Schieten (full-auto: knop vasthouden, semi: per klik). Niet tijdens het opladen van alt fire.
+	# 5. Herladen en schieten (full-auto: knop vasthouden, semi: per klik). Niet tijdens het opladen van alt fire.
+	if not stunned:
+		_update_reload(delta)
 	var alt_charging: bool = is_instance_valid(_alt_fire) and _alt_fire.is_charging()
 	if can_fire and not alt_charging and not stunned:
 		var weapon_is_auto: bool = float(current_weapon_stats.get("is_full_auto", 0.0)) == 1.0
@@ -562,7 +563,6 @@ func drop_selected_module() -> void:
 	var pickup: Node2D = WeaponPickup.spawn_module(get_tree().current_scene, module_id, global_position) as Node2D
 	if pickup != null:
 		pickup.global_position = global_position
-	print("MODULE: ", module_id, " gedropt.")
 	on_modules_changed()
 
 
@@ -604,6 +604,10 @@ func _load_weapon_stats(weapon_key: String) -> void:
 		"bullet_spread": w.spread_degrees,
 		"damage_type": w.damage_type,
 		"pierce_count": w.pierce_count,
+		"clip_size": w.clip_size,
+		"damage_min": w.damage_min,
+		"damage_max": w.damage_max,
+		"reload_time": w.reload_time,
 		"bounce_count": w.bounce_count,
 		"bounce_damage_multiplier": w.bounce_damage_multiplier,
 		"damage_over_time": w.damage_over_time,
@@ -640,9 +644,11 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 	var range_mult: float = maxf(0.0, float(overrides.get("range_mult", 1.0)))
 	var size_mult: float = maxf(0.0, float(overrides.get("size_mult", 1.0)))
 	var single: bool = bool(overrides.get("single", false))
-	var weapon_key: String = str(Game.active_weapon_key)
-	if RunState.ammo_left(weapon_key) == 0:
-		RunState.use_ammo(weapon_key)  # leeg: het wapen gaat weg (en je wisselt naar het volgende)
+	# Magazijn (Daan, 12 dec): tijdens herladen niet schieten; leeg = vanzelf herladen.
+	if is_reloading():
+		return
+	if _clip() > 0 and RunState.mag_left(str(Game.active_weapon_key), _clip()) <= 0:
+		start_reload()
 		return
 
 	can_fire = false
@@ -733,6 +739,8 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 	Sfx.play("shoot_" + str(Game.active_weapon_key).trim_prefix("weapon_"), global_position)
 
 	spend_weapon_ammo(maxf(1.0, damage_mult))
+	if _clip() > 0 and RunState.mag_left(str(Game.active_weapon_key), _clip()) <= 0:
+		start_reload()  # laatste kogel weg: meteen herladen
 
 	var fire_rate: float = float(current_weapon_stats.get("base_fire_rate", 0.5))
 	# F1 Fire Rate: 2x = twee keer zo snel schieten (de wachttijd wordt gedeeld).
@@ -759,6 +767,8 @@ func _fire_push_wave(dmg: float, speed_mult: float, range_mult: float, size_mult
 	var debug_speed: float = Game.debug_bullet_speed_multiplier if Game.debug_bullet_speed_multiplier > 0.0 else 1.0
 	var debug_size: float = Game.debug_bullet_size_multiplier if Game.debug_bullet_size_multiplier > 0.0 else 1.0
 	wave.damage = dmg * debug_damage
+	wave.damage_min = float(current_weapon_stats.get("damage_min", 0.0))
+	wave.damage_max = float(current_weapon_stats.get("damage_max", 0.0)) * debug_damage
 	wave.damage_type = ShipModules.roll(str(current_weapon_stats.get("damage_type", "")))
 	wave.push_force = maxf(0.0, float(current_weapon_stats.get("knockback_force", 0.0)))
 	wave.half_angle = deg_to_rad(maxf(0.0, float(current_weapon_stats.get("bullet_spread", 0.0))))
@@ -785,22 +795,122 @@ func alt_fire_cooldown() -> float:
 	return _alt_fire.cooldown_fraction() if is_instance_valid(_alt_fire) else 1.0
 
 
-## Munitie van het gekozen wapen afschrijven (gewone schoten en de alt fire beam). amount mag een
-## kommagetal zijn: de rest wordt bewaard. Geeft false als de munitie op is. Oneindig (winkel, skill
-## tree) en God Mode kosten niets.
+## Schoten uit het magazijn halen (gewone schoten en de alt fire beam). amount mag een kommagetal zijn:
+## de rest wordt bewaard. Geeft false als het magazijn leeg is (dan begint het herladen).
+## Geen magazijn (clip 0) of God Mode: kost niets.
 func spend_weapon_ammo(amount: float) -> bool:
 	var weapon_key: String = str(Game.active_weapon_key)
-	if amount <= 0.0 or Game.debug_is_invincible or RunState.ammo_left(weapon_key) < 0:
+	var clip: int = _clip()
+	if amount <= 0.0 or Game.debug_is_invincible or clip <= 0:
 		return true
-	if RunState.ammo_left(weapon_key) == 0:
-		RunState.use_ammo(weapon_key)
+	if is_reloading():
+		return false
+	if RunState.mag_left(weapon_key, clip) <= 0:
+		start_reload()
 		return false
 	_shot_ammo_debt += amount
 	var whole: int = int(_shot_ammo_debt)
 	if whole > 0:
 		_shot_ammo_debt -= whole
-		RunState.use_ammo(weapon_key, whole)
+		RunState.use_shots(weapon_key, clip, whole)
 	return true
+
+
+# ---------------------------------------------------------------- herladen (Daan, 12 dec)
+## Magazijn leeg of R / driehoekje: herladen in reload_time seconden. Tijdens het herladen loopt een
+## balkje op (HUD). Druk je NOG EEN KEER op herladen precies in het gele stukje (sweet spot), dan is het
+## meteen klaar; te vroeg of te laat = het duurt langer (fail_penalty × de herlaadtijd erbij). Eén poging
+## per keer herladen. Instellingen: SSoT world/reload_settings, bijv.
+##   sweet_start:0.45/sweet_width:0.15/fail_penalty:0.5
+## Wisselen van wapen breekt het herladen af (het magazijn blijft zoals het was).
+const RELOAD_ACTION := "reload"
+const RELOAD_DEFAULTS := {"sweet_start": 0.45, "sweet_width": 0.15, "fail_penalty": 0.5}
+var _reload_left: float = 0.0
+var _reload_total: float = 0.0
+var _reload_weapon: String = ""
+var _reload_tried: bool = false
+static var _reload_text: String = "-"
+static var _reload_settings: Dictionary = {}
+
+
+static func reload_setting(key: String) -> float:
+	var text: String = Ssot.get_text("world", "reload_settings", "")
+	if text != _reload_text:
+		_reload_text = text
+		_reload_settings = RELOAD_DEFAULTS.duplicate()
+		for part in text.split("/", false):
+			var kv: PackedStringArray = part.split(":", false)
+			if kv.size() == 2 and RELOAD_DEFAULTS.has(kv[0].strip_edges()) and kv[1].strip_edges().is_valid_float():
+				_reload_settings[kv[0].strip_edges()] = clampf(kv[1].strip_edges().to_float(), 0.0, 10.0)
+	return float(_reload_settings.get(key, RELOAD_DEFAULTS.get(key, 0.0)))
+
+
+func _clip() -> int:
+	return int(current_weapon_stats.get("clip_size", 0))
+
+
+func is_reloading() -> bool:
+	return _reload_weapon != ""
+
+
+## 0..1 hoe ver het herladen is, of -1 als je niet herlaadt (voor de HUD).
+func reload_progress() -> float:
+	if not is_reloading() or _reload_total <= 0.0:
+		return -1.0
+	return clampf(1.0 - _reload_left / _reload_total, 0.0, 1.0)
+
+
+## Het gele stukje op het balkje: (begin, breedte) als deel van de balk; leeg na een poging.
+func reload_sweet_spot() -> Vector2:
+	if _reload_tried:
+		return Vector2.ZERO
+	return Vector2(reload_setting("sweet_start"), reload_setting("sweet_width"))
+
+
+func start_reload() -> void:
+	var weapon_key: String = str(Game.active_weapon_key)
+	var clip: int = _clip()
+	if is_reloading() or not RunState.can_reload(weapon_key, clip):
+		return
+	_reload_total = maxf(0.05, float(current_weapon_stats.get("reload_time", 1.0)))
+	_reload_left = _reload_total
+	_reload_weapon = weapon_key
+	_reload_tried = false
+	Sfx.play("reload_start", global_position)
+
+
+## De herlaadknop: niet aan het herladen = beginnen; wel = de poging op het juiste moment.
+func _press_reload() -> void:
+	if not is_reloading():
+		start_reload()
+		return
+	if _reload_tried:
+		return
+	_reload_tried = true
+	var progress: float = reload_progress()
+	var start: float = reload_setting("sweet_start")
+	if progress >= start and progress <= start + reload_setting("sweet_width"):
+		_reload_left = 0.0  # precies goed: meteen klaar
+		Sfx.play("reload_perfect", global_position)
+	else:
+		_reload_left += _reload_total * reload_setting("fail_penalty")
+		_reload_total += _reload_total * reload_setting("fail_penalty")
+		Sfx.play("reload_fail", global_position)
+
+
+func _update_reload(delta: float) -> void:
+	if InputMap.has_action(RELOAD_ACTION) and Input.is_action_just_pressed(RELOAD_ACTION):
+		_press_reload()
+	if not is_reloading():
+		return
+	if _reload_weapon != str(Game.active_weapon_key):
+		_reload_weapon = ""  # ander wapen gekozen: afgebroken
+		return
+	_reload_left -= delta * ElementStatus.slow_factor(self)
+	if _reload_left <= 0.0:
+		RunState.finish_reload(_reload_weapon, _clip())
+		_reload_weapon = ""
+		Sfx.play("reload_done", global_position)
 
 
 # ---------------------------------------------------------------- botsen en schade
@@ -943,7 +1053,6 @@ func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2
 func _die() -> void:
 	_dead = true
 	Sfx.play("player_death", global_position)
-	print("PLAYER: overleden. De buit gaat naar de kluis, de run wordt afgesloten.")
 	# Samenvatting voor het game-over-scherm (vóór end_run, dat de buit en de tijd wist).
 	Game.set_meta("last_run_summary", {
 		"seconds": RunState.run_seconds,

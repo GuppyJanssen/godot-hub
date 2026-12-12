@@ -4,7 +4,8 @@ extends Control
 ## (MetaProgress.difficulty); veranderen kan alleen met een nieuw spel (een leeg slot).
 ## Wat de standen doen, staat in SkillDecay (verval van skills).
 
-const NEXT_SCENE := "res://Systems/main_menu.tscn"
+## Na de moeilijkheid: personage kiezen (Daan, 12 dec). Geen personages in de SSoT = meteen het menu.
+const NEXT_SCENE := "res://Systems/character_select.tscn"
 const NAMES := ["Easy", "Normal", "Hard"]
 const DESCRIPTIONS := [
 	"Skills lopen nooit terug.",
@@ -37,5 +38,4 @@ func _choose(difficulty: int) -> void:
 	var meta: MetaProgress = save_system.get_loaded_meta_progress()
 	meta.difficulty = clampi(difficulty, 0, 2)
 	save_system.save_meta_progress(meta)
-	print("MOEILIJKHEID: ", NAMES[meta.difficulty], " voor ", Game.active_save_slot)
 	get_tree().change_scene_to_file(NEXT_SCENE)

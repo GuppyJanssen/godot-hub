@@ -138,7 +138,6 @@ func start_new_war(seed_value: int = -1) -> void:
 			_fill_ring_at_start(r, t, offset, rng)
 
 	active = true
-	print("FACTIEOORLOG: nieuwe oorlog gestart (seed ", war_seed, ").")
 
 
 ## Vult één ring bij de start. Elke kamer hoort bij de factie waarvan de startplek het dichtst
@@ -232,7 +231,6 @@ func load_state(data: Dictionary) -> void:
 	war_time = float(data.get("time", 0.0))
 	active = bool(data.get("active", true))
 	_accumulator = 0.0
-	print("FACTIEOORLOG: oorlog hersteld op ", int(war_time), " seconden.")
 
 
 # ============================================================================
@@ -334,7 +332,6 @@ func on_room_cleared(ring: int, room_index: int) -> void:
 	room["cleared_at"] = war_time
 	_reset_attack(room)
 	room_changed.emit(ring, room_index, "")
-	print("FACTIEOORLOG: ring ", ring, " kamer ", room_index, " leeggemaakt (was ", old_owner, ").")
 
 
 ## De speler heeft een vijand gedood in deze kamer: de factie daar wordt iets zwakker.
@@ -448,7 +445,6 @@ func _apply_push(key: Vector2i, pushes: Dictionary, dt: float) -> bool:
 	if pair != "" and room["contest_time"] >= get_setting("hybrid_spawn_delay") and _hybrids_allowed(pair):
 		var start: float = maxf(room["strength"], get_setting("hybrid_start_strength"))
 		_set_owner(key, pair, start)
-		print("FACTIEOORLOG: ring ", key.x, " kamer ", key.y, " is hybride geworden: ", pair)
 		return true
 	
 	if room["strength"] <= 0.0:

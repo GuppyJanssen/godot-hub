@@ -81,7 +81,6 @@ static func spawn(player: Node2D, stat_reader: Callable) -> void:
 	d.position = player.global_position  # vóór add_child, zodat _ready (geluid) al op de goede plek is
 	scene.add_child(d)
 	d.global_position = player.global_position
-	print("LOKDOEL: geplaatst (mode ", d.mode, ", levens ", d.max_health, ")")
 
 
 func _ready() -> void:

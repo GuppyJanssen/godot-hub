@@ -235,6 +235,15 @@ func _spit(kind: String, origin_override: Vector2 = Vector2.INF, speed_factor: f
 			body.position = origin
 			body.velocity = direction * SPIT_SPEED * speed_factor
 			parent.add_child(body)
+		"mine":
+			# Daan (12 dec): witte gaten zijn zeldzamer maar gevaarlijker; ze spuwen ook mijnen.
+			var mine := SpaceMine.new()
+			mine.name = "white_hole_mine_%d" % randi()
+			mine.ring = LevelManager.current_layer
+			mine.room = LevelManager.current_room_index
+			mine.position = origin
+			parent.add_child(mine)
+			mine.push_without_trigger(direction * SPIT_SPEED * speed_factor)
 		"enemy":
 			var faction: String = _random_faction()
 			var packed: PackedScene = load(UNIT_SCENE) as PackedScene
@@ -280,7 +289,7 @@ static func _parse_table(text: String) -> Dictionary:
 		var value: String = pair[1].strip_edges().replace(",", ".")
 		if not key.is_valid_identifier() or not value.is_valid_float() or value.to_float() <= 0.0:
 			continue
-		if key in ["asteroid", "comet", "enemy", "faction_loot", "wreck"] or LootResources.exists(key):
+		if key in ["asteroid", "comet", "enemy", "faction_loot", "wreck", "mine"] or LootResources.exists(key):
 			out[key] = value.to_float()
 		else:
 			push_warning("WhiteHole: onbekende soort '%s' in white_hole_spawn_table." % key)

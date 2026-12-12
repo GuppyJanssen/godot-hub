@@ -41,7 +41,6 @@ static func use() -> int:
 	uses.append(deltas)
 	RunState.extra[EXTRA_KEY] = uses
 	restore()
-	print("OMKEER-ITEM: ", deltas.size(), " stats omgedraaid: ", deltas)
 	return deltas.size()
 
 

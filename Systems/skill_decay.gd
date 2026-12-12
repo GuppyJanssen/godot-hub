@@ -157,7 +157,6 @@ static func persist_after_run(seconds: float, difficulty: int) -> bool:
 			if meta.try_spend("keepium", keepium_cost(skill_id)):
 				entry["keepium"] = true
 	save_system.save_meta_progress(meta)
-	print("SKILLS: verval na de run toegepast (", int(seconds), " s gespeeld).")
 	return true
 
 

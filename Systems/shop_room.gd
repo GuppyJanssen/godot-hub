@@ -98,7 +98,6 @@ static func build(parent: Node, ring: int, room_index: int) -> void:
 			pickup = WeaponPickup.spawn(parent, str(offer[0]), at, bool(offer[2]), price_of(offer))
 		if pickup != null and bool(offer[1]):
 			pickup.set_price(price_of(offer))
-	print("WINKEL: ", offers.size(), " dingen te koop in ring ", ring, " kamer ", room_index, ".")
 
 
 ## Bordje "WINKEL" boven het aanbod (elk bezoek; wordt niet bewaard).

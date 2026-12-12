@@ -254,7 +254,6 @@ static func _love_potion(player: Node2D) -> void:
 				and (enemy as Node2D).global_position.distance_to(player.global_position) <= radius:
 			if enemy.charm():
 				count += 1
-	print("ITEM: liefdesdrankje, ", count, " vijanden helpen je nu.")
 
 
 ## Rode laarzen: huidige kamer bewaren en naar de thuisplaneet (ring 0, kamer 0). We komen binnen
@@ -277,5 +276,4 @@ static func _travel(player: Node2D, to_boss: bool) -> void:
 	LevelManager.current_room_index = 0
 	LevelManager.set_meta("coming_from", "down" if to_boss else "up")
 	LevelManager.set_meta("player_exit_x", RoomBounds.center().x)
-	print("ITEM: teleport naar ", "de boss room." if to_boss else "de thuisplaneet.")
 	tree.call_deferred("change_scene_to_file", ROOM_SCENE)

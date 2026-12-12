@@ -168,6 +168,7 @@ func get_loaded_meta_progress() -> MetaProgress:
 			meta_res.planet_texts_seen.append(planet)
 	# Moeilijkheid (Daan, 5 dec): gekozen bij een nieuw spel, daarna vast. Oude saves: Normal.
 	meta_res.difficulty = clampi(_safe_int(save_dict.get("difficulty", 1)), 0, 2)
+	meta_res.character = str(save_dict.get("character", "")).left(64)
 	# Loadout: alleen tekst, maximaal 4; of het wapen vrij is controleert WeaponUnlocks bij de start.
 	var saved_loadout: Array = array_or_empty(save_dict.get("loadout"))
 	if not saved_loadout.is_empty():
@@ -196,6 +197,7 @@ func save_meta_progress(meta_resource: MetaProgress) -> void:
 		"planet_texts_seen": meta_resource.planet_texts_seen,
 		"loadout": meta_resource.loadout,
 		"difficulty": clampi(meta_resource.difficulty, 0, 2),
+		"character": meta_resource.character.left(64),
 	})
 
 
@@ -289,7 +291,6 @@ static func wipe_slot(slot_name: String) -> bool:
 		if err != OK:
 			push_error("SaveSystem: kan %s niet wissen (fout %d)." % [path + file_name, err])
 			ok = false
-	print("SAVESYSTEM: slot %s gewist (gelukt: %s)." % [slot_name, ok])
 	return ok
 
 

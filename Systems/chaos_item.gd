@@ -31,7 +31,6 @@ static func use() -> int:
 		new_seed = (new_seed % 2147483645) + 1
 	meta.tree_seed = new_seed
 	save_system.save_meta_progress(meta)
-	print("CHAOS: skill tree herschikt (nieuwe seed ", new_seed, ").")
 	return new_seed
 
 

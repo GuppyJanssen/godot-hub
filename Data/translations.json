@@ -742,5 +742,29 @@
  "Op slot: speel eerst de skill ervoor vrij.": {
   "nl": "Op slot: speel eerst de skill ervoor vrij.",
   "en": "Locked: unlock the skill before it first."
+ },
+ "Herladen": {
+  "nl": "Herladen",
+  "en": "Reloading"
+ },
+ "Klik nog een keer: +%d level%s kopen.": {
+  "nl": "Klik nog een keer: +%d level%s kopen.",
+  "en": "Click again: buy +%d level%s."
+ },
+ "Klik om te selecteren, daarna nog een keer om te kopen.": {
+  "nl": "Klik om te selecteren, daarna nog een keer om te kopen.",
+  "en": "Click to select, then click again to buy."
+ },
+ "Begrepen": {
+  "nl": "Begrepen",
+  "en": "Got it"
+ },
+ "Volgende": {
+  "nl": "Volgende",
+  "en": "Next"
+ },
+ "Kies je piloot": {
+  "nl": "Kies je piloot",
+  "en": "Choose your pilot"
  }
 }

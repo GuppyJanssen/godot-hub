@@ -88,4 +88,3 @@ func reset_manager_for_new_run() -> void:
 	set_meta("last_direction", "up")
 	set_meta("player_exit_x", RoomBounds.center().x)
 	set_meta("player_exit_y", RoomBounds.size().y - 80.0)
-	print("LEVEL MANAGER: Router succesvol gereset naar Ring 0.")

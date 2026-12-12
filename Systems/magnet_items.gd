@@ -110,7 +110,6 @@ static func activate(_picked_id: String) -> void:
 	RunState.extra[EXTRA_KEY] = timers
 	Sfx.play_ui("magnet_pickup")
 	ItemSlots.touch()
-	print("MAGNEET: ", id, " (", roundi(_duration(id)), " s).")
 
 
 ## Tijd laten lopen (alleen als het spel loopt: Player._physics_process staat stil tijdens de pauze).

@@ -107,6 +107,16 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _drift != Vector2.ZERO:
 		position += _drift * delta
+		# Binnen de kamer blijven (Daan, 12 dec): een weggeduwde mijn stuit tegen de rand terug.
+		var room_size: Vector2 = RoomBounds.size()
+		var margin: float = DRAW_RADIUS + 20.0
+		var pos: Vector2 = global_position
+		if pos.x < margin or pos.x > room_size.x - margin:
+			_drift.x = -_drift.x
+		if pos.y < margin or pos.y > room_size.y - margin:
+			_drift.y = -_drift.y
+		global_position = Vector2(clampf(pos.x, margin, maxf(margin, room_size.x - margin)),
+				clampf(pos.y, margin, maxf(margin, room_size.y - margin)))
 		_drift = _drift.move_toward(Vector2.ZERO, PUSH_FRICTION * delta)
 	if _armed_left >= 0.0 and not _done:
 		_armed_left -= delta

@@ -106,6 +106,7 @@ func _ready() -> void:
 	_build_loadout_panel()
 	_build_tree()
 	update_skill_tree_visuals()
+	SkillTreeTutorial.show_once(self)
 
 
 ## Donkere laag tussen de achtergrond en de boom (SSOT world/skilltree_background_dim, 0 t/m 1).
@@ -205,6 +206,8 @@ func update_skill_tree_visuals() -> void:
 		if pid == "" or _level_of(skill_id) > 0 or _viewpoint_within(skill_id, vision_range):
 			in_view_of[skill_id] = true
 
+	var fog_clear: Dictionary = _fog_clear(in_view_of)
+
 	for skill_id in _nodes:
 		var node: SkillTreeNode = _nodes[skill_id]
 		var parent_id: String = _parents.get(skill_id, "")
@@ -218,7 +221,10 @@ func update_skill_tree_visuals() -> void:
 		# Eén stap voorbij je zicht (Daan, 6 dec (11)): kinderen van een skill die je ziet staan er als
 		# donker vakje met "?", zodat je ziet dat een tak verder gaat. Wat erachter zit blijft geheim.
 		var hint_ahead: bool = not in_view and in_view_of.has(parent_id)
-		var visible_now: bool = in_view or hint_ahead or on_path.has(skill_id)
+		# Fog of war (Daan, 12 dec): rond ontdekte skills (en wat je nu ziet) is de mist weg; daar zie je
+		# ook onbekende skills als donker vakje. Gaat de boom op de schop (Chaos), dan schuift de mist mee,
+		# want hij hangt aan de skills zelf, niet aan een plek.
+		var visible_now: bool = in_view or hint_ahead or on_path.has(skill_id) or fog_clear.has(skill_id)
 		# Daan (7 dec (19)): kopen en vrijspelen kan als je de skill ziet en de skill ervoor vrijgespeeld
 		# is; punten in de skill ervoor zijn niet meer nodig. Deuren en tegenpolen blijven gelden.
 		var reachable: bool = in_view and _parent_unlocked(skill_id) and _door_open(skill_id) \
@@ -233,8 +239,37 @@ func update_skill_tree_visuals() -> void:
 		if _lines.has(skill_id):
 			var line: Line2D = _lines[skill_id]
 			var parent_visible: bool = _nodes.has(parent_id) and _nodes[parent_id].visible
-			line.visible = visible_now and parent_visible
-			line.default_color = node.kind_color.darkened(0.2) if discovered else Color(0.35, 0.35, 0.38, 0.8)
+			# Alle takken zijn altijd te zien (Daan, 12 dec), in de mist heel zwak: zo zie je de vorm van de boom.
+			line.visible = true
+			if visible_now and parent_visible:
+				line.default_color = node.kind_color.darkened(0.2) if discovered else Color(0.35, 0.35, 0.38, 0.8)
+			else:
+				line.default_color = FOG_LINE_COLOR
+
+
+## Fog of war: welke skills liggen binnen world/skilltree_fog_radius pixels (keuze Claude: 260) van een
+## ontdekte skill, een skill in je zicht of het midden? Die staan buiten de mist. Rekent met de plek van
+## de skills in de boom van NU, dus na een Chaos-herschikking schuift de mist mee.
+const FOG_LINE_COLOR := Color(0.3, 0.32, 0.4, 0.25)
+
+
+func _fog_clear(in_view_of: Dictionary) -> Dictionary:
+	var radius: float = clampf(Ssot.get_number("world", "skilltree_fog_radius", 260.0), 0.0, 5000.0)
+	var out: Dictionary = {}
+	if radius <= 0.0:
+		return out
+	var lights: Array[Vector2] = []
+	for skill_id in _nodes:
+		if _parents.get(skill_id, "") == "" or in_view_of.has(skill_id) or _is_discovered(skill_id):
+			lights.append((_nodes[skill_id] as Node2D).position)
+	var r2: float = radius * radius
+	for skill_id in _nodes:
+		var at: Vector2 = (_nodes[skill_id] as Node2D).position
+		for light in lights:
+			if at.distance_squared_to(light) <= r2:
+				out[skill_id] = true
+				break
+	return out
 
 
 ## Alle voorouders van skills die NU punten hebben: de weg ernaartoe blijft in beeld (als donkere
@@ -534,6 +569,8 @@ func _unhandled_input(event: InputEvent) -> void:
 ## hij op slot zit, vrijspelen (tweede klik) of een koopstap kopen.
 func _activate_skill(skill_id: String) -> void:
 	var tree_node: SkillTreeNode = _nodes.get(skill_id)
+	# Daan (12 dec): eerst selecteren, dan kopen. Ook bij een vrijgespeelde skill koopt pas de tweede klik.
+	var was_selected: bool = _selected_id == skill_id
 	# Elke klik op een (zichtbare) skill zet het infovak erop vast. Een nog niet vrijgespeelde
 	# skill regelt dat hieronder zelf (eerste klik selecteert, tweede speelt vrij).
 	if tree_node != null and tree_node.visible and _selected_id != skill_id \
@@ -555,8 +592,10 @@ func _activate_skill(skill_id: String) -> void:
 			_try_unlock(skill_id)
 		else:
 			_select(skill_id)
-	else:
+	elif was_selected:
 		_try_buy(skill_id)
+	else:
+		_select(skill_id)
 
 
 func _input(event: InputEvent) -> void:
@@ -587,7 +626,6 @@ func _input(event: InputEvent) -> void:
 func _try_buy(skill_id: String) -> void:
 	var node: SkillTreeNode = _nodes.get(skill_id)
 	if node == null or not node.buyable:
-		print("SKILL TREE: ", skill_id, " is nog niet te koop (niet vrijgespeeld of buiten zicht).")
 		return
 	var current_level: int = _level_of(skill_id)
 	var max_level: int = _max_level(skill_id)
@@ -619,7 +657,6 @@ func _try_buy(skill_id: String) -> void:
 	current_meta.skills_data[skill_id] = data
 	if not current_meta.discovered_skills.has(skill_id):
 		current_meta.discovered_skills.append(skill_id)
-		print("SKILL TREE: ontdekt: ", skill_id)
 	_keepium_message = "" if qty == buy_amount else tr("%d van %d gekocht (maximum of te weinig loot).") % [qty, buy_amount]
 
 	_save_meta()
@@ -767,7 +804,6 @@ func _try_unlock(skill_id: String) -> void:
 	if not current_meta.discovered_skills.has(skill_id):
 		current_meta.discovered_skills.append(skill_id)
 	_keepium_message = tr("Vrijgespeeld! Klik opnieuw om punten te zetten.")
-	print("SKILL TREE: vrijgespeeld: ", skill_id, " voor ", cost)
 	_save_meta()
 	update_skill_tree_visuals()
 	_update_popup()
@@ -919,7 +955,12 @@ func _update_popup() -> void:
 		data["status_tone"] = "ok" if qty > 0 else "warn"
 		data["status_title"] = tr("TE KOOP") if qty > 0 else tr("TE KOOP, MAAR TE WEINIG LOOT")
 		data["status_lines"] = []
-		data["hint"] = tr("Klik: +%d level%s kopen.") % [qty, "" if qty == 1 else "s"] if qty > 0 else ""
+		if qty <= 0:
+			data["hint"] = ""
+		elif _selected_id == id:
+			data["hint"] = tr("Klik nog een keer: +%d level%s kopen.") % [qty, "" if qty == 1 else "s"]
+		else:
+			data["hint"] = tr("Klik om te selecteren, daarna nog een keer om te kopen.")
 
 	# Extra: negatieve deur en overcharge.
 	var extra: Array = []

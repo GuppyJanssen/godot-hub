@@ -56,6 +56,8 @@ static var _bought_cache: Dictionary = {}
 static var _keepium_cache: Dictionary = {}
 ## Bewaarde rest-tijd van negatieve deuren (SkillDecay), voor het verval tijdens de run op Hard.
 static var _door_carry_cache: Dictionary = {}
+## Gekozen personage van deze save (MetaProgress.character), gezet in refresh_from_save.
+static var _character: String = ""
 
 
 ## Leest de gekochte levels uit de save en de run-punten uit RunState, en zet alles in Mods.
@@ -63,6 +65,7 @@ static var _door_carry_cache: Dictionary = {}
 static func refresh_from_save() -> void:
 	var meta: MetaProgress = SaveSystem.new().get_loaded_meta_progress()
 	_bought_cache = {}
+	_character = meta.character
 	_keepium_cache = SkillDecay.keepium_skills(meta)
 	_door_carry_cache = {}
 	for skill_id in meta.skills_data:
@@ -102,6 +105,12 @@ static func effective_levels(bought: Dictionary, run_points: Dictionary) -> Dict
 ## 'levels' is een Dictionary skill_id -> level.
 static func apply_all(levels: Dictionary) -> void:
 	Mods.remove_sources_starting_with("skill:")
+	# Startbuffs van het gekozen personage (Daan, 12 dec): de rij telt als een skill op level 1.
+	Mods.remove_sources_starting_with(Characters.SOURCE_PREFIX)
+	if Characters.is_valid(_character):
+		var bonuses: Dictionary = stat_bonuses(_character, 1.0)
+		for stat in bonuses:
+			Mods.set_modifier(Characters.SOURCE_PREFIX + _character, stat, float(bonuses[stat][0]), float(bonuses[stat][1]), "character")
 	for skill_id in Ssot.get_ids(SKILL_TYPE):
 		var level: float = float(levels.get(skill_id, 0.0))
 		if level > 0.0:

@@ -122,7 +122,6 @@ static func populate(parent: Node, ring: int, room_index: int) -> void:
 		second = _pick_second(war, ring, room_index, owner)
 		if second != "" and saved_second != null:
 			late_front = true
-			print("KAMER: ring ", ring, " kamer ", room_index, " is nu een front (factie ", second, " valt aan).")
 	# Bij een laat front gebruikt de aanvaller een eigen random-generator: zo blijven de trekkingen
 	# van de bezitter precies gelijk aan vroeger (zelfde plekken en run-id's).
 	var second_rng: RandomNumberGenerator = rng
@@ -169,9 +168,6 @@ static func populate(parent: Node, ring: int, room_index: int) -> void:
 			var near: Vector2 = placed[tower_rng.randi_range(0, mini(count, placed.size()) - 1)]
 			place_defense_towers(parent, owner, near, 1, tower_rng, placed)
 
-	print("KAMER: ring ", ring, " kamer ", room_index, " = factie ", owner, ", ", count, " fabriek(en)",
-			(", plus factie %s met %d fabriek(en)" % [second, second_count]) if second != "" else "",
-			" (generatie ", gen, ").")
 
 
 ## Zet 'amount' torens van 'faction' rond 'center' (een fabriek, en later een HQ of outpost), op

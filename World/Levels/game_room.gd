@@ -46,7 +46,6 @@ var _had_enemies: int = -1
 var _spread_left: float = 0.0
 
 func _ready() -> void:
-	print("GAMEROOM: Universele kamer online. Start initialisatie...")
 	
 	# De balken zijn onzichtbaar tot we weten of er vijanden zijn. Anders flitsen ze even
 	# op in een kamer die al leeg is (de controle hieronder komt pas na twee frames).
@@ -74,7 +73,6 @@ func _ready() -> void:
 	my_layer = active_layer
 	my_room = LevelManager.current_room_index
 	var max_layer_index = LevelManager.LAYER_WIDTHS.size() - 1
-	print("GAMEROOM: Initialisatie compleet. Actieve Ring: ", active_layer)
 	
 	DropShadow.clear_surface()  # eerst leeg; hieronder gezet als de kamer een planeet/nevel-plaatje heeft
 	# 2. RUN-VASTE ACHTERGROND SELECTIE (Onthoudt de keuze voor de héle run!)
@@ -85,7 +83,6 @@ func _ready() -> void:
 			# Check of de LevelManager tijdens deze run AL EERDER een achtergrond heeft gekozen
 			if is_instance_valid(LevelManager) and LevelManager.has_meta("active_run_background"):
 				target_tex_path = LevelManager.get_meta("active_run_background")
-				print("GAMEROOM: Bestaande run-achtergrond hersteld uit geheugen: ", target_tex_path)
 			else:
 				# Eerste keer in deze run: kies nu éénmalig een willekeurige achtergrond uit jullie map!
 				var south_pole_backgrounds: Array[String] = [
@@ -99,7 +96,6 @@ func _ready() -> void:
 				# Sla deze keuze direct permanent op in de LevelManager voor de rest van de run
 				if is_instance_valid(LevelManager):
 					LevelManager.set_meta("active_run_background", target_tex_path)
-					print("GAMEROOM: Nieuwe run-achtergrond éénmalig gekozen en vergrendeld: ", target_tex_path)
 					
 		elif active_layer == max_layer_index:
 			target_tex_path = "res://Sprites Models/Backgrounds/hell.jpg"
@@ -578,7 +574,7 @@ func _restore_room() -> void:
 			push_warning("KAMER: onveilig of onbekend scene-pad in de save genegeerd: '%s'" % scene_path)
 			continue
 		if not ResourceLoader.exists(scene_path):
-			print("KAMER: kan ", unit_id, " niet terugzetten, scene onbekend: '", scene_path, "'")
+			push_warning("KAMER: kan %s niet terugzetten, scene onbekend: '%s'" % [unit_id, scene_path])
 			continue
 		
 		var packed: PackedScene = load(scene_path) as PackedScene

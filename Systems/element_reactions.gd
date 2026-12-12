@@ -232,7 +232,6 @@ static func _react(target: Node2D, key: String) -> void:
 				ElementStatus.apply(e, "cold", "")
 	suppress = false
 	Sfx.play("reaction_" + effect, at)
-	print("ELEMENTREACTIE: ", entry[0], " (", key, " -> ", effect, ")")
 
 
 static func _enemies_near(at: Vector2, radius: float) -> Array:
