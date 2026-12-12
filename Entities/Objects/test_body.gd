@@ -933,13 +933,14 @@ func _physics_process(delta: float) -> void:
 		RoomBounds.apply(self, body_radius, true)
 		return
 	_blind_left = maxf(0.0, _blind_left - delta)
+	_emp_left = maxf(0.0, _emp_left - delta)
 	if _pending_alarm >= 0.0:
 		_pending_alarm -= delta
 		if _pending_alarm < 0.0 and not alerted and current_health > 0:
 			on_alarm()
 	if not _pending.is_empty():
 		_tick_messages(delta)
-	if shield != null:
+	if shield != null and _emp_left <= 0.0:
 		shield.update(delta)
 	
 	# Geen voorkant: gewoon doortollen. In de ruimte remt niets het draaien af.
@@ -1640,7 +1641,7 @@ func _has_line_of_sight(point: Vector2, target: Node, ignore_neutrals: bool = fa
 # na de communicatievertraging (SSOT world: alarm_communication_delay). Een vijand die het van dit
 # type meteen hoort (alarm_instant_from, bijv. organic grunt van heavy en toren) gaat direct.
 func _raise_alarm() -> void:
-	if alerted or ElementStatus.shock_active(self):
+	if alerted or ElementStatus.shock_active(self) or _emp_left > 0.0:
 		return  # stroom (7 dec): zolang het effect loopt slaat hij geen alarm
 	alerted = true
 	_investigating = false
@@ -1713,6 +1714,27 @@ func alarm_level() -> float:
 		# Blind (spore): telt alleen mee zolang hij een spoor volgt, als "zoeken" (half balkje).
 		return 0.5 if not _leads.is_empty() else -1.0
 	return clampf(1.0 - _unseen / _forget_time(), 0.0, 1.0)
+
+
+## EMP (Daan, 12 dec): schild leeg en laadt niet op, geen zicht (radar) en geen alarm, zo lang als
+## 'seconds' (EMP-wapen 60 s, EMP-mijn 30 s).
+var _emp_left: float = 0.0
+
+
+func emp(seconds: float) -> void:
+	_emp_left = maxf(_emp_left, clampf(seconds, 0.0, 120.0))
+	if shield != null:
+		shield.current = 0.0
+	if alerted:
+		_forget_alarm()
+	_blind_left = maxf(_blind_left, _emp_left)
+	_unit_target = null
+
+
+## Een duw van buitenaf (duwmijn): telt op bij de terugstoot.
+func external_push(push: Vector2) -> void:
+	if push.is_finite():
+		_knockback += push.limit_length(2000.0)
 
 
 ## Flashbang: een paar seconden de speler én andere units niet zien (zie _update_unit_target).

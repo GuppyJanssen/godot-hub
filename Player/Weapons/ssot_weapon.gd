@@ -78,6 +78,11 @@ var sticky: bool = false
 ## 0 = geen magazijn (nooit herladen). Herlaadtijd in seconden (base_reload_speed, met
 ## reload_speed_modifier: positief = trager, negatief = sneller).
 var clip_size: int = 0
+## Speciale wapens (Daan, 12 dec): weapon_type "emp" of "mine" (SpecialWeapons), anders "".
+var special: String = ""
+## Clustermortier: na de ontploffing zoveel kleine kogels rondom, elk met cluster_damage schade.
+var cluster_count: int = 0
+var cluster_damage: float = 0.0
 var reload_time: float = 0.0
 ## Grenzen aan de schade per treffer: kolom damage_limits "min/max" (0 of leeg = geen grens).
 ## Golfkanon: "1/5" (Daan, 12 dec).
@@ -121,6 +126,9 @@ static func from_ssot(weapon_id: String, for_player: bool = true, rank_bonuses: 
 	w.full_auto = weapon_type == "auto" or weapon_type == "spray"
 	w.is_push = weapon_type == "push"
 	w.is_spray = weapon_type == "spray"
+	w.special = weapon_type if weapon_type in ["emp", "mine"] else ""
+	w.cluster_count = clampi(roundi(_stat(weapon_id, "cluster_count", 0.0, for_player)), 0, 32)
+	w.cluster_damage = maxf(0.0, _stat(weapon_id, "cluster_damage", 0.0, for_player))
 	if w.is_push:
 		w.bullets_per_shot = 1
 		w.muzzle_count = 1

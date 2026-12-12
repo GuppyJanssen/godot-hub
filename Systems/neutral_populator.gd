@@ -437,6 +437,7 @@ static func _place_mines(parent: Node, ring: int, room: int) -> void:
 		mine.ring = ring
 		mine.room = room
 		mine.position = points[i].clamp(area.position, area.end)
+		mine.kind = _pick_mine_kind(rng, ring)
 		parent.add_child(mine)
 
 
@@ -480,6 +481,40 @@ static func _place_wild_aliens(parent: Node, ring: int, room: int) -> void:
 				var spot: Vector2 = center + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 160.0)
 				unit.position = spot.clamp(area.position, area.end)
 				parent.add_child(unit)
+
+
+## Supermijnen (Daan, Brainstorm 12 dec). neutral_mine/super_mine_chance: kans op een supermijn vanaf
+## een ring, "ring:kans/...", bijv. "1:0.1/4:0.5/8:0.9" (ring 1-3: 90% gewone mijnen, vanaf 4 50%,
+## vanaf 8 nog maar 10%). neutral_mine/super_mine_table: "soort:gewicht:vanaf_ring/...", bijv.
+## "strong:30:1/push:25:1/flash:20:2/homing:12:3/emp:8:4/black_hole:5:6": zwaardere soorten pas
+## in latere ringen (black hole het zwaarst). Waarden keuze Claude, nog bekijken.
+static func _pick_mine_kind(rng: RandomNumberGenerator, ring: int) -> String:
+	var chance: float = 0.0
+	for part in Ssot.get_text(MINE_ROW, "super_mine_chance", "1:0.1/4:0.5/8:0.9").split("/", false):
+		var kv: PackedStringArray = part.split(":", false)
+		if kv.size() == 2 and kv[0].strip_edges().is_valid_int() and ring >= kv[0].strip_edges().to_int():
+			chance = clampf(kv[1].strip_edges().to_float(), 0.0, 1.0)
+	if rng.randf() >= chance:
+		return "normal"
+	var table: Dictionary = {}
+	var total: float = 0.0
+	for part in Ssot.get_text(MINE_ROW, "super_mine_table", "strong:30:1/push:25:1/flash:20:2/homing:12:3/emp:8:4/black_hole:5:6").split("/", false):
+		var bits: PackedStringArray = part.split(":", false)
+		if bits.size() < 2 or not bits[0].strip_edges() in SpaceMine.KINDS:
+			continue
+		var from_ring: int = bits[2].strip_edges().to_int() if bits.size() > 2 else 1
+		var weight: float = maxf(0.0, bits[1].strip_edges().to_float())
+		if ring >= from_ring and weight > 0.0:
+			table[bits[0].strip_edges()] = weight
+			total += weight
+	if total <= 0.0:
+		return "normal"
+	var roll: float = rng.randf() * total
+	for key in table:
+		roll -= float(table[key])
+		if roll <= 0.0:
+			return key
+	return "normal"
 
 
 static func _pick_mine_shape(rng: RandomNumberGenerator, text: String) -> String:

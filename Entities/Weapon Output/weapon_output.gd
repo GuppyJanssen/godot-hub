@@ -122,6 +122,7 @@ func _ready() -> void:
 		var enemy_size: float = maxf(0.05, size_scale)
 		scale = Vector2(enemy_size, enemy_size)
 		_apply_shooter_velocity()
+		_setup_falloff()
 		# De speler heeft alleen een Area2D (groep "player"), geen botsvorm op zijn lichaam.
 		area_entered.connect(_on_area_entered)
 		return
@@ -142,6 +143,56 @@ func _ready() -> void:
 	if Game.debug_range_multiplier:
 		weapon_range *= Game.debug_range_multiplier
 	_apply_shooter_velocity()
+	_setup_falloff()
+
+
+# ---------------------------------------------------------------- schade-afval (Daan, Brainstorm 12 dec)
+## De range-stat bepaalt hoe ver een kogel VOLLE schade doet. Daarna vliegt hij door, maar de schade
+## zakt: over damage_fall_of_range × bereik loopt hij af van 100% naar 0%. De kogel krimpt mee (op 20%
+## van zijn grootte is hij nog net te zien). Onder min_damage verdwijnt hij.
+## Kolom damage_fall_of_range op de wapenrij: leeg of 0 = geen afval (oud gedrag: weg aan het eind van
+## het bereik). Orb bomb, stuiterbal, plakbom, raket, mortier en golfkanon hebben geen afval (Daan).
+## world/bullet_settings, bijv. "min_damage:0.5/max_size:190":
+##   min_damage  onder deze schade verdwijnt een afvallende kogel
+##   max_size    grootste kogel in pixels (komeet ~126 px; Daan: ~150% daarvan). Groter wordt de kogel
+##               niet, de schade kan wel hoger.
+## Geldt voor de speler en voor vijanden (zelfde kolom van het wapen).
+const BULLET_DEFAULTS := {"min_damage": 0.5, "max_size": 190.0}
+static var _bullet_text: String = "-"
+static var _bullet_settings: Dictionary = {}
+var _fall: float = 0.0
+
+
+static func bullet_setting(key: String) -> float:
+	var text: String = Ssot.get_text("world", "bullet_settings", "")
+	if text != _bullet_text:
+		_bullet_text = text
+		_bullet_settings = BULLET_DEFAULTS.duplicate()
+		for part in text.split("/", false):
+			var kv: PackedStringArray = part.split(":", false)
+			if kv.size() == 2 and BULLET_DEFAULTS.has(kv[0].strip_edges()) and kv[1].strip_edges().is_valid_float():
+				_bullet_settings[kv[0].strip_edges()] = maxf(0.0, kv[1].strip_edges().to_float())
+	return float(_bullet_settings.get(key, BULLET_DEFAULTS.get(key, 0.0)))
+
+
+func _setup_falloff() -> void:
+	if weapon_id != "" and Ssot.has_row(weapon_id):
+		_fall = clampf(Ssot.get_number(weapon_id, "damage_fall_of_range", 0.0), 0.0, 20.0)
+	# Grootste kogel: de sprite op het scherm niet groter dan max_size pixels.
+	var sprite: Sprite2D = get_node_or_null("Sprite") as Sprite2D
+	if sprite != null and sprite.texture != null:
+		var shown: float = sprite.texture.get_height() * absf(sprite.scale.y) * absf(scale.y)
+		var cap: float = bullet_setting("max_size")
+		if cap > 0.0 and shown > cap:
+			scale *= cap / shown
+	_start_scale = absf(scale.x)
+
+
+## 1 binnen het bereik; daarna loopt het af naar 0 (alleen met damage_fall_of_range).
+func fall_factor() -> float:
+	if _fall <= 0.0 or traveled_distance <= weapon_range:
+		return 1.0
+	return clampf(1.0 - (traveled_distance - weapon_range) / maxf(1.0, weapon_range * _fall), 0.0, 1.0)
 
 
 # Vaart van de schutter erbij (als vector). De kogel draait mee naar de nieuwe richting en het bereik
@@ -273,6 +324,15 @@ func _physics_process(delta: float) -> void:
 	
 	# Bereik-controle: ruim de kogel op als zijn bereik op is (een explosieve kogel ontploft dan).
 	traveled_distance += move_amount
+	if _fall > 0.0:
+		# Afval: krimpen met de schade; weg als de schade te laag is.
+		var left: float = fall_factor()
+		if left < 1.0:
+			var k: float = _start_scale * maxf(0.2, left)
+			scale = Vector2(k, k)
+		if damage * left < bullet_setting("min_damage") or left <= 0.0:
+			queue_free()
+		return
 	if traveled_distance >= weapon_range:
 		# Plakbom (Daan, 12 dec): plakt alleen nog als hij iets raakt; aan het eind van zijn bereik
 		# gaat hij gewoon af, net als een orb bomb (vroeger bleef hij daar in de lucht hangen).
@@ -284,7 +344,40 @@ func _physics_process(delta: float) -> void:
 ## (keuze Claude: 1.15 = 15% groter per stuit; leeg of 1 = niet), hooguit BOUNCE_SIZE_CAP keer zo
 ## groot als bij het afvuren.
 const BOUNCE_SIZE_CAP := 3.0
-var _start_scale: float = 0.0
+## Clustermortier (Daan, Brainstorm 12 dec): bij de ontploffing (treffer of eind van het bereik)
+## cluster_count kleine kogels rondom, elk cluster_damage schade (kolommen op de wapenrij).
+var cluster_count: int = 0
+var cluster_damage: float = 0.0
+const CLUSTER_RANGE := 240.0
+const CLUSTER_SPEED := 520.0
+const CLUSTER_SIZE := 0.45
+
+
+func _spawn_cluster(center: Vector2) -> void:
+	if cluster_count <= 0 or cluster_damage <= 0.0 or scene_file_path == "":
+		return
+	var packed: PackedScene = load(scene_file_path) as PackedScene
+	var parent: Node = get_tree().current_scene
+	if packed == null or parent == null:
+		return
+	Sfx.play("cluster_split", center)
+	var turn: float = randf() * TAU
+	for i in cluster_count:
+		var bit = packed.instantiate()
+		bit.from_enemy = from_enemy
+		bit.shooter_faction = shooter_faction
+		bit.damage = cluster_damage
+		bit.damage_type = damage_type
+		bit.size_scale = CLUSTER_SIZE
+		bit.speed = CLUSTER_SPEED
+		bit.range_override = CLUSTER_RANGE
+		bit.global_position = center
+		bit.global_rotation = turn + TAU * float(i) / float(cluster_count)
+		bit.modulate = modulate
+		parent.call_deferred("add_child", bit)
+
+
+var _start_scale: float = 0.0  # grootte bij het afvuren (stuiterbal groeit, afval krimpt)
 
 
 func _grow_on_bounce() -> void:
@@ -319,7 +412,7 @@ func _on_area_entered(area: Area2D) -> void:
 			queue_free()
 			return
 	if player.has_method("take_damage"):
-		player.take_damage(DamageCalc.scaled(damage, damage_type, player))
+		player.take_damage(DamageCalc.scaled(damage * fall_factor(), damage_type, player))
 	if knockback_force > 0.0 and "velocity" in player:
 		player.velocity += transform.x.normalized() * knockback_force
 	_after_hit(player)
@@ -360,7 +453,7 @@ func _on_body_entered(body: Node2D) -> void:
 			DamageCalc.mark_attacker(body, shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
 			# Rood-/blauwverschuiving (7 dec): kogels van de speler doen meer schade ver weg of dichtbij.
 			var shift: float = 1.0 if from_enemy else CombatSkills.shift_factor(traveled_distance / maxf(weapon_range, 1.0))
-			body.take_damage(DamageCalc.scaled(damage * armor * shift, damage_type, body), true, impact_direction)
+			body.take_damage(DamageCalc.scaled(damage * armor * shift * fall_factor(), damage_type, body), true, impact_direction)
 			if damage_over_time > 0.0:
 				DamageOverTime.apply(body, damage_over_time, damage_over_time_seconds, damage_type,
 						shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
@@ -411,6 +504,7 @@ func _explode() -> void:
 		return
 	_exploded = true
 	var center: Vector2 = global_position
+	_spawn_cluster(center)
 	# Raket (projectiel met levens) eigen ontploffing, de rest (orb bomb, sticky) de kleine.
 	Sfx.play("rocket_explode" if projectile_health > 0.0 else "explosion_small", center)
 	var flash_script: Script = load("res://Entities/Effects/explosion_flash.gd")
@@ -498,7 +592,7 @@ static func _texture_for(type: String) -> Texture2D:
 func hit_damage() -> int:
 	if damage <= 0.0:
 		return 0
-	return maxi(1, roundi(damage))
+	return maxi(1, roundi(damage * fall_factor()))
 
 
 # --- ONTHOUDEN: de drie functies voor de groep "saveable" ---

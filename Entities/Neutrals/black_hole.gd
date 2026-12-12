@@ -52,6 +52,8 @@ const DEFAULT_CAPTURE := 4.0
 var _core_boost: float = DEFAULT_CORE_BOOST
 var _capture: float = DEFAULT_CAPTURE
 var strength_factor: float = 1.0
+## Tijdelijk gat (zwartgat-mijn, Daan 12 dec): verdwijnt na zoveel seconden. -1 = blijft.
+var lifetime: float = -1.0
 
 var _pull_radius: float = 900.0
 var _strength: float = 220.0
@@ -115,6 +117,11 @@ func _visual_reach() -> float:
 
 
 func _physics_process(delta: float) -> void:
+	if lifetime > 0.0:
+		lifetime -= delta
+		if lifetime <= 0.0:
+			queue_free()
+			return
 	if not is_inside_tree() or get_tree().paused or _strength <= 0.0:
 		return
 	var player: Node2D = Game.active_player

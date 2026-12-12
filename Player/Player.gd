@@ -71,6 +71,17 @@ var _shot_ammo_debt: float = 0.0
 const MIN_AIM_DISTANCE := 40.0
 ## Alleen als player_base geen base_accuracy heeft.
 const DEFAULT_ACCURACY := 0.25
+## EMP van een vijand (SpecialWeapons.emp_pulse, supermijn): schild leeg en laadt zo lang niet op.
+var _emp_left: float = 0.0
+
+
+func emp(seconds: float) -> void:
+	_emp_left = maxf(_emp_left, clampf(seconds, 0.0, 120.0))
+	if stats != null:
+		stats.current_shield = 0
+	Sfx.play_ui("shield_down")
+
+
 ## Loopt af na block_shield_regen (de ionenwolk roept dat elke frame aan). Alleen voor de HUD.
 var _shield_blocked_left: float = 0.0
 const SHIELD_BLOCK_SHOW := 0.15
@@ -424,7 +435,9 @@ func _regenerate(delta: float) -> void:
 	var god: bool = Game.debug_is_invincible
 
 	# Schild: na de wachttijd 'shield_regen_amount' per seconde, zolang er energie is.
-	if _shield_delay_left > 0.0:
+	if _emp_left > 0.0:
+		_emp_left -= delta  # EMP: schild uit en laadt niet op
+	elif _shield_delay_left > 0.0:
 		_shield_delay_left -= delta
 	elif ElementStatus.shock_active(self):
 		pass  # stroom: het schild laadt niet op zolang het effect loopt
@@ -616,6 +629,9 @@ func _load_weapon_stats(weapon_key: String) -> void:
 		"explosion_damage": w.explosion_damage,
 		"explosion_radius": w.explosion_radius,
 		"is_push": 1.0 if w.is_push else 0.0,
+		"special": w.special,
+		"cluster_count": w.cluster_count,
+		"cluster_damage": w.cluster_damage,
 		"is_spray": 1.0 if w.is_spray else 0.0,
 		"bullet_push": w.bullet_push,
 		"bullet_push_cooldown": w.bullet_push_cooldown,
@@ -665,6 +681,15 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 	var forward: Vector2 = global_transform.x * MUZZLE_FORWARD  # neus van het schip (met schaal)
 
 	# Golfkanon (weapon_type "push"): één waaier van duwkracht in plaats van kogels.
+	# EMP en mijnenlegger (Daan, 12 dec): geen kogels (SpecialWeapons).
+	var special: String = str(current_weapon_stats.get("special", ""))
+	if special == "emp":
+		SpecialWeapons.emp_pulse(self, str(Game.active_weapon_key),
+				float(current_weapon_stats.get("weapon_range", 600.0)) * range_mult, DamageCalc.PLAYER_SIDE)
+		bullets_to_spawn = 0
+	elif special == "mine":
+		SpecialWeapons.drop_mine(self, SsotWeapon.from_ssot(str(Game.active_weapon_key), true), DamageCalc.PLAYER_SIDE)
+		bullets_to_spawn = 0
 	var is_push: bool = float(current_weapon_stats.get("is_push", 0.0)) == 1.0
 	if is_push:
 		_fire_push_wave(dmg, speed_mult, range_mult, size_mult, float(overrides.get("bullet_push", 0.0)))
@@ -717,6 +742,8 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 		bullet.knockback_force = float(current_weapon_stats.get("knockback_force", 0.0))
 		bullet.explosion_damage = float(current_weapon_stats.get("explosion_damage", 0.0))
 		bullet.explosion_radius = float(current_weapon_stats.get("explosion_radius", 0.0))
+		bullet.cluster_count = int(current_weapon_stats.get("cluster_count", 0))
+		bullet.cluster_damage = float(current_weapon_stats.get("cluster_damage", 0.0)) * damage_mult
 		bullet.homing_turn = float(current_weapon_stats.get("homing_turn", 0.0))
 		bullet.bullet_shield = int(current_weapon_stats.get("bullet_shield", 0))
 		bullet.shield_break = float(current_weapon_stats.get("shield_break", 1.0))

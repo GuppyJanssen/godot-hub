@@ -105,6 +105,14 @@ static func fire(shooter: Node2D, weapon: SsotWeapon, target_pos: Vector2, muzzl
 	var aim: float = (target_pos - shooter.global_position).angle()
 	# Geluid (Claude, 6 dec): hetzelfde wapengeluid als de speler, maar lager (0.85x) en 4 dB zachter.
 	Sfx.play("shoot_" + weapon.id.trim_prefix("weapon_"), shooter.global_position, -4.0, 0.85)
+	# EMP en mijnenlegger (SpecialWeapons).
+	var side: String = str(shooter.get("faction")) if "faction" in shooter else ""
+	if weapon.special == "emp":
+		SpecialWeapons.emp_pulse(shooter, weapon.id, weapon.weapon_range, side)
+		return
+	if weapon.special == "mine":
+		SpecialWeapons.drop_mine(shooter, weapon, side)
+		return
 	# Golfkanon (weapon_type "push"): één duwgolf in plaats van kogels (PushWave).
 	if weapon.is_push:
 		var wave: PushWave = PushWave.new()
@@ -146,6 +154,8 @@ static func fire(shooter: Node2D, weapon: SsotWeapon, target_pos: Vector2, muzzl
 		bullet.explosion_damage = weapon.explosion_damage
 		bullet.explosion_radius = weapon.explosion_radius
 		bullet.projectile_health = weapon.projectile_health  # raket: af te schieten (Daan, 5 dec)
+		bullet.cluster_count = weapon.cluster_count
+		bullet.cluster_damage = weapon.cluster_damage
 		var spread: float = deg_to_rad(randf_range(-weapon.spread_degrees, weapon.spread_degrees))
 		bullet.global_rotation = aim + spread
 		bullet.global_position = shooter.global_position + Vector2.from_angle(aim) * muzzle_distance
