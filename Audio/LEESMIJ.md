@@ -77,6 +77,19 @@ Status: **P** = placeholder van Claude, **→ x** = nog geen bestand, gebruikt x
 | reload_done | Herladen klaar | P | ja (12 dec (20)) |
 | reload_perfect | Actief herladen: precies op tijd (meteen klaar) | P | ja (12 dec (20)) |
 | reload_fail | Actief herladen: mis gedrukt (duurt langer) | P | ja (12 dec (20)) |
+| emp_pulse | EMP-puls (wapen en EMP-mijn) | P | ja (12 dec (21)) |
+| mine_drop | Mijnenlegger legt een mijn | P | ja (12 dec (21)) |
+| cluster_split | Clustermortier valt uiteen | P | ja (12 dec (21)) |
+| mine_push | Duwmijn (strong/flash/homing/black_hole vallen terug op mine_explode) | P | ja (12 dec (21)) |
+| boss_throw | Hippie gooit blikje of joint | P | ja (12 dec (21)) |
+| boss_wheel_off | Wiel valt van de hippie-auto | P | ja (12 dec (21)) |
+| boss_get_out | Hippie stapt uit zijn auto | P | ja (12 dec (21)) |
+| boss_sleep | Hippie valt in slaap | P | ja (12 dec (21)) |
+| boss_death | Baas verslagen | P | ja (12 dec (21)) |
+| candy_shoot | Snoepjes-miniboss schiet | P | ja (12 dec (21)) |
+| candy_shout | "You get in the bowl!" | P | ja (12 dec (21)) |
+| skill_token | Skill token gebruikt | P | ja (12 dec (21)) |
+| phase_jump | Phasing-unit springt | P | ja (12 dec (21)) |
 
 Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 

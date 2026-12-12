@@ -766,5 +766,33 @@
  "Kies je piloot": {
   "nl": "Kies je piloot",
   "en": "Choose your pilot"
+ },
+ "Elke run kun je opnieuw kiezen.": {
+  "nl": "Elke run kun je opnieuw kiezen.",
+  "en": "You can choose again every run."
+ },
+ "You get in the bowl!": {
+  "nl": "You get in the bowl!",
+  "en": "You get in the bowl!"
+ },
+ "Gevarenzone: ": {
+  "nl": "Gevarenzone: ",
+  "en": "Hazard zone: "
+ },
+ "Deze skill kun je al gewoon kopen; je token blijft bewaard.": {
+  "nl": "Deze skill kun je al gewoon kopen; je token blijft bewaard.",
+  "en": "You can already buy this skill; your token is kept."
+ },
+ "Je hebt geen skill token. Ze vallen bij minibosses.": {
+  "nl": "Je hebt geen skill token. Ze vallen bij minibosses.",
+  "en": "You have no skill token. Minibosses drop them."
+ },
+ "Skill token gebruikt: deze skill is nu bereikbaar.": {
+  "nl": "Skill token gebruikt: deze skill is nu bereikbaar.",
+  "en": "Skill token used: this skill is now reachable."
+ },
+ "Skill token: druk T / △ om deze skill toch bereikbaar te maken (je hebt er %d).": {
+  "nl": "Skill token: druk T / △ om deze skill toch bereikbaar te maken (je hebt er %d).",
+  "en": "Skill token: press T / △ to make this skill reachable anyway (you have %d)."
  }
 }

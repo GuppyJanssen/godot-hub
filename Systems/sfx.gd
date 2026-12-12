@@ -74,6 +74,24 @@ const CATALOG := {
 	"energy_empty": {"vol": -8.0, "voices": 1, "gap": 0.25, "fallback": "ui_error"},
 	"ammo_empty": {"vol": -6.0, "voices": 1, "gap": 0.25, "fallback": "energy_empty"},  # wapen leeg en weg (7 dec (17))
 	"ammo_pickup": {"vol": -6.0, "voices": 2, "fallback": "item_pickup"},  # munitie erbij (dubbel wapen)
+	"emp_pulse": {"vol": -4.0, "voices": 2},           # EMP-puls (12 dec)
+	"mine_drop": {"vol": -8.0, "voices": 3},           # mijnenlegger legt een mijn
+	"cluster_split": {"vol": -6.0, "voices": 3, "fallback": "explosion_small"},  # clustermortier
+	"mine_strong": {"vol": -2.0, "voices": 3, "fallback": "mine_explode"},
+	"mine_push": {"vol": -4.0, "voices": 3, "fallback": "mine_explode"},
+	"mine_flash": {"vol": -4.0, "voices": 3, "fallback": "mine_explode"},
+	"mine_homing": {"vol": -4.0, "voices": 3, "fallback": "mine_explode"},
+	"mine_emp": {"vol": -4.0, "voices": 3, "fallback": "emp_pulse"},
+	"mine_black_hole": {"vol": -2.0, "voices": 2, "fallback": "mine_explode"},
+	"boss_throw": {"vol": -8.0, "voices": 4},          # hippie gooit blikje/joint
+	"boss_wheel_off": {"vol": -3.0, "voices": 2},      # wiel valt van de auto
+	"boss_get_out": {"vol": -3.0, "voices": 1},        # hippie stapt uit
+	"boss_sleep": {"vol": -6.0, "voices": 1},          # hippie valt in slaap
+	"boss_death": {"vol": 0.0, "voices": 1},           # baas verslagen
+	"candy_shoot": {"vol": -8.0, "voices": 3},         # snoepjes-miniboss schiet
+	"candy_shout": {"vol": -4.0, "voices": 1},         # "You get in the bowl!"
+	"skill_token": {"vol": -4.0, "voices": 1},         # skill token gebruikt
+	"phase_jump": {"vol": -10.0, "voices": 4},         # phasing-unit springt
 	"reload_start": {"vol": -8.0, "voices": 2},    # herladen begint (12 dec)
 	"reload_done": {"vol": -8.0, "voices": 2},     # herladen klaar
 	"reload_perfect": {"vol": -6.0, "voices": 1},  # actief herladen: precies op tijd
