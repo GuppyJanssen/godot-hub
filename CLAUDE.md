@@ -706,6 +706,14 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - Startwaarden-skills (skill_start_*) geven nu max levens/schild/energy (keuze Claude).
 - CSV-hash na ronde 24: 017914dd.
 
+## Toegevoegd op 12 december 2026 (25) (ronde 25)
+- **Element pas als de module er is** (Daan): `SpecialRooms.element_ready(element, ring)` = driehoek van de ring ≥ `ShopRoom.module_tier("damage_"+element)` (driehoek van de factie met dat element; geen factie = altijd). Geldt voor bijzondere kamers (base_damage_type of DEFAULT_ELEMENTS) en voor gevarenzones (radiation/heat/cold in `_place_zones`).
+- Modules beschermen ook tegen pulsar, zonnevlam en magnetar (`SpecialRooms.player_protected`).
+- **Vormen**: `Systems/blob_shape.gd` (BlobShape) voor zones (grillige vlek, `contains`/`outline`); zonegrootte = `IonCloud.max_radius()` × size_min..size_max (zone_settings). IonCloud is ovaal (`_squash`, `_turn`, `contains`), grootte 6-18.
+- **Wormhole** (`Systems/wormhole.gd`, `Entities/Neutrals/wormhole_portal.gd`): twee openingen per run-seed (andere driehoek; bij 1 driehoek andere ring), eenmalig (`RunState.extra["wormhole_used"]`). game_room: coming_from "wormhole" + meta wormhole_pos. F1-knop. Instellingen optioneel in rij neutral_wormhole (special_settings radius/min_distance).
+- **Factiekolommen**: Units H `max_shield_modifier`, AZ `behavior_scan_radius_modifier` (procent op de factie-rij; EnemyStats.value gebruikt ze vanzelf). SSoT JO en DV.
+- CSV-hash na ronde 25: 26ef9a3c (407 kolommen).
+
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).
 - Claude gebruikt de sheet zelf (alle tabbladen) in de ingebouwde browser; Godot kan hij niet starten, Daan test.
