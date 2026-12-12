@@ -73,6 +73,10 @@ Status: **P** = placeholder van Claude, **→ x** = nog geen bestand, gebruikt x
 | energy_empty | Reserve (schieten kost sinds 7 dec (17) geen energy meer) | → ui_error | ja |
 | ammo_empty | Wapen leeg: munitie op, het wapen verdwijnt | P | ja (7 dec (17)) |
 | ammo_pickup | Munitie erbij (hetzelfde wapen nog eens opgeraapt) | P | ja (7 dec (17)) |
+| reload_start | Herladen begint (vanzelf of met R / driehoekje) | P | ja (12 dec (20)) |
+| reload_done | Herladen klaar | P | ja (12 dec (20)) |
+| reload_perfect | Actief herladen: precies op tijd (meteen klaar) | P | ja (12 dec (20)) |
+| reload_fail | Actief herladen: mis gedrukt (duurt langer) | P | ja (12 dec (20)) |
 
 Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 

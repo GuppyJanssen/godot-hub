@@ -74,6 +74,10 @@ const CATALOG := {
 	"energy_empty": {"vol": -8.0, "voices": 1, "gap": 0.25, "fallback": "ui_error"},
 	"ammo_empty": {"vol": -6.0, "voices": 1, "gap": 0.25, "fallback": "energy_empty"},  # wapen leeg en weg (7 dec (17))
 	"ammo_pickup": {"vol": -6.0, "voices": 2, "fallback": "item_pickup"},  # munitie erbij (dubbel wapen)
+	"reload_start": {"vol": -8.0, "voices": 2},    # herladen begint (12 dec)
+	"reload_done": {"vol": -8.0, "voices": 2},     # herladen klaar
+	"reload_perfect": {"vol": -6.0, "voices": 1},  # actief herladen: precies op tijd
+	"reload_fail": {"vol": -8.0, "voices": 1},     # actief herladen: mis
 	# --- Speler ---
 	"player_hurt": {"vol": -3.0, "voices": 2, "gap": 0.08},
 	"player_shield_hit": {"vol": -5.0, "voices": 2, "gap": 0.08, "fallback": "hit_shield"},
