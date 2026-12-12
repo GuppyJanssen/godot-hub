@@ -93,6 +93,15 @@ Status: **P** = placeholder van Claude, **→ x** = nog geen bestand, gebruikt x
 | ice_block | Kou-unit legt een ijsblok neer | P | ja (12 dec (22)) |
 | ice_break | Ijsblok kapot geschoten | P | ja (12 dec (22)) |
 | pulsar_pulse | Pulsar-kamer: lage puls bij elke halve draai van de stralen | P | ja (12 dec (23)) |
+| special_pulsar | Pulsar-kamer binnenkomen | P | ja (12 dec (24)) |
+| special_magnetar | Magnetar-kamer: binnenkomen en elke 3 s een zacht brommen | P | ja (12 dec (24)) |
+| special_solar_flare | Kamer met rode reus binnenkomen | P | ja (12 dec (24)) |
+| special_ring_planet | Ringplaneet-kamer binnenkomen | P | ja (12 dec (24)) |
+| special_lagrange | Lagrangepunten: binnenkomen / loot op de punten | P | ja (12 dec (24)) |
+| special_supernova | Supernovarest binnenkomen | P | ja (12 dec (24)) |
+| special_dark_matter | Donkere materie binnenkomen | P | ja (12 dec (24)) |
+| flare_warning | Zonnevlam komt eraan (waarschuwing) | P | ja (12 dec (24)) |
+| flare_wave | Hittegolf van de zonnevlam | P | ja (12 dec (24)) |
 | victory (muziek) | Eindbaas verslagen (kort, geen loop); nu terugval op run_start | - | nee |
 
 Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.

@@ -95,6 +95,16 @@ const CATALOG := {
 	"ice_block": {"vol": -10.0, "voices": 4},          # kou-unit legt een ijsblok (ronde 22)
 	"ice_break": {"vol": -8.0, "voices": 4},           # ijsblok kapot
 	"pulsar_pulse": {"vol": -9.0, "voices": 2},        # pulsar: elke halve draai een puls (ronde 23)
+	# Bijzondere kamers (ronde 24): één geluid bij binnenkomen (magnetar ook elke 3 s zacht).
+	"special_pulsar": {"vol": -8.0, "voices": 1},
+	"special_magnetar": {"vol": -12.0, "voices": 1},
+	"special_solar_flare": {"vol": -8.0, "voices": 1},
+	"special_ring_planet": {"vol": -10.0, "voices": 1},
+	"special_lagrange": {"vol": -10.0, "voices": 2},
+	"special_supernova": {"vol": -10.0, "voices": 1},
+	"special_dark_matter": {"vol": -8.0, "voices": 1},
+	"flare_warning": {"vol": -6.0, "voices": 1},       # zonnevlam komt eraan
+	"flare_wave": {"vol": -5.0, "voices": 1},          # hittegolf rolt door de kamer
 	"reload_start": {"vol": -8.0, "voices": 2},    # herladen begint (12 dec)
 	"reload_done": {"vol": -8.0, "voices": 2},     # herladen klaar
 	"reload_perfect": {"vol": -6.0, "voices": 1},  # actief herladen: precies op tijd

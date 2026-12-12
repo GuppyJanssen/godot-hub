@@ -1,0 +1,202 @@
+class_name SpecialRooms
+## SpecialRooms – bijzondere kamers (plan 29 nov, besloten; Daan 12 dec: "bouw alle speciale kamers").
+## Hoogstens één bijzondere soort per kamer, vast per seed:
+##   pulsar       neutronenster met rondvegende stralen (Pulsar)
+##   magnetar     trekt metal-loot en mech-units aan, verstoort je schild (Magnetar)
+##   solar_flare  rode reus aan de rand: waarschuwing, dan een hittegolf; schuil achter asteroïden (SolarFlare)
+##   ring_planet  grote planeet met ringen van asteroïden; de gaten tussen de ringen zijn veilige gangen
+##   lagrange     grote massa; loot drijft naar vijf stabiele punten (LagrangeMass)
+##   supernova    supernovarest: overal een beetje straling, rijk aan crystal (SupernovaRemnant)
+##   dark_matter  onzichtbare zwaartekrachtputten die kogels afbuigen (DarkMatter)
+##
+## SSoT: één rij per soort, entry_id "neutral_<soort>" (data_type neutral):
+##   neutral_room_chance, neutral_min_ring   kans per kamer en vanaf welke ring
+##   base_damage, base_damage_type           schade (waar de soort schade doet)
+##   special_settings                        de rest, "sleutel:waarde/..." (zie het script van de soort)
+## Alle getallen zijn keuze Claude, nog bekijken.
+##
+## Ontwikkelaarsnotities:
+## - Eén worp per soort in vaste volgorde (KINDS) met één rng: de eerste die valt wint. Zo blijft het
+##   antwoord gelijk bij elk bezoek en voor F1 (rooms_of).
+## - Niet op de polen, niet in veilige kamers (winkel, engelenplaneet, snoepjeskamer), niet in de boss room.
+## - Asteroïden en loot die bij een soort horen komen alleen bij het EERSTE bezoek (daarna bewaart de
+##   kamer ze zelf, net als gewone asteroïden). De ster/planeet zelf komt elke keer uit de seed.
+## - Elke soort krijgt een zachte kleurtint over de kamer (RoomTint) als placeholder-achtergrond, tot
+##   Maik een echte achtergrond maakt.
+
+const KINDS := ["pulsar", "magnetar", "solar_flare", "ring_planet", "lagrange", "supernova", "dark_matter"]
+const SEED := 7010
+const TINTS := {
+	"pulsar": Color(0.55, 0.7, 1.0, 0.06), "magnetar": Color(0.7, 0.4, 1.0, 0.07),
+	"solar_flare": Color(1.0, 0.35, 0.2, 0.07), "ring_planet": Color(0.9, 0.8, 0.55, 0.05),
+	"lagrange": Color(0.5, 1.0, 0.8, 0.05), "supernova": Color(0.6, 1.0, 0.4, 0.08),
+	"dark_matter": Color(0.25, 0.15, 0.4, 0.1),
+}
+
+
+static func row(kind: String) -> String:
+	return "neutral_" + kind
+
+
+## Welke bijzondere soort heeft deze kamer? "" = geen.
+static func kind_at(ring: int, room: int) -> String:
+	var last: int = LevelManager.LAYER_WIDTHS.size() - 1
+	if ring <= 0 or ring >= last or NeutralPopulator.is_safe_room(ring, room):
+		return ""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RunState.room_seed(ring, room, SEED)
+	for kind in KINDS:
+		var roll: float = rng.randf()  # altijd werpen: de volgorde van worpen blijft zo vast
+		if not Ssot.has_row(row(kind)) or ring < roundi(Ssot.get_number(row(kind), "neutral_min_ring", 1.0)):
+			continue
+		if roll < clampf(Ssot.get_number(row(kind), "neutral_room_chance", 0.0), 0.0, 1.0):
+			return kind
+	return ""
+
+
+## Alle kamers met deze soort (F1).
+static func rooms_of(kind: String) -> Array:
+	var out: Array = []
+	for ring in LevelManager.LAYER_WIDTHS.size():
+		for room in LevelManager.LAYER_WIDTHS[ring]:
+			if kind_at(ring, room) == kind:
+				out.append(Vector2i(ring, room))
+	return out
+
+
+## Een getal uit special_settings van deze soort, begrensd tussen lo en hi.
+static func setting(kind: String, key: String, fallback: float, lo: float, hi: float) -> float:
+	var value: float = fallback
+	for part in Ssot.get_text(row(kind), "special_settings", "").split("/", false):
+		var kv: PackedStringArray = part.split(":", false)
+		if kv.size() == 2 and kv[0].strip_edges() == key and kv[1].strip_edges().is_valid_float():
+			value = kv[1].strip_edges().to_float()
+	return clampf(value, lo, hi)
+
+
+static func damage(kind: String, fallback: float) -> float:
+	return clampf(Ssot.get_number(row(kind), "base_damage", fallback), 0.0, 10000.0)
+
+
+static func damage_type(kind: String, fallback: String) -> String:
+	var t: String = Ssot.get_text(row(kind), "base_damage_type", "").strip_edges()
+	return t if t != "" else fallback
+
+
+## Zet de bijzondere soort van deze kamer neer. first_visit: asteroïden/loot die erbij horen.
+static func place(parent: Node, ring: int, room: int, first_visit: bool) -> void:
+	var kind: String = kind_at(ring, room)
+	if kind == "" or parent == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RunState.room_seed(ring, room, SEED + 100)
+	var room_size: Vector2 = RoomBounds.size()
+	var inner := Rect2(room_size * 0.3, room_size * 0.4)  # middengebied, zodat alles in beeld past
+	var spot := Vector2(rng.randf_range(inner.position.x, inner.end.x), rng.randf_range(inner.position.y, inner.end.y))
+	var tint := RoomTint.new()
+	tint.color = TINTS.get(kind, Color(1, 1, 1, 0.04))
+	parent.add_child(tint)
+	var node: Node2D = null
+	match kind:
+		"pulsar":
+			var p := Pulsar.new()
+			p.start_angle = rng.randf() * TAU
+			node = p
+		"magnetar":
+			node = Magnetar.new()
+		"solar_flare":
+			var f := SolarFlare.new()
+			f.side = rng.randi_range(0, 3)
+			node = f
+			spot = f.star_position(room_size)
+			if first_visit:
+				_scatter_asteroids(parent, rng, roundi(setting(kind, "shelters", 12.0, 0.0, 60.0)), 2.0, 3.5)
+		"ring_planet":
+			spot = RoomBounds.center()
+			node = RingPlanet.new()
+			if first_visit:
+				_ring_asteroids(parent, rng, spot)
+		"lagrange":
+			spot = RoomBounds.center()
+			var l := LagrangeMass.new()
+			l.start_angle = rng.randf() * TAU
+			node = l
+		"supernova":
+			spot = RoomBounds.center()
+			node = SupernovaRemnant.new()
+		"dark_matter":
+			var d := DarkMatter.new()
+			d.seed_value = rng.randi()
+			node = d
+	if node == null:
+		return
+	node.position = spot
+	parent.add_child(node)
+	Sfx.play("special_" + kind, spot)
+	if first_visit and node.has_method("first_visit_loot"):
+		node.call_deferred("first_visit_loot")
+
+
+## Losse grote asteroïden (schuilplekken bij de zonnevlam).
+static func _scatter_asteroids(parent: Node, rng: RandomNumberGenerator, count: int, size_min: float, size_max: float) -> void:
+	var area: Rect2 = NeutralPopulator._area()
+	for i in count:
+		var at := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+		NeutralPopulator._spawn_body(parent, "asteroid", rng.randf_range(size_min, size_max), "special_ast_%d" % i, at, Vector2.ZERO, rng.randi(), {})
+
+
+## Ringplaneet: ringen van asteroïden rond de planeet, met een gang ertussen.
+## special_settings: rings (aantal), ring_start (straal van de eerste ring), ring_gap (gang tussen ringen),
+## ring_spacing (afstand tussen asteroïden in een ring).
+static func _ring_asteroids(parent: Node, rng: RandomNumberGenerator, center: Vector2) -> void:
+	var rings: int = roundi(setting("ring_planet", "rings", 3.0, 1.0, 6.0))
+	var start: float = setting("ring_planet", "ring_start", 800.0, 300.0, 3000.0)
+	var gap: float = setting("ring_planet", "ring_gap", 380.0, 120.0, 2000.0)
+	var spacing: float = setting("ring_planet", "ring_spacing", 95.0, 40.0, 600.0)
+	var area: Rect2 = NeutralPopulator._area()
+	var index: int = 0
+	for r in rings:
+		var radius: float = start + r * gap
+		var steps: int = mini(400, maxi(8, roundi(TAU * radius / spacing)))
+		for s in steps:
+			var angle: float = TAU * s / steps + rng.randf_range(-0.02, 0.02)
+			var at: Vector2 = center + Vector2.from_angle(angle) * (radius + rng.randf_range(-35.0, 35.0))
+			if not area.has_point(at):
+				continue  # ring loopt buiten de kamer: dat stuk weglaten
+			NeutralPopulator._spawn_body(parent, "asteroid", rng.randf_range(0.8, 1.6), "ring_ast_%d" % index, at, Vector2.ZERO, rng.randi(), {})
+			index += 1
+
+
+## Hulpfunctie voor de soorten: zit een asteroïde (of wrak) tussen 'from' en 'to'? Geeft die asteroïde terug
+## (de dichtste bij 'from'), of null.
+static func blocker_between(tree: SceneTree, from: Vector2, to: Vector2) -> Node2D:
+	var best: Node2D = null
+	var best_t: float = INF
+	var seg: Vector2 = to - from
+	var seg_len: float = seg.length()
+	if seg_len < 1.0:
+		return null
+	var dir: Vector2 = seg / seg_len
+	for node in tree.get_nodes_in_group("neutrals"):
+		if not node is NeutralBody or not is_instance_valid(node):
+			continue
+		var body: NeutralBody = node
+		if body.kind == "comet":
+			continue
+		var r: float = NeutralBody.BASE_RADIUS * body.size
+		var rel: Vector2 = body.global_position - from
+		var along: float = rel.dot(dir)
+		if along < 0.0 or along > seg_len:
+			continue
+		if absf(rel.cross(dir)) <= r and along < best_t:
+			best_t = along
+			best = body
+	return best
+
+
+## Beschermt een actieve module van dit element de speler? (zoals bij gevarenzones)
+static func player_protected(element: String) -> bool:
+	for slot in RunState.MODULE_SLOT_COUNT:
+		if RunState.module_active(slot) and ShipModules.element_of(str(RunState.module_slots[slot])) == element:
+			return true
+	return false

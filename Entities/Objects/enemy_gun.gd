@@ -43,12 +43,22 @@ static func pick_weapon(faction: String, unit_type: String = "") -> String:
 	return "" if pool.is_empty() else pool[randi() % pool.size()]
 
 
+## Factor op de FACTIE-rij (tabblad Units; balans per factie, ronde 24): vermenigvuldigt de waarde van de
+## unit. Leeg = 1. Bijv. Pyre weapon_reload_factor 0.75 = alle Pyre-units herladen 25% sneller.
+## Geldt niet voor weapon_fire_interval (seconden per unit): die is precies wat er staat.
+static func faction_factor(faction: String, column: String) -> float:
+	var row: String = EnemyStats.faction_row(faction)
+	if faction == "" or not Ssot.has_value(row, column):
+		return 1.0
+	return clampf(Ssot.get_number(row, column, 1.0), 0.05, 20.0)
+
+
 ## Seconden tussen twee schoten van deze vijand met dit wapen.
 static func fire_interval(weapon: SsotWeapon, faction: String, unit_type: String) -> float:
 	var own: float = EnemyStats.value(faction, unit_type, "weapon_fire_interval", 0.0)
 	if own > 0.0:
 		return clampf(own, 0.05, 60.0)
-	var factor: float = EnemyStats.value(faction, unit_type, "weapon_fire_interval_factor", DEFAULT_FIRE_FACTOR)
+	var factor: float = EnemyStats.value(faction, unit_type, "weapon_fire_interval_factor", DEFAULT_FIRE_FACTOR) * faction_factor(faction, "weapon_fire_interval_factor")
 	return maxf(0.05, weapon.fire_interval * maxf(factor, 0.1))
 
 
@@ -92,13 +102,13 @@ static func in_fire_cone(rotation: float, to_target: Vector2) -> bool:
 static func clip_size(weapon: SsotWeapon, faction: String, unit_type: String) -> int:
 	if weapon.clip_size <= 0:
 		return 0
-	var factor: float = clampf(EnemyStats.value(faction, unit_type, "weapon_clip_factor", 1.0), 0.05, 20.0)
+	var factor: float = clampf(EnemyStats.value(faction, unit_type, "weapon_clip_factor", 1.0) * faction_factor(faction, "weapon_clip_factor"), 0.05, 20.0)
 	return maxi(1, roundi(weapon.clip_size * factor))
 
 
 ## Herlaadtijd van een vijand: die van het wapen × weapon_reload_factor van het type (Units).
 static func reload_time(weapon: SsotWeapon, faction: String, unit_type: String) -> float:
-	var factor: float = EnemyStats.value(faction, unit_type, "weapon_reload_factor", 1.0)
+	var factor: float = EnemyStats.value(faction, unit_type, "weapon_reload_factor", 1.0) * faction_factor(faction, "weapon_reload_factor")
 	return clampf(weapon.reload_time * clampf(factor, 0.05, 20.0), 0.0, 60.0)
 
 

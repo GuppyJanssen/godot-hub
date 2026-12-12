@@ -403,7 +403,13 @@ func _add_special_rooms() -> void:
 		["Engelenplaneet (%d)" % SanctuaryRoom.list().size(), _go_to_sanctuary],
 		["Boss room", _jump_to.bind(boss_ring, 0, false, false)],
 		["Snoepjeskamer (%d)" % CandyRoom.list().size(), _go_to_candy],
-		["Pulsar-kamer (%d)" % NeutralPopulator.pulsar_rooms().size(), _go_to_pulsar],
+		["Pulsar (%d)" % SpecialRooms.rooms_of("pulsar").size(), _go_to_special.bind("pulsar")],
+		["Magnetar (%d)" % SpecialRooms.rooms_of("magnetar").size(), _go_to_special.bind("magnetar")],
+		["Zonnevlam (%d)" % SpecialRooms.rooms_of("solar_flare").size(), _go_to_special.bind("solar_flare")],
+		["Ringplaneet (%d)" % SpecialRooms.rooms_of("ring_planet").size(), _go_to_special.bind("ring_planet")],
+		["Lagrangepunten (%d)" % SpecialRooms.rooms_of("lagrange").size(), _go_to_special.bind("lagrange")],
+		["Supernovarest (%d)" % SpecialRooms.rooms_of("supernova").size(), _go_to_special.bind("supernova")],
+		["Donkere materie (%d)" % SpecialRooms.rooms_of("dark_matter").size(), _go_to_special.bind("dark_matter")],
 		["Testkamer (God Mode)", _jump_to.bind(0, 0, true, false)],
 		["Imperial Arena (God Mode)", _jump_to.bind(0, 0, true, true)],
 		["Planeetteksten opnieuw", _reset_planet_texts],
@@ -451,9 +457,9 @@ func _go_to_candy() -> void:
 	_jump_to(target.x, target.y, false, false)
 
 
-## Naar de eerste kamer met een pulsar (ronde 23).
-func _go_to_pulsar() -> void:
-	var spots: Array = NeutralPopulator.pulsar_rooms()
+## Naar de eerste kamer met deze bijzondere soort (SpecialRooms, ronde 23-24).
+func _go_to_special(kind: String) -> void:
+	var spots: Array = SpecialRooms.rooms_of(kind)
 	if spots.is_empty():
 		return
 	spots.sort()
