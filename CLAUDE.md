@@ -690,6 +690,15 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - **Balans per factie**: tabel bij Open punten 10, voorstellen keuze Claude; na invullen naar Units.
 - CSV-hash na ronde 22: e8d908d3.
 
+## Toegevoegd op 12 december 2026 (23) (ronde 23)
+- **Skill token**: geen gouden lijn meer na gebruik (Daan). Token is op, ook als je niets koopt; `_expire_tokens` haalt de tak bij level 0 weg.
+- **Vuursnelheid per unit**: Units kolom AH `weapon_fire_interval` (seconden tussen schoten, voor elk wapen uit de pool) → SSoT kolom MK (formule). `EnemyGun.fire_interval` gebruikt hem als > 0, anders base_fire_rate × weapon_fire_interval_factor.
+- **Max per piloot**: Player-tab "Max per piloot" (sleutels `pilot_<naam>_max_health/_shield/_energy`) → SSoT max_* op de character-rijen (formule). `Player._max_stat` gebruikt die als basis (`StatCalc.player_value_from`); bij de start krijg je ook wat skills/piloot bovenop de basis doen (`_above_base`).
+- **Nooit een lege kamer**: `NeutralPopulator._filler` kiest asteroids/zone/wild (SSoT world `room_filler`) als geen enkele kansworp valt; `_rolls` herhaalt de eerste randf() van elke soort.
+- **Pulsar** (`Entities/Neutrals/pulsar.gd`, rij neutral_pulsar, special_settings period/width/beams/tick): stralen vegen rond, stralingsschade; F1-knop "Pulsar-kamer"; telt als vulling.
+- Warnings weg: ongebruikte variabelen in single_use_items, weapon_pickup, faction_war.
+- CSV-hash na ronde 23: 029cdae8 (405 kolommen).
+
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).
 - Claude gebruikt de sheet zelf (alle tabbladen) in de ingebouwde browser; Godot kan hij niet starten, Daan test.
