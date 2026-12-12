@@ -699,6 +699,13 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - Warnings weg: ongebruikte variabelen in single_use_items, weapon_pickup, faction_war.
 - CSV-hash na ronde 23: 029cdae8 (405 kolommen).
 
+## Toegevoegd op 12 december 2026 (24) (ronde 24)
+- **Bijzondere kamers** (`Systems/special_rooms.gd`, class SpecialRooms): hoogstens één soort per kamer, vaste worp per soort in volgorde KINDS (pulsar, magnetar, solar_flare, ring_planet, lagrange, supernova, dark_matter). SSoT-rijen `neutral_<soort>` (neutral_room_chance, neutral_min_ring, base_damage(_type), loot_drop_type, special_settings). `SpecialRooms.place` vanuit NeutralPopulator.populate; asteroïden/loot alleen bij het eerste bezoek. Kleurtint als placeholder-achtergrond (RoomTint). F1 > Speciale kamers: één knop per soort (`_go_to_special`).
+- Scripts in `Entities/Neutrals/`: pulsar.gd (asteroïden houden de straal tegen en slijten), magnetar.gd, solar_flare.gd, ring_planet.gd, lagrange_mass.gd, supernova_remnant.gd, dark_matter.gd, room_tint.gd. Hulp: `SpecialRooms.blocker_between` (schuilen achter asteroïden), `player_protected` (module van hetzelfde element).
+- **Factiefactoren wapens**: `EnemyGun.faction_factor` vermenigvuldigt weapon_fire_interval_factor / weapon_reload_factor / weapon_clip_factor met de waarde op de factie-rij (Units AE/AF/AG). Niet voor weapon_fire_interval (seconden per unit).
+- Startwaarden-skills (skill_start_*) geven nu max levens/schild/energy (keuze Claude).
+- CSV-hash na ronde 24: 017914dd.
+
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).
 - Claude gebruikt de sheet zelf (alle tabbladen) in de ingebouwde browser; Godot kan hij niet starten, Daan test.
