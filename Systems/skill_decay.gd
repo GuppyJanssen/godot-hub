@@ -116,7 +116,12 @@ static func apply(levels: Dictionary, seconds: float, extra_multiplier: float = 
 ## Na de run (dood, opgeven, nieuwe run): de skills in de save lopen terug met de speeltijd van
 ## de run. Op Normal gebeurt dat alleen nu; op Hard liep het tijdens de run al (in Mods) en wordt het
 ## hier vastgelegd. Op Easy gebeurt niets. Geeft true terug als er iets veranderd is.
+## Hoeveel skillpunten er bij het laatste persist_after_run samen terugliepen (death screen, 12 dec).
+static var last_lost: float = 0.0
+
+
 static func persist_after_run(seconds: float, difficulty: int) -> bool:
+	last_lost = 0.0
 	if seconds <= 0.0:
 		return false
 	var skills_decay: bool = decays_after_run(difficulty) or decays_during_run(difficulty)
@@ -146,6 +151,7 @@ static func persist_after_run(seconds: float, difficulty: int) -> bool:
 		return false
 	var decayed: Dictionary = apply(levels, seconds, 1.0, kept, carry)
 	for skill_id in decayed:
+		last_lost += maxf(0.0, float(levels.get(skill_id, 0.0)) - float(decayed[skill_id]))
 		# Kommagetal bewaren (3 decimalen), anders gaat een half level verval verloren.
 		meta.skills_data[skill_id]["level"] = snappedf(decayed[skill_id], 0.001)
 	# Het keepium is gebruikt: de slots zijn weer leeg. Auto-vullen: meteen opnieuw, als het past.

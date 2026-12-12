@@ -794,5 +794,21 @@
  "Skill token: druk T / △ om deze skill toch bereikbaar te maken (je hebt er %d).": {
   "nl": "Skill token: druk T / △ om deze skill toch bereikbaar te maken (je hebt er %d).",
   "en": "Skill token: press T / △ to make this skill reachable anyway (you have %d)."
+ },
+ "Gedood door: %s": {
+  "nl": "Gedood door: %s",
+  "en": "Killed by: %s"
+ },
+ "Teruggelopen skillpunten: %d": {
+  "nl": "Teruggelopen skillpunten: %d",
+  "en": "Skill points lost: %d"
+ },
+ "de ruimte zelf (mijn, gat, zone of botsing)": {
+  "nl": "de ruimte zelf (mijn, gat, zone of botsing)",
+  "en": "space itself (mine, hole, zone or crash)"
+ },
+ "een baas": {
+  "nl": "een baas",
+  "en": "a boss"
  }
 }

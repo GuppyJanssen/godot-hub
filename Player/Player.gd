@@ -1082,6 +1082,31 @@ func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2
 	return false
 
 
+## Waardoor ging je dood? (Death screen, Daan 12 dec; keuze Claude: de dichtstbijzijnde vijand of baas
+## binnen DEATH_CAUSE_REACH, anders "de ruimte zelf": een mijn, gat, zone of botsing.)
+const DEATH_CAUSE_REACH := 900.0
+
+
+func _death_cause() -> String:
+	var best: Node2D = null
+	var best_d: float = DEATH_CAUSE_REACH
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if node is Node2D and is_instance_valid(node) and not node.is_in_group("player_allies"):
+			var d: float = global_position.distance_to((node as Node2D).global_position)
+			if d < best_d:
+				best_d = d
+				best = node
+	if best == null:
+		return tr("de ruimte zelf (mijn, gat, zone of botsing)")
+	if best is BossBody:
+		return Ssot.get_text(str(best.row), "ingame_name", tr("een baas"))
+	var faction: String = str(best.get("faction"))
+	var unit: String = str(best.get("unit_type"))
+	var faction_name: String = Ssot.get_text(EnemyStats.faction_row(faction), "ingame_name", faction)
+	var unit_name: String = Ssot.get_text(EnemyStats.enemy_row(faction, unit), "ingame_name", "")
+	return unit_name if unit_name != "" else "%s %s" % [faction_name, unit]
+
+
 func _die() -> void:
 	_dead = true
 	Sfx.play("player_death", global_position)
@@ -1091,6 +1116,7 @@ func _die() -> void:
 		"loot": RunState.loot.duplicate(),
 		"difficulty": RunState.difficulty,
 		"ring": LevelManager.current_layer if is_instance_valid(LevelManager) else 0,
+		"cause": _death_cause(),
 	})
 	LootResources.bank_run_loot()
 	Game.should_load_run = false

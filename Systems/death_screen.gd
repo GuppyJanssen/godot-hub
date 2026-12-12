@@ -54,6 +54,9 @@ func _build_ui() -> void:
 	box.add_child(title)
 	box.add_child(_label(_stats_text(), 22, Color(0.85, 0.85, 0.9)))
 	box.add_child(_label(_loot_text(), 20, Color(0.75, 0.9, 0.75)))
+	# Samenvatting (Daan 12 dec): waardoor je doodging en hoeveel skillpunten er terugliepen.
+	box.add_child(_label(tr("Gedood door: %s") % str(_summary.get("cause", "?")).left(80), 20, Color(1.0, 0.7, 0.6)))
+	box.add_child(_label(tr("Teruggelopen skillpunten: %d") % roundi(SkillDecay.last_lost), 20, Color(0.85, 0.8, 1.0)))
 
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 16)
