@@ -81,9 +81,13 @@ static func in_fire_cone(rotation: float, to_target: Vector2) -> bool:
 	return absf(angle_difference(rotation, to_target.angle())) <= cone
 
 
-## Magazijn van een vijand: hetzelfde als van het wapen. 0 = geen magazijn.
-static func clip_size(weapon: SsotWeapon, _faction: String, _unit_type: String) -> int:
-	return maxi(0, weapon.clip_size)
+## Magazijn van een vijand: het magazijn van het wapen keer weapon_clip_factor van de unit (tabblad Units;
+## Daan 12 dec: bijv. Luminance heavy 0.8 = 80% van het gewone magazijn). Leeg = 1. 0 = geen magazijn.
+static func clip_size(weapon: SsotWeapon, faction: String, unit_type: String) -> int:
+	if weapon.clip_size <= 0:
+		return 0
+	var factor: float = clampf(EnemyStats.value(faction, unit_type, "weapon_clip_factor", 1.0), 0.05, 20.0)
+	return maxi(1, roundi(weapon.clip_size * factor))
 
 
 ## Herlaadtijd van een vijand: die van het wapen × weapon_reload_factor van het type (Units).

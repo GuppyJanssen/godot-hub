@@ -468,7 +468,7 @@ func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 	_fire_cooldown = EnemyGun.fire_interval(gun, stat_faction, unit_type)
 	EnemyGun.fire(self, gun, target.global_position, body_radius + 8.0)
 	# Magazijn (Daan, 12 dec): ook vijanden moeten herladen. Hun magazijn en herlaadtijd komen van het
-	# wapen; de herlaadtijd keer weapon_reload_factor van het type (tabblad Units).
+	# wapen, keer weapon_clip_factor en weapon_reload_factor van de unit (tabblad Units).
 	var clip: int = EnemyGun.clip_size(gun, stat_faction, unit_type)
 	if clip > 0:
 		var used: int = int(_gun_shots.get(gun.id, 0)) + 1
