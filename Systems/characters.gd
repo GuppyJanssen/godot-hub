@@ -7,7 +7,7 @@ class_name Characters
 ##   description     korte uitleg in het keuzemenu
 ##   base_<stat> / <stat>_modifier   startbuffs, net als een skill op level 1 (zie SkillEffects).
 ##                   Bijvoorbeeld fire_rate_modifier -0.1 = 10% sneller schieten.
-##   start_weapon    wapen dat je bij elke run extra krijgt (eerste lege vak), met oneindige kogels.
+##   weapon_id       startwapen: dat krijg je bij elke run extra (eerste lege vak), met oneindige kogels.
 ## Buffs en wapens zijn "keuze Claude, nog bekijken".
 ##
 ## Ontwikkelaarsnotities:
@@ -18,6 +18,8 @@ class_name Characters
 
 const DATA_TYPE := "character"
 const SOURCE_PREFIX := "character:"
+## Startwapen: de bestaande kolom weapon_id (bij skills: voor welk wapen de skill geldt).
+const WEAPON_COLUMN := "weapon_id"
 
 
 ## Alle personages uit de SSoT, in de volgorde van de sheet.
@@ -33,7 +35,7 @@ static func is_valid(character_id: String) -> bool:
 static func start_weapon(character_id: String) -> String:
 	if not is_valid(character_id):
 		return ""
-	var weapon: String = Ssot.get_text(character_id, "start_weapon", "").strip_edges()
+	var weapon: String = Ssot.get_text(character_id, WEAPON_COLUMN, "").strip_edges()
 	if weapon == "" or not Ssot.has_row(weapon):
 		if weapon != "":
 			push_warning("Characters: start_weapon '%s' van %s staat niet in de SSoT." % [weapon, character_id])

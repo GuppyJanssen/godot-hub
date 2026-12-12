@@ -426,7 +426,7 @@ func _update_rank_badge() -> void:
 # het doel ziet en het binnen bereik is.
 ## Markering (Daan, 12 dec): ziet een unit met ogen de speler, dan is de speler "gemarkeerd" voor die
 ## factie. Zolang de markering vers is, vliegen de blinde spores van die factie recht op de speler af.
-## world/mark_forget_time seconden nadat niemand van de factie je nog ziet, vergeten ze je (keuze
+## world/enemy_behavior_settings mark_forget seconden nadat niemand van de factie je nog ziet, vergeten ze je (keuze
 ## Claude: 3). Per factie: tijdstip (msec) van de laatste keer gezien. Static = gedeeld door alle units.
 static var _marks: Dictionary = {}
 
@@ -434,7 +434,7 @@ static var _marks: Dictionary = {}
 static func is_marked(for_faction: String) -> bool:
 	if not _marks.has(for_faction):
 		return false
-	var forget_ms: float = clampf(Ssot.get_number("world", "mark_forget_time", 3.0), 0.5, 60.0) * 1000.0
+	var forget_ms: float = clampf(EnemyGun.behavior("mark_forget"), 0.5, 60.0) * 1000.0
 	return Time.get_ticks_msec() - int(_marks[for_faction]) <= forget_ms
 
 
@@ -468,7 +468,7 @@ func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 	_fire_cooldown = EnemyGun.fire_interval(gun, stat_faction, unit_type)
 	EnemyGun.fire(self, gun, target.global_position, body_radius + 8.0)
 	# Magazijn (Daan, 12 dec): ook vijanden moeten herladen. Hun magazijn en herlaadtijd komen van het
-	# wapen, keer weapon_clip_factor / weapon_reload_factor van het type (tabblad Units).
+	# wapen; de herlaadtijd keer weapon_reload_factor van het type (tabblad Units).
 	var clip: int = EnemyGun.clip_size(gun, stat_faction, unit_type)
 	if clip > 0:
 		var used: int = int(_gun_shots.get(gun.id, 0)) + 1
@@ -1374,7 +1374,7 @@ func _update_skittish(player: Node2D, delta: float) -> bool:
 
 
 ## Kudde (Daan, 12 dec): een schuwe unit volgt de dichtstbijzijnde GROTERE schuwe unit van zijn eigen
-## factie binnen world/herd_radius (keuze Claude: 600). Zo blijven de kleintjes (light) bij de grote
+## factie binnen herd_radius uit world/enemy_behavior_settings (keuze Claude: 600). Zo blijven de kleintjes (light) bij de grote
 ## aaseter (medium). Wie het grootst is, heeft geen leider. HERD_KEEP: dichterbij dan dit hoeft hij
 ## niet te volgen; HERD_PULL: hoe sterk de kudde trekt tijdens het vluchten (gedrag, geen balans).
 const HERD_KEEP := 140.0
@@ -1383,7 +1383,7 @@ var _herd_leader: Node2D = null
 
 
 func _find_herd_leader() -> Node2D:
-	var radius: float = clampf(Ssot.get_number("world", "herd_radius", 600.0), 0.0, 3000.0)
+	var radius: float = clampf(EnemyGun.behavior("herd_radius"), 0.0, 3000.0)
 	var best: Node2D = null
 	var best_d: float = radius
 	for node in get_tree().get_nodes_in_group("enemies"):

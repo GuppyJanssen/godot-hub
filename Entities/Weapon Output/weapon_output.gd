@@ -280,19 +280,19 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 
-## Stuiterbal (Daan, 12 dec): wordt bij elke stuit groter, als hij ook sterker wordt
-## (bounce_damage_multiplier > 1). world/bounce_size_growth per stuit (keuze Claude: 1.15), hooguit
-## BOUNCE_SIZE_CAP keer zo groot als bij het afvuren.
+## Stuiterbal (Daan, 12 dec): wordt bij elke stuit groter. Kolom bounce_size_growth van het wapen
+## (keuze Claude: 1.15 = 15% groter per stuit; leeg of 1 = niet), hooguit BOUNCE_SIZE_CAP keer zo
+## groot als bij het afvuren.
 const BOUNCE_SIZE_CAP := 3.0
 var _start_scale: float = 0.0
 
 
 func _grow_on_bounce() -> void:
-	if bounce_damage_multiplier <= 1.0:
+	var growth: float = clampf(Ssot.get_number(weapon_id, "bounce_size_growth", 1.0), 1.0, 2.0) if Ssot.has_row(weapon_id) else 1.0
+	if growth <= 1.0:
 		return
 	if _start_scale <= 0.0:
 		_start_scale = absf(scale.x)
-	var growth: float = clampf(Ssot.get_number("world", "bounce_size_growth", 1.15), 1.0, 2.0)
 	var next: float = minf(absf(scale.x) * growth, _start_scale * BOUNCE_SIZE_CAP)
 	scale = Vector2(next, next)
 

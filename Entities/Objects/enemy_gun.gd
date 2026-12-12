@@ -46,26 +46,44 @@ static func fire_interval(weapon: SsotWeapon, faction: String, unit_type: String
 	return maxf(0.05, weapon.fire_interval * maxf(factor, 0.1))
 
 
-## Hoe ver buiten het wapenbereik een vijand al begint te schieten (world/enemy_fire_reach, keer het
-## bereik). 1 = pas binnen bereik. (keuze Claude, nog bekijken: 1.3)
+## Gedrag van vijanden in één cel (Daan, 12 dec; keuze Claude, nog bekijken): world/enemy_behavior_settings,
+## bijv. "fire_cone:20/fire_reach:1.3/mark_forget:3/herd_radius:600".
+##   fire_cone    halve schiethoek in graden: vijanden schieten alleen naar voren, niet opzij
+##   fire_reach   keer het wapenbereik: zo ver weg beginnen ze al te schieten (1 = pas binnen bereik)
+##   mark_forget  seconden: zo lang blijft de speler gemarkeerd voor de spores (test_body.gd)
+##   herd_radius  pixels: zo ver kijkt een Wild Alien naar een grotere om te volgen (test_body.gd)
+## Ontbreekt een sleutel, dan de waarde uit BEHAVIOR_DEFAULTS.
+const BEHAVIOR_DEFAULTS := {"fire_cone": 20.0, "fire_reach": 1.3, "mark_forget": 3.0, "herd_radius": 600.0}
+static var _behavior_text: String = "-"
+static var _behavior: Dictionary = {}
+
+
+static func behavior(key: String) -> float:
+	var text: String = Ssot.get_text("world", "enemy_behavior_settings", "")
+	if text != _behavior_text:
+		_behavior_text = text
+		_behavior = BEHAVIOR_DEFAULTS.duplicate()
+		for part in text.split("/", false):
+			var kv: PackedStringArray = part.split(":", false)
+			if kv.size() == 2 and BEHAVIOR_DEFAULTS.has(kv[0].strip_edges()) and kv[1].strip_edges().is_valid_float():
+				_behavior[kv[0].strip_edges()] = kv[1].strip_edges().to_float()
+	return float(_behavior.get(key, BEHAVIOR_DEFAULTS.get(key, 0.0)))
+
+
 static func fire_reach() -> float:
-	return clampf(Ssot.get_number("world", "enemy_fire_reach", 1.3), 0.5, 3.0)
+	return clampf(behavior("fire_reach"), 0.5, 3.0)
 
 
-## Wijst de neus (rotation) binnen de schiethoek naar het doel? Vijanden schieten niet opzij (Daan, 12 dec).
-## world/enemy_fire_cone = halve hoek in graden (keuze Claude: 20). Opzij schieten kan later per
-## unit, maar dan duidelijk aangegeven op tabblad Units.
+## Wijst de neus (rotation) binnen de schiethoek naar het doel? Opzij schieten kan later per unit,
+## maar dan duidelijk aangegeven op tabblad Units (Daan, 12 dec).
 static func in_fire_cone(rotation: float, to_target: Vector2) -> bool:
-	var cone: float = deg_to_rad(clampf(Ssot.get_number("world", "enemy_fire_cone", 20.0), 1.0, 180.0))
+	var cone: float = deg_to_rad(clampf(behavior("fire_cone"), 1.0, 180.0))
 	return absf(angle_difference(rotation, to_target.angle())) <= cone
 
 
-## Magazijn van een vijand: het magazijn van het wapen × weapon_clip_factor van het type (Units). 0 = geen.
-static func clip_size(weapon: SsotWeapon, faction: String, unit_type: String) -> int:
-	if weapon.clip_size <= 0:
-		return 0
-	var factor: float = EnemyStats.value(faction, unit_type, "weapon_clip_factor", 1.0)
-	return maxi(1, roundi(weapon.clip_size * clampf(factor, 0.05, 20.0)))
+## Magazijn van een vijand: hetzelfde als van het wapen. 0 = geen magazijn.
+static func clip_size(weapon: SsotWeapon, _faction: String, _unit_type: String) -> int:
+	return maxi(0, weapon.clip_size)
 
 
 ## Herlaadtijd van een vijand: die van het wapen × weapon_reload_factor van het type (Units).

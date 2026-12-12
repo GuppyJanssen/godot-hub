@@ -79,8 +79,8 @@ var sticky: bool = false
 ## reload_speed_modifier: positief = trager, negatief = sneller).
 var clip_size: int = 0
 var reload_time: float = 0.0
-## Grenzen aan de schade per treffer (kolommen damage_min / damage_max; 0 of leeg = geen grens).
-## Golfkanon: 1 tot 5 (Daan, 12 dec).
+## Grenzen aan de schade per treffer: kolom damage_limits "min/max" (0 of leeg = geen grens).
+## Golfkanon: "1/5" (Daan, 12 dec).
 var damage_min: float = 0.0
 var damage_max: float = 0.0
 
@@ -133,8 +133,10 @@ static func from_ssot(weapon_id: String, for_player: bool = true, rank_bonuses: 
 	w.sticky = Ssot.get_text(weapon_id, "weapon_alt_fire", "").strip_edges().to_lower() == "detonate"
 	w.clip_size = clampi(roundi(_stat(weapon_id, "clip_size", 0.0, for_player)), 0, 10000)
 	w.reload_time = clampf(_stat(weapon_id, "reload_speed", 0.0, for_player), 0.0, 60.0)
-	w.damage_min = clampf(Ssot.get_number(weapon_id, "damage_min", 0.0), 0.0, 100000.0)
-	w.damage_max = clampf(Ssot.get_number(weapon_id, "damage_max", 0.0), 0.0, 100000.0)
+	var limits: PackedStringArray = Ssot.get_text(weapon_id, "damage_limits", "").split("/", false)
+	if limits.size() == 2 and limits[0].strip_edges().is_valid_float() and limits[1].strip_edges().is_valid_float():
+		w.damage_min = clampf(limits[0].strip_edges().to_float(), 0.0, 100000.0)
+		w.damage_max = clampf(limits[1].strip_edges().to_float(), 0.0, 100000.0)
 	w.damage_type = normalize_damage_type(Ssot.get_text(weapon_id, "base_damage_type", "physical"))
 	w.damage_type_2 = Ssot.get_text(weapon_id, "damage_type_2", "")
 

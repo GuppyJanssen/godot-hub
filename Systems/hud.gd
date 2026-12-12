@@ -132,11 +132,14 @@ func _update_ammo_row() -> void:
 	if _ammo_row == null or _ammo_bar == null:
 		return
 	var weapon: String = RunState.selected_weapon()
-	var clip: int = RunState.clip_of(weapon)
+	var player: Node = active_player_node
+	# Magazijngrootte van de speler zelf (al uitgerekend); niet elke frame opnieuw uit de SSoT (prestaties).
+	var clip: int = 0
+	if is_instance_valid(player) and "current_weapon_stats" in player:
+		clip = int(player.current_weapon_stats.get("clip_size", 0))
 	_ammo_row.visible = clip > 0
 	if clip <= 0:
 		return
-	var player: Node = active_player_node
 	var progress: float = -1.0
 	if is_instance_valid(player) and player.has_method("reload_progress"):
 		progress = player.reload_progress()
