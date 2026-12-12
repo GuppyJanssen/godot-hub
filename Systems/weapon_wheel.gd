@@ -7,7 +7,7 @@ extends CanvasLayer
 
 const SHOW_SECONDS := 1.5
 const RADIUS := 90.0
-const SLOT_SIZE := Vector2(170.0, 40.0)
+const SLOT_SIZE := Vector2(170.0, 52.0)  # hoger voor de magazijnregel (12 dec)
 ## Richting van elk vak vanuit het midden: boven, rechts, onder, links.
 const DIRECTIONS: Array = [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]
 const COLOR_SELECTED := Color(1.0, 0.8, 0.2, 0.95)
@@ -91,6 +91,13 @@ func refresh() -> void:
 			weapon_name = ShipModules.display_name(weapon) if _show_modules else Ssot.get_text(weapon, "ingame_name", weapon)
 		if off:
 			weapon_name += " (uit)"
+		# Magazijn per vak (Daan, plan ronde 22): "12/12 ×∞" of "×N" voor gevonden wapens. Alleen bij
+		# refresh (wisselen), niet elke frame: SsotWeapon rekenen kost wat.
+		if not _show_modules and weapon != "":
+			var clip: int = RunState.clip_of(weapon)
+			if clip > 0:
+				var reloads: int = RunState.reloads_left(weapon, clip)
+				weapon_name += "\n%d/%d ×%s" % [RunState.mag_left(weapon, clip), clip, "∞" if reloads < 0 else str(reloads)]
 		# Modules hebben geen cijfertoets, dus daar geen nummer ervoor.
 		_labels[slot].text = weapon_name if _show_modules else "%d  %s" % [slot + 1, weapon_name]
 		_labels[slot].add_theme_color_override("font_color", Color.BLACK if slot == selected and weapon != "" else Color.WHITE)

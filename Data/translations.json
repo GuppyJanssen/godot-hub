@@ -898,5 +898,9 @@
  "een zwart gat": {
   "nl": "een zwart gat",
   "en": "a black hole"
+ },
+ "Bossoverwinningen: %d. De wereld wordt groter.": {
+  "nl": "Bossoverwinningen: %d. De wereld wordt groter.",
+  "en": "Boss wins: %d. The world grows."
  }
 }

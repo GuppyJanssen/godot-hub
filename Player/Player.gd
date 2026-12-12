@@ -1115,13 +1115,41 @@ func _death_cause() -> String:
 func _die() -> void:
 	_dead = true
 	Sfx.play("player_death", global_position)
-	# Samenvatting voor het game-over-scherm (vóór end_run, dat de buit en de tijd wist).
+	_finish_run(false)
+	_play_death_then_leave()
+
+
+## Eindbaas verslagen (Daan 12 dec, plan ronde 22): de run is gewonnen. Bossoverwinning erbij (de wereld
+## groeit daarmee bij de volgende run), buit naar de kluis, daarna het eindscherm (death_screen met won).
+const WIN_DELAY := 3.0
+
+
+func win_run() -> void:
+	if _dead:
+		return
+	_dead = true  # niets meer raken of geraakt worden
+	var save_system := SaveSystem.new()
+	var meta: MetaProgress = save_system.get_loaded_meta_progress()
+	meta.boss_wins = clampi(meta.boss_wins + 1, 0, SaveSystem.MAX_BOSS_WINS)
+	save_system.save_meta_progress(meta)
+	Sfx.play_music("victory", 0.3)
+	_finish_run(true)
+	if is_inside_tree():
+		await get_tree().create_timer(WIN_DELAY, false).timeout
+	if is_inside_tree():
+		get_tree().call_deferred("change_scene_to_file", "res://Systems/death_screen.tscn")
+
+
+## Run afsluiten (dood of gewonnen): samenvatting, buit naar de kluis, save weg.
+func _finish_run(won: bool) -> void:
+	# Samenvatting voor het eindscherm (vóór end_run, dat de buit en de tijd wist).
 	Game.set_meta("last_run_summary", {
 		"seconds": RunState.run_seconds,
 		"loot": RunState.loot.duplicate(),
 		"difficulty": RunState.difficulty,
 		"ring": LevelManager.current_layer if is_instance_valid(LevelManager) else 0,
-		"cause": _death_cause(),
+		"cause": "" if won else _death_cause(),
+		"won": won,
 	})
 	LootResources.bank_run_loot()
 	Game.should_load_run = false
@@ -1132,7 +1160,6 @@ func _die() -> void:
 	RunState.end_run()
 	if is_instance_valid(LevelManager):
 		LevelManager.reset_manager_for_new_run()
-	_play_death_then_leave()
 
 
 ## Ontploffing laten zien, daarna pas het game-over-scherm. De run is dan al netjes afgesloten

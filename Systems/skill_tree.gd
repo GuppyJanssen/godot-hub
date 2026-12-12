@@ -208,6 +208,8 @@ func update_skill_tree_visuals() -> void:
 			in_view_of[skill_id] = true
 
 	var fog_clear: Dictionary = _fog_clear(in_view_of)
+	if _canvas != null:
+		_draw_token_lines()
 
 	for skill_id in _nodes:
 		var node: SkillTreeNode = _nodes[skill_id]
@@ -557,6 +559,12 @@ func _apply_token(skill_id: String) -> void:
 		return
 	current_meta.resources[SkillToken.RESOURCE] = _tokens() - 1
 	current_meta.token_skills.append(skill_id)
+	# Onthouden vanuit welke skill de tak kwam, om hem te tekenen (_draw_token_lines).
+	var entry: Variant = current_meta.skills_data.get(skill_id)
+	if not entry is Dictionary:
+		entry = {"level": 0}
+		current_meta.skills_data[skill_id] = entry
+	entry["token_from"] = _aim_from
 	if not current_meta.discovered_skills.has(skill_id):
 		current_meta.discovered_skills.append(skill_id)
 	_keepium_message = tr("Raak! Je kunt nu in deze skill investeren (alleen nu).")
@@ -565,6 +573,31 @@ func _apply_token(skill_id: String) -> void:
 	update_skill_tree_visuals()
 	_select(skill_id)
 	_update_popup()
+
+
+## Gouden lijn voor elke token-tak (van de skill waaruit geschoten is naar de geraakte skill).
+var _token_lines: Dictionary = {}
+
+
+func _draw_token_lines() -> void:
+	for skill_id in _token_lines.keys():
+		if not _has_token(skill_id):
+			(_token_lines[skill_id] as Line2D).queue_free()
+			_token_lines.erase(skill_id)
+	for skill_id in current_meta.token_skills:
+		var entry: Variant = current_meta.skills_data.get(skill_id)
+		var from: String = str(entry.get("token_from", "")) if entry is Dictionary else ""
+		if not _nodes.has(skill_id) or not _nodes.has(from):
+			continue
+		var line: Line2D = _token_lines.get(skill_id)
+		if line == null:
+			line = Line2D.new()
+			line.width = 3.0
+			line.default_color = TOKEN_COLOR
+			_canvas.add_child(line)
+			_canvas.move_child(line, 0)  # achter de cirkels
+			_token_lines[skill_id] = line
+		line.points = PackedVector2Array([(_nodes[from] as Node2D).position, (_nodes[skill_id] as Node2D).position])
 
 
 ## Token-skills die door verval weer op 0 staan (en ooit punten hadden): tak kwijt.

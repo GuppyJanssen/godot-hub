@@ -78,6 +78,13 @@ func _get_out() -> void:
 	Sfx.play("boss_get_out", global_position)
 
 
+## Verslagen: de run is gewonnen (eindscherm, bossoverwinning).
+func on_death() -> void:
+	var player: Node = Game.active_player
+	if is_instance_valid(player) and player.has_method("win_run"):
+		player.call_deferred("win_run")
+
+
 func damage_factor() -> float:
 	return 2.0 if _sleep_left > 0.0 else 1.0
 

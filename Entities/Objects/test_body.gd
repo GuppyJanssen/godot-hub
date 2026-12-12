@@ -456,6 +456,10 @@ func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 		return
 	if _fire_cooldown > 0.0 or distance > gun.weapon_range * EnemyGun.fire_reach() or not _can_shoot_at(target):
 		return
+	# Front-regel (Daan 12 dec): een vijandelijke fabriek kennen ze wel (ze vliegen erheen), maar ze
+	# vallen hem pas aan als ze hem zelf zien (binnen hun kijkafstand).
+	if target.is_in_group("factories") and scan_radius > 0.0 and distance > scan_radius:
+		return
 	# Alleen naar voren schieten (Daan, 12 dec): eerst de neus naar het doel draaien.
 	if faces_player and not EnemyGun.in_fire_cone(global_rotation, target.global_position - global_position):
 		return
@@ -1277,10 +1281,31 @@ func _steer(target_velocity: Vector2, accel_scale: float, delta: float) -> void:
 ##   "heat_boost:2.2/heat_cycle:1.5/zig_angle:50/zig_flip:0.3/zig_cycle:1.5/phase_jump:140/phase_interval:1.2/cold_orbit:0.6"
 ## Kamikaze (spores), schuwe units en gebouwen doen niet mee.
 const STYLE_DEFAULTS := {"heat_boost": 2.2, "heat_cycle": 1.5, "zig_angle": 50.0, "zig_flip": 0.3, "zig_cycle": 1.5,
-	"phase_jump": 140.0, "phase_interval": 1.2, "cold_orbit": 0.6}
+	"phase_jump": 140.0, "phase_interval": 1.2, "cold_orbit": 0.6, "ice_interval": 1.5, "ice_max": 6.0}
 var _move_style: String = "-"
 var _style_time: float = 0.0
 var _phase_left: float = 0.0
+
+
+## IJsbarrière (Daan 12 dec): kou-units leggen tijdens het vliegen ijsblokken neer (IceBlock).
+## element_movement: ice_interval (s tussen twee blokken), ice_max (per unit tegelijk).
+var _ice_left: float = 0.0
+var _ice_blocks: Array = []
+
+
+func _drop_ice(delta: float) -> void:
+	_ice_left -= delta
+	if _ice_left > 0.0 or not is_inside_tree():
+		return
+	_ice_left = maxf(0.3, style_setting("ice_interval"))
+	_ice_blocks = _ice_blocks.filter(func(b: Variant) -> bool: return is_instance_valid(b))
+	if _ice_blocks.size() >= roundi(style_setting("ice_max")):
+		return
+	var block := IceBlock.new()
+	block.owner_faction = faction
+	block.position = global_position - velocity.normalized() * (body_radius + 20.0)
+	get_parent().call_deferred("add_child", block)
+	_ice_blocks.append(block)
 
 
 static func style_setting(key: String) -> float:
@@ -1314,6 +1339,7 @@ func _element_style(target_velocity: Vector2, delta: float) -> Vector2:
 			var flip: float = 1.0 if fmod(_style_time, maxf(0.05, style_setting("zig_flip")) * 2.0) < style_setting("zig_flip") else -1.0
 			return target_velocity.rotated(deg_to_rad(style_setting("zig_angle")) * flip) * 1.6
 		"cold":
+			_drop_ice(delta)
 			if target_velocity.length() < movement_speed * 0.3:
 				var around: Vector2 = velocity.normalized() if velocity.length_squared() > 1.0 else Vector2.from_angle(_style_time)
 				return around.rotated(style_setting("cold_orbit") * delta * 10.0) * movement_speed * 0.7

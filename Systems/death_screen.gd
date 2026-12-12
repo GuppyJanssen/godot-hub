@@ -50,12 +50,17 @@ func _build_ui() -> void:
 	box.custom_minimum_size = Vector2(520, 0)
 	center.add_child(box)
 
-	var title := _label("SCHIP VERNIETIGD", 52, Color(1.0, 0.35, 0.3))
+	var won: bool = bool(_summary.get("won", false))
+	var title := _label("BAAS VERSLAGEN!" if won else "SCHIP VERNIETIGD", 52,
+			Color(0.5, 1.0, 0.6) if won else Color(1.0, 0.35, 0.3))
 	box.add_child(title)
 	box.add_child(_label(_stats_text(), 22, Color(0.85, 0.85, 0.9)))
 	box.add_child(_label(_loot_text(), 20, Color(0.75, 0.9, 0.75)))
 	# Samenvatting (Daan 12 dec): waardoor je doodging en hoeveel skillpunten er terugliepen.
-	box.add_child(_label(tr("Gedood door: %s") % str(_summary.get("cause", "?")).left(80), 20, Color(1.0, 0.7, 0.6)))
+	if won:
+		box.add_child(_label(tr("Bossoverwinningen: %d. De wereld wordt groter.") % SaveSystem.new().get_loaded_meta_progress().boss_wins, 20, Color(0.7, 1.0, 0.75)))
+	else:
+		box.add_child(_label(tr("Gedood door: %s") % str(_summary.get("cause", "?")).left(80), 20, Color(1.0, 0.7, 0.6)))
 	box.add_child(_label(tr("Teruggelopen skillpunten: %d") % roundi(SkillDecay.last_lost), 20, Color(0.85, 0.8, 1.0)))
 
 	var spacer := Control.new()

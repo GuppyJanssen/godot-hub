@@ -90,6 +90,9 @@ Status: **P** = placeholder van Claude, **→ x** = nog geen bestand, gebruikt x
 | candy_shout | "You get in the bowl!" | P | ja (12 dec (21)) |
 | skill_token | Skill token gebruikt | P | ja (12 dec (21)) |
 | phase_jump | Phasing-unit springt | P | ja (12 dec (21)) |
+| ice_block | Kou-unit legt een ijsblok neer | P | ja (12 dec (22)) |
+| ice_break | Ijsblok kapot geschoten | P | ja (12 dec (22)) |
+| victory (muziek) | Eindbaas verslagen (kort, geen loop); nu terugval op run_start | - | nee |
 
 Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 

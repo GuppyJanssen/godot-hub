@@ -92,6 +92,8 @@ const CATALOG := {
 	"candy_shout": {"vol": -4.0, "voices": 1},         # "You get in the bowl!"
 	"skill_token": {"vol": -4.0, "voices": 1},         # skill token gebruikt
 	"phase_jump": {"vol": -10.0, "voices": 4},         # phasing-unit springt
+	"ice_block": {"vol": -10.0, "voices": 4},          # kou-unit legt een ijsblok (ronde 22)
+	"ice_break": {"vol": -8.0, "voices": 4},           # ijsblok kapot
 	"reload_start": {"vol": -8.0, "voices": 2},    # herladen begint (12 dec)
 	"reload_done": {"vol": -8.0, "voices": 2},     # herladen klaar
 	"reload_perfect": {"vol": -6.0, "voices": 1},  # actief herladen: precies op tijd
@@ -186,6 +188,7 @@ const MUSIC := {
 	"boss": {"vol": -4.0, "fallback": "ambient_space"},
 	"game_over": {"vol": -4.0, "loop": false},
 	"run_start": {"vol": -4.0, "loop": false},
+	"victory": {"vol": -4.0, "loop": false, "fallback": "run_start"},  # eindbaas verslagen (12 dec)
 }
 
 var _streams: Dictionary = {}       # id -> Array van AudioStreams (leeg = niets gevonden)
