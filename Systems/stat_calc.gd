@@ -16,6 +16,8 @@ class_name StatCalc
 ## Zet op false als jullie voor vermenigvuldigers kiezen. Dan is de formule:
 ##   eindwaarde = (base_x + vaste bonussen) × x_modifier × (1 + procentuele bonussen)
 const MODIFIER_IS_PERCENTAGE := true
+## Stats waarbij vaste bonussen NA de procenten komen (Daan 12 dec): schade = basis × (1 + %) + vast.
+const FLAT_AFTER_PERCENT := ["damage", "explosion_damage"]
 
 
 ## Waarde uit de SSOT, zonder skills of items. Voor vijanden, wapens van vijanden, de wereld.
@@ -59,6 +61,10 @@ static func _calculate(row_id: String, stat: String, fallback: float, with_mods:
 
 	if MODIFIER_IS_PERCENTAGE:
 		var row_modifier: float = Ssot.get_number(row_id, stat + "_modifier", 0.0)
+		# Schade (Daan, 12 dec): eerst de procenten over de basis, DAN de vaste bonussen erbij.
+		# Zie de schadeformule onderaan tabblad Player.
+		if stat in FLAT_AFTER_PERCENT:
+			return base * (1.0 + row_modifier + percent) + flat
 		return (base + flat) * (1.0 + row_modifier + percent)
 
 	var row_multiplier: float = Ssot.get_number(row_id, stat + "_modifier", 1.0)

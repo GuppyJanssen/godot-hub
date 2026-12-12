@@ -75,6 +75,15 @@ static func tier_of(skill_id: String) -> int:
 	return clampi(roundi(Ssot.get_number(skill_id, TIER_COLUMN, 1.0)), 1, max_tier)
 
 
+## T0,5-laag (Daan 12 dec): skill_tier kleiner dan 1 (bijv. 0.5). Hoort bij ring 0, maar staat in het
+## binnenste deel ervan, dicht bij het midden, en wordt als eerste gelegd (tier-1-skills kunnen eraan hangen).
+const HALF_TIER_SHARE := 0.4
+
+
+static func is_half_tier(skill_id: String) -> bool:
+	return not SkillDecay.is_door(skill_id) and Ssot.get_number(skill_id, TIER_COLUMN, 1.0) < 0.99
+
+
 ## Ring-nummer: 0 = tier 1, 1 = deuren tier 1, 2 = tier 2, 3 = deuren tier 2, 4 = tier 3.
 static func band_of(skill_id: String) -> int:
 	var tier: int = tier_of(skill_id)
@@ -157,6 +166,10 @@ static func _grow_tree(ids: Array, tree_seed: int, spread: float, allow_crossing
 			by_band[band_of(skill_id)].append(skill_id)
 	for b in by_band.size():
 		_shuffle(by_band[b], rng)
+	# T0,5 eerst (stabiel: de volgorde uit de shuffle blijft binnen beide groepen).
+	var half: Array = by_band[0].filter(func(s: Variant) -> bool: return is_half_tier(str(s)))
+	var rest: Array = by_band[0].filter(func(s: Variant) -> bool: return not is_half_tier(str(s)))
+	by_band[0] = half + rest
 	# Armen: de hoeken van de deuren van de ring ervoor (deur-ringen zijn 1 en 3).
 	var arm_angles: Array = []
 	for band in by_band.size():
@@ -202,6 +215,8 @@ static func _place(skill_id: String, band: int, sector: Vector2, radii: Array, p
 	var ring: Vector2 = radii[band]
 	var inner: float = maxf(ring.x + MIN_NODE_SPACING * 0.45, MIN_NODE_SPACING if band == 0 else 0.0)
 	var outer: float = maxf(inner + 1.0, ring.y - MIN_NODE_SPACING * 0.45)
+	if band == 0 and is_half_tier(skill_id):
+		outer = maxf(inner + 1.0, inner + (outer - inner) * HALF_TIER_SHARE)
 	var wanted: String = Ssot.get_text(skill_id, PARENT_COLUMN, "").strip_edges()
 	if not (wanted != skill_id and positions.has(wanted) and band_of(wanted) in allowed_bands) or is_dead_end(wanted):
 		wanted = ""

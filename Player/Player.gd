@@ -243,9 +243,11 @@ func _restore_status() -> void:
 		source = SaveSystem.dict_or_empty(RunState.extra.get("player_status"))
 
 	if source.is_empty():
-		stats.current_health = stats.max_health
-		stats.current_shield = stats.max_shield
-		stats.current_energy = stats.max_energy
+		# Begin van een run (Daan 12 dec): start_health / start_shield / start_energy op player_base
+		# (plus skills uit de T0,5-laag). Leeg = vol.
+		stats.current_health = clampi(roundi(_stat("start_health", float(stats.max_health))), 1, stats.max_health)
+		stats.current_shield = clampi(roundi(_stat("start_shield", float(stats.max_shield))), 0, stats.max_shield)
+		stats.current_energy = clampi(roundi(_stat("start_energy", float(stats.max_energy))), 0, stats.max_energy)
 		return
 	stats.current_health = clampi(SaveSystem._safe_int(source.get("health", stats.max_health)), 1, stats.max_health)
 	stats.current_shield = clampi(SaveSystem._safe_int(source.get("shield", stats.max_shield)), 0, stats.max_shield)
