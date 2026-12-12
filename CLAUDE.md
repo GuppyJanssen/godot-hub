@@ -654,6 +654,17 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   bleven staan (saves en code), maar zijn tier 2 geworden met 2× het effect en ~1,5× de prijs.
 - CSV = sheet (73ca71cd), 328 regels. Nieuwe skillrijen SSoT 108-121 (boven de deuren).
 
+## Toegevoegd op 12 december 2026 (20) (9e28d3d t/m e8678ec)
+- **Magazijn en herladen** (`Player/Player.gd` sectie "herladen", `Systems/run_state.gd` "MUNITIE EN MAGAZIJN", `Systems/hud.gd` `_update_ammo_row`): elk wapen heeft `clip_size` en `reload_time` (SsotWeapon, kolommen base_clip_size / base_reload_speed). Kogels in het magazijn: `extra["weapon_mag"]`; reserve van gevonden wapens: `extra["weapon_ammo"]` ([reserve, max]); geen regel = oneindig. HUD: "kogels / magazijn ∞" of "×N". Herladen: vanzelf bij leeg, of actie `reload` (R / driehoekje, `InputDevice.RELOAD`). Actief herladen: tweede druk in de sweet spot = klaar, anders trager (world/reload_settings).
+- **Vijanden**: schieten alleen binnen hun schiethoek en al op 1,3× bereik (`EnemyGun.behavior`, world/enemy_behavior_settings: fire_cone, fire_reach, mark_forget, herd_radius). Magazijn per unit: Units weapon_clip_factor / weapon_reload_factor (SSoT-formules). Spore-markering: `test_body.gd` static `_marks` per factie.
+- **Wild Aliens**: `NeutralPopulator._place_wild_aliens` (rij neutral_wild_aliens, spawn_entry_id "medium:1/light:3-6"), kudde-volgen in `_find_herd_leader`. `BasicSpawner.exit_blockers` telt factie x niet mee.
+- **Personages**: `Systems/characters.gd`, `Systems/character_select.gd/.tscn` (na DifficultySelect). Rijen data_type character; buffs = base_/_modifier (als skill op level 1, Mods-bron "character:"), startwapen = kolom weapon_id. Save: MetaProgress.character.
+- **Skill tree**: eerst selecteren, dan kopen; `Systems/skill_tree_tutorial.gd` (één keer per save, planet_texts_seen "skilltree"); fog of war `_fog_clear` (world/skilltree_fog_radius), alle lijnen zwak zichtbaar.
+- **Wapens**: damage_limits "min/max" (golfkanon 1/5, PushWave), bounce_size_growth (stuiterbal), plakbom gaat af aan het eind van zijn bereik, ronde placeholder-kogels.
+- Mijnen blijven in de kamer; vizier blijft in beeld (`Crosshair._room_on_screen`); wit gat 2% en spuwt ook mijnen; heat build-up minder vaak.
+- Alle `print()` weggehaald (behalve Debug_Overlay); fouten gaan via push_warning.
+- Volgende ronde: zie project-doc `claude/plan-ronde-21.md` en Open punten 11.
+
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).
 - Claude gebruikt de sheet zelf (alle tabbladen) in de ingebouwde browser; Godot kan hij niet starten, Daan test.
