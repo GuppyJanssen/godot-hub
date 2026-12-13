@@ -113,6 +113,7 @@ Status: **P** = placeholder van Claude, **→ x** = nog geen bestand, gebruikt x
 | glitch_fail | Glitch drive: sprong mislukt | P | ja (13 dec (29)) |
 | glitch_shock | Glitch drive level 125: aankomstschok | P | ja (13 dec (29)) |
 | aegis_block | Aegis-schildje vangt een treffer op | P | ja (13 dec (31)) |
+| wreck_scan | Wrak gescand: factie-info in de bestiary | P | ja (13 dec (32)) |
 | victory (muziek) | Eindbaas verslagen (kort, geen loop); nu terugval op run_start | - | nee |
 
 Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.

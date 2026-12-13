@@ -54,6 +54,7 @@ func _refresh_seed_label() -> void:
 		_faction_label(pop_owner), _faction_label(war_owner)]
 	# Prestaties: beelden per seconde en hoeveel stukjes loot er liggen (zie loot_room_budget).
 	seed_label.text += "\nFPS: %d  |  Loot-stukjes: %d" % [Engine.get_frames_per_second(), LootDrop.live_count]
+	seed_label.text += "\nCSV-controlecode: %s (vergelijk met tabblad Controle in de sheet)" % Ssot.csv_code
 
 
 # "a" -> "a (Organic)", "" -> "leeg".

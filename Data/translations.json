@@ -1066,5 +1066,173 @@
  "dark matter": {
   "nl": "donkere materie",
   "en": "dark matter"
+ },
+ "Flitsen": {
+  "nl": "Flitsen",
+  "en": "Flashes"
+ },
+ "Tekstgrootte (100-200%)": {
+  "nl": "Tekstgrootte (100-200%)",
+  "en": "Text size (100-200%)"
+ },
+ "Letters bij facties en elementen": {
+  "nl": "Letters bij facties en elementen",
+  "en": "Letters for factions and elements"
+ },
+ "HI": {
+  "nl": "HI",
+  "en": "HE"
+ },
+ "KO": {
+  "nl": "KO",
+  "en": "CO"
+ },
+ "EL": {
+  "nl": "EL",
+  "en": "EL"
+ },
+ "ZU": {
+  "nl": "ZU",
+  "en": "AC"
+ },
+ "ST": {
+  "nl": "ST",
+  "en": "RA"
+ },
+ "MA": {
+  "nl": "MA",
+  "en": "MA"
+ },
+ "LA": {
+  "nl": "LA",
+  "en": "LA"
+ },
+ "ZW": {
+  "nl": "ZW",
+  "en": "GR"
+ },
+ "FA": {
+  "nl": "FA",
+  "en": "PH"
+ },
+ "LI": {
+  "nl": "LI",
+  "en": "LI"
+ },
+ "Nieuw gevonden": {
+  "nl": "Nieuw gevonden",
+  "en": "New discoveries"
+ },
+ "Vrijgespeeld": {
+  "nl": "Vrijgespeeld",
+  "en": "Unlocked"
+ },
+ "Wapens": {
+  "nl": "Wapens",
+  "en": "Weapons"
+ },
+ "Modules": {
+  "nl": "Modules",
+  "en": "Modules"
+ },
+ "Items": {
+  "nl": "Items",
+  "en": "Items"
+ },
+ "Grondstoffen": {
+  "nl": "Grondstoffen",
+  "en": "Resources"
+ },
+ "Facties": {
+  "nl": "Facties",
+  "en": "Factions"
+ },
+ "Factie-info (wrak gescand)": {
+  "nl": "Factie-info (wrak gescand)",
+  "en": "Faction info (wreck scanned)"
+ },
+ "Vijanden": {
+  "nl": "Vijanden",
+  "en": "Enemies"
+ },
+ "Bazen": {
+  "nl": "Bazen",
+  "en": "Bosses"
+ },
+ "Ruimte": {
+  "nl": "Ruimte",
+  "en": "Space"
+ },
+ "Alles staat in de bestiary (hoofdmenu).": {
+  "nl": "Alles staat in de bestiary (hoofdmenu).",
+  "en": "Everything is in the bestiary (main menu)."
+ },
+ "Oké": {
+  "nl": "Oké",
+  "en": "OK"
+ },
+ "Bestiary": {
+  "nl": "Bestiary",
+  "en": "Bestiary"
+ },
+ "%d van %d gevonden.": {
+  "nl": "%d van %d gevonden.",
+  "en": "%d of %d found."
+ },
+ "Nog niet gevonden.": {
+  "nl": "Nog niet gevonden.",
+  "en": "Not found yet."
+ },
+ "Scan een wrak van deze factie voor meer info.": {
+  "nl": "Scan een wrak van deze factie voor meer info.",
+  "en": "Scan a wreck of this faction for more info."
+ },
+ "Gemiddeld %s": {
+  "nl": "Gemiddeld %s",
+  "en": "Average %s"
+ },
+ "%s %d%% %s dan andere facties": {
+  "nl": "%s %d%% %s dan andere facties",
+  "en": "%s %d%% %s than other factions"
+ },
+ "meer": {
+  "nl": "meer",
+  "en": "more"
+ },
+ "minder": {
+  "nl": "minder",
+  "en": "less"
+ },
+ "levens": {
+  "nl": "levens",
+  "en": "health"
+ },
+ "snelheid": {
+  "nl": "snelheid",
+  "en": "speed"
+ },
+ "schild": {
+  "nl": "schild",
+  "en": "shield"
+ },
+ "grootte": {
+  "nl": "grootte",
+  "en": "size"
+ },
+ "weapon_damage_factor": {
+  "nl": "Wapenschade",
+  "en": "Weapon damage"
+ },
+ "weapon_range_factor": {
+  "nl": "Wapenbereik",
+  "en": "Weapon range"
+ },
+ "weapon_fire_interval_factor": {
+  "nl": "Tijd tussen schoten",
+  "en": "Time between shots"
+ },
+ "Gescand: %s (zie bestiary)": {
+  "nl": "Gescand: %s (zie bestiary)",
+  "en": "Scanned: %s (see bestiary)"
  }
 }

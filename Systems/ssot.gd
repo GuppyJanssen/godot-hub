@@ -31,6 +31,11 @@ var _columns: PackedStringArray = PackedStringArray()
 var _number_cache: Dictionary = {}
 ## Telt op bij elke load_csv, zodat andere scripts hun eigen cache kunnen verversen.
 var load_count: int = 0
+## Controlecode van de ingelezen CSV (ronde 32): de eerste 16 tekens van de SHA-256 van de tekst, met
+## Windows-regeleinden (\r\n) omgezet naar \n en altijd één \n aan het eind. De sheet maakt met
+## "SSoT > CSV-controlecode" (Apps Script, tabblad Controle) dezelfde code. Gelijk = de CSV in het spel
+## is precies de CSV tab uit de sheet. Te zien in het F1-menu.
+var csv_code: String = ""
 
 
 func _ready() -> void:
@@ -48,6 +53,8 @@ func load_csv(path: String = CSV_PATH) -> bool:
 	if file == null:
 		push_error("Ssot: kan de CSV niet openen: %s" % path)
 		return false
+	csv_code = _code_of(file.get_as_text())
+	file.seek(0)
 
 	# Regel 1 = de kolomnamen.
 	var header: PackedStringArray = file.get_csv_line()
@@ -85,6 +92,17 @@ func load_csv(path: String = CSV_PATH) -> bool:
 	load_count += 1
 	loaded.emit()
 	return true
+
+
+static func _code_of(text: String) -> String:
+	text = text.replace("\r\n", "\n")
+	if not text.ends_with("\n"):
+		text += "\n"
+	var ctx := HashingContext.new()
+	if ctx.start(HashingContext.HASH_SHA256) != OK:
+		return ""
+	ctx.update(text.to_utf8_buffer())
+	return ctx.finish().hex_encode().left(16)
 
 
 ## Bestaat er een rij met dit id?
