@@ -67,7 +67,7 @@ func _ready() -> void:
 	add_to_group("ion_clouds")
 	Sfx.attach_loop("ion_cloud_loop", self)  # zacht geknetter zolang de wolk er is
 	z_index = 20  # over schepen heen: je ziet dat je erin zit
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # pixel-art scherp vergroten
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR  # Daan 13 dec: minder pixelig (was NEAREST)
 	var path: String = PlaceholderArt.placeholder_path("Neutral", "ion_cloud")
 	if path != "":
 		_texture = load(path) as Texture2D

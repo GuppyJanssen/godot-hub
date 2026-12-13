@@ -26,6 +26,9 @@ class_name SpecialRooms
 
 const KINDS := ["pulsar", "magnetar", "solar_flare", "ring_planet", "lagrange", "supernova", "dark_matter"]
 const SEED := 7010
+## Bijzondere kamers met een gevaar waar een pijltje naar wijst (HazardPointer).
+const POINTER_LABELS := {"pulsar": "Pulsar", "magnetar": "Magnetar", "solar_flare": "Rode reus"}
+const POINTER_COLORS := {"pulsar": Color(0.7, 0.85, 1.0), "magnetar": Color(0.8, 0.55, 1.0), "solar_flare": Color(1.0, 0.45, 0.25)}
 const TINTS := {
 	"pulsar": Color(0.55, 0.7, 1.0, 0.06), "magnetar": Color(0.7, 0.4, 1.0, 0.07),
 	"solar_flare": Color(1.0, 0.35, 0.2, 0.07), "ring_planet": Color(0.9, 0.8, 0.55, 0.05),
@@ -153,6 +156,11 @@ static func place(parent: Node, ring: int, room: int, first_visit: bool) -> void
 	node.position = spot
 	parent.add_child(node)
 	Sfx.play("special_" + kind, spot)
+	# Pijltje aan de schermrand naar de grote gevaren (Daan 13 dec).
+	if POINTER_LABELS.has(kind):
+		var pointer := HazardPointer.new()
+		parent.add_child(pointer)
+		pointer.track(node, POINTER_COLORS.get(kind, Color.WHITE), tr(POINTER_LABELS[kind]))
 	if first_visit and node.has_method("first_visit_loot"):
 		node.call_deferred("first_visit_loot")
 
@@ -173,6 +181,7 @@ static func _ring_asteroids(parent: Node, rng: RandomNumberGenerator, center: Ve
 	var start: float = setting("ring_planet", "ring_start", 800.0, 300.0, 3000.0)
 	var gap: float = setting("ring_planet", "ring_gap", 380.0, 120.0, 2000.0)
 	var spacing: float = setting("ring_planet", "ring_spacing", 95.0, 40.0, 600.0)
+	var speed: float = setting("ring_planet", "ring_speed", 25.0, 0.0, 500.0)
 	var area: Rect2 = NeutralPopulator._area()
 	var index: int = 0
 	for r in rings:
@@ -180,10 +189,15 @@ static func _ring_asteroids(parent: Node, rng: RandomNumberGenerator, center: Ve
 		var steps: int = mini(400, maxi(8, roundi(TAU * radius / spacing)))
 		for s in steps:
 			var angle: float = TAU * s / steps + rng.randf_range(-0.02, 0.02)
-			var at: Vector2 = center + Vector2.from_angle(angle) * (radius + rng.randf_range(-35.0, 35.0))
+			var r_here: float = radius + rng.randf_range(-35.0, 35.0)
+			var at: Vector2 = center + Vector2.from_angle(angle) * r_here
 			if not area.has_point(at):
 				continue  # ring loopt buiten de kamer: dat stuk weglaten
-			NeutralPopulator._spawn_body(parent, "asteroid", rng.randf_range(0.8, 1.6), "ring_ast_%d" % index, at, Vector2.ZERO, rng.randi(), {})
+			# Daan 13 dec: ring-asteroïden blijven in hun ring en draaien er langzaam in rond (een baan
+			# zoals bij een komeet, cirkel met straal r_here; snelheid ring_speed pixels/s).
+			var orbit: Dictionary = {"cx": center.x, "cy": center.y, "a": r_here, "b": r_here, "rot": 0.0,
+				"t": angle, "w": speed / maxf(1.0, r_here)}
+			NeutralPopulator._spawn_body(parent, "asteroid", rng.randf_range(0.8, 1.6), "ring_ast_%d" % index, at, Vector2.ZERO, rng.randi(), orbit)
 			index += 1
 
 

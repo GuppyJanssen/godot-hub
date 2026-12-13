@@ -68,8 +68,10 @@ static func fire_interval(weapon: SsotWeapon, faction: String, unit_type: String
 ##   fire_reach   keer het wapenbereik: zo ver weg beginnen ze al te schieten (1 = pas binnen bereik)
 ##   mark_forget  seconden: zo lang blijft de speler gemarkeerd voor de spores (test_body.gd)
 ##   herd_radius  pixels: zo ver kijkt een Wild Alien naar een grotere om te volgen (test_body.gd)
+##   scavenge_radius / scavenge_dps  Wild Aliens zoeken wrakken binnen deze afstand en knagen ze kapot (Daan 13 dec)
 ## Ontbreekt een sleutel, dan de waarde uit BEHAVIOR_DEFAULTS.
-const BEHAVIOR_DEFAULTS := {"fire_cone": 20.0, "fire_reach": 1.3, "mark_forget": 3.0, "herd_radius": 600.0}
+const BEHAVIOR_DEFAULTS := {"fire_cone": 20.0, "fire_reach": 1.3, "mark_forget": 3.0, "herd_radius": 600.0,
+	"scavenge_radius": 3000.0, "scavenge_dps": 4.0}
 static var _behavior_text: String = "-"
 static var _behavior: Dictionary = {}
 

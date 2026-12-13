@@ -125,10 +125,11 @@ func _hurt(tick: float) -> void:
 			and not SpecialRooms.player_protected(kind):
 		DeathCause.note(player, tr("de straal van een pulsar"))
 		player.take_damage(DamageCalc.scaled(amount, kind, player))
-	for node in get_tree().get_nodes_in_group("enemies"):
-		if node is Node2D and is_instance_valid(node) and node.has_method("take_damage") and not node is BossBody \
+	# Vijanden én hun gebouwen krijgen ook schade (Daan 13 dec); met flits, zodat je het ziet.
+	for node in get_tree().get_nodes_in_group("targets"):
+		if node is Node2D and is_instance_valid(node) and node != player and node.has_method("take_damage") and not node is BossBody \
 				and in_beam((node as Node2D).global_position):
-			node.take_damage(DamageCalc.scaled(amount, kind, node), false)
+			node.take_damage(DamageCalc.scaled(amount, kind, node), true)
 	# De schuilplek slijt: asteroïden die een straal tegenhouden krijgen schade.
 	var rock_damage: float = amount * setting("asteroid_factor")
 	for blocker in _blockers:

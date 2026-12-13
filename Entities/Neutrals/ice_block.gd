@@ -27,6 +27,19 @@ func _ready() -> void:
 	add_child(shape)
 	_texture = PlaceholderArt.load_texture(PlaceholderArt.placeholder_path("Neutral", "ice_block"))
 	Sfx.play("ice_block", global_position)
+	_let_owners_pass()
+
+
+## Daan 13 dec: kou-units van de eigen factie vliegen door hun eigen ijs heen (anders bouwen ze zichzelf in).
+## Elke seconde opnieuw, voor units die later in de kamer komen. Prestaties: alleen de groep enemies.
+var _pass_left: float = 1.0
+
+func _let_owners_pass() -> void:
+	if owner_faction == "" or not is_inside_tree():
+		return
+	for unit in get_tree().get_nodes_in_group("enemies"):
+		if unit is PhysicsBody2D and is_instance_valid(unit) and "faction" in unit and str(unit.faction) == owner_faction:
+			(unit as PhysicsBody2D).add_collision_exception_with(self)
 
 
 ## Waarde uit world/element_movement (zelfde cel als het gedrag van de kou-units).
@@ -46,6 +59,10 @@ func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2
 
 
 func _physics_process(delta: float) -> void:
+	_pass_left -= delta
+	if _pass_left <= 0.0:
+		_pass_left = 1.0
+		_let_owners_pass()
 	_life -= delta
 	if _life <= 0.0:
 		queue_free()

@@ -87,9 +87,9 @@ func _hurt_band() -> void:
 	var band: float = _s("band", 160.0, 20.0, 2000.0)
 	var amount: float = SpecialRooms.damage(KIND, 25.0)
 	var kind: String = SpecialRooms.damage_type(KIND, "heat")
-	var targets: Array = get_tree().get_nodes_in_group("enemies")
+	var targets: Array = get_tree().get_nodes_in_group("targets")  # units en gebouwen (Daan 13 dec)
 	var player: Node2D = Game.active_player
-	if is_instance_valid(player):
+	if is_instance_valid(player) and not targets.has(player):
 		targets.append(player)
 	for node in targets:
 		if not node is Node2D or not is_instance_valid(node) or _hit.has(node) or node is BossBody or not node.has_method("take_damage"):
@@ -108,7 +108,7 @@ func _hurt_band() -> void:
 			DeathCause.note(player, tr("een zonnevlam"))
 			player.take_damage(DamageCalc.scaled(amount, kind, player))
 		else:
-			node.take_damage(DamageCalc.scaled(amount, kind, node), false)
+			node.take_damage(DamageCalc.scaled(amount, kind, node), true)
 
 
 func _draw() -> void:

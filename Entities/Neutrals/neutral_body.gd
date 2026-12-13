@@ -205,7 +205,8 @@ func _num(column: String, fallback: float) -> float:
 func _physics_process(delta: float) -> void:
 	if _dead or not is_inside_tree():
 		return
-	if kind == "comet":
+	# Ringplaneet (Daan 13 dec): ring-asteroïden hebben ook een baan en blijven in hun ring.
+	if kind == "comet" or (kind == "asteroid" and not orbit.is_empty()):
 		_follow_orbit(delta)
 	elif kind == "asteroid":
 		_cohesion(delta)
@@ -548,8 +549,8 @@ func get_run_state() -> Dictionary:
 		"x": global_position.x, "y": global_position.y,
 		"vx": velocity.x, "vy": velocity.y,
 	}
-	if kind == "comet":
-		data["orbit"] = orbit.duplicate()
+	if not orbit.is_empty():
+		data["orbit"] = orbit.duplicate()  # komeet, of asteroïde in een ring
 	if kind == "wreck":
 		data["wreck"] = {"path": wreck_texture_path, "rx": wreck_region.position.x, "ry": wreck_region.position.y,
 			"rw": wreck_region.size.x, "rh": wreck_region.size.y, "scale": wreck_scale, "angle": _angle,
@@ -573,6 +574,8 @@ func apply_run_state(data: Dictionary) -> void:
 		orbit = _clean_orbit(data.get("orbit"))
 		if orbit.is_empty():
 			kind = "asteroid"  # kapotte baan: dan maar een gewone rots
+	elif kind == "asteroid" and data.has("orbit"):
+		orbit = _clean_orbit(data.get("orbit"))  # ring-asteroïde; kapot = gewone rots
 	if kind == "wreck":
 		var w: Dictionary = SaveSystem.dict_or_empty(data.get("wreck"))
 		var path: String = str(w.get("path", ""))

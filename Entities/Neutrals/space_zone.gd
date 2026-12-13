@@ -28,9 +28,9 @@ const KINDS := ["wind", "dust", "nebula", "radiation", "heat", "cold"]
 const DEFAULTS := {"wind_force": 380.0, "wind_width": 520.0, "dust_radius": 600.0, "nebula_radius": 650.0,
 	"nebula_drag": 900.0, "hazard_radius": 520.0, "hazard_dps": 6.0, "dust_reveal": 220.0,
 	"size_min": 0.333, "size_max": 1.0}
-const COLORS := {"dust": Color(0.6, 0.5, 0.4, 0.55), "nebula": Color(0.55, 0.35, 0.75, 0.35),
+const COLORS := {"dust": Color(0.6, 0.5, 0.4, 0.55), "nebula": Color(0.5, 0.32, 0.72, 0.78),
 	"radiation": Color(0.6, 1.0, 0.3, 0.25), "heat": Color(1.0, 0.45, 0.2, 0.25), "cold": Color(0.4, 0.75, 1.0, 0.25),
-	"wind": Color(1.0, 0.95, 0.7, 0.35)}
+	"wind": Color(1.0, 0.95, 0.7, 0.7)}
 const TICK := 0.5
 
 static var player_dust_left: float = 0.0
@@ -161,11 +161,15 @@ func _draw() -> void:
 		var along: Vector2 = direction
 		var side: Vector2 = direction.orthogonal()
 		var length: float = RoomBounds.size().length()
-		for i in 24:
-			var lane: float = (float(i % 6) / 5.0 - 0.5) * radius * 1.8
-			var at: float = fmod(float(i) * 397.0 + _time * 260.0, length) - length / 2.0
+		# Daan 13 dec: duidelijker. Een zachte gele baan, plus meer en langere streepjes.
+		var band := PackedVector2Array([-along * length / 2.0 - side * radius, along * length / 2.0 - side * radius,
+			along * length / 2.0 + side * radius, -along * length / 2.0 + side * radius])
+		draw_colored_polygon(band, Color(color.r, color.g, color.b, 0.08))
+		for i in 48:
+			var lane: float = (float(i % 8) / 7.0 - 0.5) * radius * 1.8
+			var at: float = fmod(float(i) * 397.0 + _time * 320.0, length) - length / 2.0
 			var start: Vector2 = along * at + side * (lane + sin(_time * 2.0 + i) * 12.0)
-			draw_line(start, start + along * 70.0, color, 3.0, true)
+			draw_line(start, start + along * 120.0, color, 4.0, true)
 		return
 	var edge: PackedVector2Array = BlobShape.outline(_waves, radius)
 	draw_colored_polygon(edge, color)

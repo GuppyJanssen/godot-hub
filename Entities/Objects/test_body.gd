@@ -454,6 +454,9 @@ func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 	if _gun_reload > 0.0:
 		_gun_reload -= delta
 		return
+	if distance <= gun.weapon_range * EnemyGun.fire_reach():
+		_combat_target = target  # kou-units cirkelen hierom en bouwen ijs (Daan 13 dec)
+		_combat_left = COMBAT_MEMORY
 	if _fire_cooldown > 0.0 or distance > gun.weapon_range * EnemyGun.fire_reach() or not _can_shoot_at(target):
 		return
 	# Front-regel (Daan 12 dec): een vijandelijke fabriek kennen ze wel (ze vliegen erheen), maar ze
@@ -461,7 +464,8 @@ func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 	if target.is_in_group("factories") and scan_radius > 0.0 and distance > scan_radius:
 		return
 	# Alleen naar voren schieten (Daan, 12 dec): eerst de neus naar het doel draaien.
-	if faces_player and not EnemyGun.in_fire_cone(global_rotation, target.global_position - global_position):
+	# Uitzondering (Daan 13 dec): kou-units cirkelen om hun doel en mogen dus zijwaarts schieten.
+	if faces_player and _move_style != "cold" and not EnemyGun.in_fire_cone(global_rotation, target.global_position - global_position):
 		return
 	# Bom of raket: friendly fire telt mee. Te veel eigen units bij het doel? Even wachten.
 	if gun.explosion_radius > 0.0 and gun.explosion_damage > 0.0 \
@@ -824,6 +828,9 @@ func apply_run_state(data: Dictionary) -> void:
 		faction = saved_faction
 		unit_type = saved_type
 		_load_stats()
+		# Daan 13 dec: na terugkomen hadden Wild Aliens (F1) het plaatje van een spore, omdat het plaatje
+		# al in _ready was gekozen voor de standaardfactie. Opnieuw kiezen voor de bewaarde factie/type.
+		_apply_unit_sprite()
 	current_health = clampi(SaveSystem._safe_int(data.get("hp", max_health)), 1, max_health)
 	if shield != null:
 		shield.restore(SaveSystem._safe_float(data.get("shield", shield.max_value)))
@@ -1281,9 +1288,14 @@ func _steer(target_velocity: Vector2, accel_scale: float, delta: float) -> void:
 ##   "heat_boost:2.2/heat_cycle:1.5/zig_angle:50/zig_flip:0.3/zig_cycle:1.5/phase_jump:140/phase_interval:1.2/cold_orbit:0.6"
 ## Kamikaze (spores), schuwe units en gebouwen doen niet mee.
 const STYLE_DEFAULTS := {"heat_boost": 2.2, "heat_cycle": 1.5, "zig_angle": 50.0, "zig_flip": 0.3, "zig_cycle": 1.5,
-	"phase_jump": 140.0, "phase_interval": 1.2, "cold_orbit": 0.6, "ice_interval": 1.5, "ice_max": 6.0}
+	"phase_jump": 140.0, "phase_interval": 1.2, "cold_orbit": 0.6, "ice_interval": 1.5, "ice_max": 6.0,
+	"cold_speed": 1.8, "cold_orbit_radius": 380.0}
 var _move_style: String = "-"
 var _style_time: float = 0.0
+## Laatste doel waar deze unit op schoot (of binnen bereik had), en hoe lang hij dat nog onthoudt.
+const COMBAT_MEMORY := 2.0
+var _combat_target: Node2D = null
+var _combat_left: float = 0.0
 var _phase_left: float = 0.0
 
 
@@ -1339,11 +1351,17 @@ func _element_style(target_velocity: Vector2, delta: float) -> Vector2:
 			var flip: float = 1.0 if fmod(_style_time, maxf(0.05, style_setting("zig_flip")) * 2.0) < style_setting("zig_flip") else -1.0
 			return target_velocity.rotated(deg_to_rad(style_setting("zig_angle")) * flip) * 1.6
 		"cold":
+			# Daan 13 dec: alleen tijdens een aanval ijs bouwen, dan snel rondjes om het doel draaien.
+			_combat_left -= delta
+			if _combat_left <= 0.0 or not is_instance_valid(_combat_target):
+				return target_velocity
 			_drop_ice(delta)
-			if target_velocity.length() < movement_speed * 0.3:
-				var around: Vector2 = velocity.normalized() if velocity.length_squared() > 1.0 else Vector2.from_angle(_style_time)
-				return around.rotated(style_setting("cold_orbit") * delta * 10.0) * movement_speed * 0.7
-			return target_velocity
+			var from_target: Vector2 = global_position - _combat_target.global_position
+			var dist: float = maxf(1.0, from_target.length())
+			var radius: float = clampf(style_setting("cold_orbit_radius"), 60.0, 3000.0)
+			var tangent: Vector2 = from_target.orthogonal() / dist
+			var inward: Vector2 = -from_target / dist * clampf((dist - radius) / radius, -1.0, 1.0)
+			return (tangent + inward).normalized() * movement_speed * clampf(style_setting("cold_speed"), 0.2, 6.0)
 		"phasing":
 			_phase_left -= delta
 			if _phase_left <= 0.0 and target_velocity.length_squared() > 1.0:
@@ -1428,6 +1446,8 @@ func _update_skittish(player: Node2D, delta: float) -> bool:
 		if to_herd.length() > HERD_KEEP:
 			_ai_state = "volgt de kudde"
 			_steer(to_herd.normalized() * movement_speed * 0.6, 1.0, delta)
+		elif _scavenge(delta):
+			pass  # op weg naar een wrak, of eraan aan het knagen
 		else:
 			_ai_state = "zwerft (schuw)"
 			_wander(delta)
@@ -1459,6 +1479,38 @@ func _update_skittish(player: Node2D, delta: float) -> bool:
 		escape = escape.normalized() + to_herd.normalized() * HERD_PULL
 	_ai_state = "vlucht (schuw)"
 	_steer(escape.normalized() * movement_speed, 1.0, delta)
+	return true
+
+
+## Aaseters (Daan 13 dec): zonder gevaar zoeken Wild Aliens wrakken op en knagen ze kapot (scavengen;
+## het wrak laat dan gewoon zijn loot vallen). enemy_behavior_settings: scavenge_radius (hoe ver ze
+## zoeken), scavenge_dps (schade per seconde aan het wrak). Zoeken elke SIGHT_CHECK_SECONDS (prestaties).
+var _wreck: Node2D = null
+var _wreck_check_left: float = 0.0
+
+func _scavenge(delta: float) -> bool:
+	_wreck_check_left -= delta
+	if _wreck_check_left <= 0.0 or not is_instance_valid(_wreck):
+		_wreck_check_left = SIGHT_CHECK_SECONDS * 3.0
+		_wreck = null
+		var best: float = clampf(EnemyGun.behavior("scavenge_radius"), 0.0, 10000.0)
+		for node in get_tree().get_nodes_in_group("neutrals"):
+			if node is NeutralBody and is_instance_valid(node) and (node as NeutralBody).kind == "wreck":
+				var d: float = global_position.distance_to((node as Node2D).global_position)
+				if d < best:
+					best = d
+					_wreck = node
+	if not is_instance_valid(_wreck):
+		return false
+	var to_wreck: Vector2 = _wreck.global_position - global_position
+	var reach: float = body_radius + NeutralBody.BASE_RADIUS * float((_wreck as NeutralBody).size) + 30.0
+	if to_wreck.length() > reach:
+		_ai_state = "zoekt een wrak"
+		_steer(to_wreck.normalized() * movement_speed, 1.0, delta)
+	else:
+		_ai_state = "knaagt aan een wrak"
+		_steer(Vector2.ZERO, 1.0, delta)
+		_wreck.take_damage(clampf(EnemyGun.behavior("scavenge_dps"), 0.0, 1000.0) * delta, false)
 	return true
 
 

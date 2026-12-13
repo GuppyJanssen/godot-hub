@@ -42,9 +42,10 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(player) and player.has_method("take_damage") and not SpecialRooms.player_protected(kind):
 		DeathCause.note(player, tr("de straling van een supernovarest"))
 		player.take_damage(DamageCalc.scaled(amount, kind, player))
-	for node in get_tree().get_nodes_in_group("enemies"):
-		if node is Node2D and is_instance_valid(node) and node.has_method("take_damage") and not node is BossBody:
-			node.take_damage(DamageCalc.scaled(amount, kind, node), false)
+	# Vijanden én hun gebouwen krijgen ook schade (Daan 13 dec); met flits, zodat je het ziet.
+	for node in get_tree().get_nodes_in_group("targets"):
+		if node is Node2D and is_instance_valid(node) and node != player and node.has_method("take_damage") and not node is BossBody:
+			node.take_damage(DamageCalc.scaled(amount, kind, node), false)  # geen flits: het tikt elke halve seconde
 
 
 ## Eerste bezoek: hoopjes crystal verspreid door de kamer.

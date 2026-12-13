@@ -23,6 +23,13 @@ class_name TargetPicker
 ##   gedeeld rooster zoals bij de loot.
 
 const SETTINGS_ROW := "world"
+## Factie van de Wild Aliens (NeutralPopulator.WILD_FACTION).
+const WILD_FACTION := "x"
+
+
+## Is de huidige kamer een front (twee facties; RoomPopulator zet dan pop_second)?
+static func in_front_room() -> bool:
+	return str(RunState.get_room_change(LevelManager.current_layer, LevelManager.current_room_index, "pop_second", "")) != ""
 
 
 ## Hoort 'other' bij een andere factie dan 'my_faction' (en leeft hij nog)?
@@ -63,15 +70,28 @@ static func pick(me: Node2D, my_faction: String, damage_type: String, radius: fl
 	if radius <= 0.0 or not is_instance_valid(me) or not me.is_inside_tree():
 		return null
 	var candidates: Array = []
+	var aliens: Array = []
 	var nearest: float = INF
+	var alien_nearest: float = INF
+	# Wild Aliens (Daan 13 dec): voor facties nooit het hoofddoel. De speler gaat al voor (test_body),
+	# andere facties gaan ook voor; in een frontkamer negeren facties de aliens helemaal.
+	var skip_aliens: bool = my_faction != WILD_FACTION and in_front_room()
 	for node in me.get_tree().get_nodes_in_group("targets"):
 		if node == me or not is_hostile_to(my_faction, node):
 			continue
 		var d: float = me.global_position.distance_to(node.global_position)
 		if d > radius:
 			continue
+		if my_faction != WILD_FACTION and str(node.faction) == WILD_FACTION:
+			if not skip_aliens:
+				aliens.append([node, d])
+				alien_nearest = minf(alien_nearest, d)
+			continue
 		candidates.append([node, d])
 		nearest = minf(nearest, d)
+	if candidates.is_empty():
+		candidates = aliens  # alleen als er niets anders is
+		nearest = alien_nearest
 	if candidates.is_empty():
 		return null
 	var reach: float = nearest + switch_range()
