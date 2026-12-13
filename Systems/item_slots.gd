@@ -74,6 +74,7 @@ static func has_free_slot() -> bool:
 static func add(id: String) -> bool:
 	if not is_single_use(id):
 		return false
+	Discovery.note("item", id)
 	if id == CurseTeleport.ROW:
 		_start_curse()
 		touch()

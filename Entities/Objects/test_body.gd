@@ -1032,6 +1032,7 @@ func _physics_process(delta: float) -> void:
 			_forget_alarm()
 		_update_unit_target(player)
 		_separation = _compute_separation()
+		_note_seen(player)
 	
 	var to_player: Vector2 = player.global_position - global_position
 	var distance: float = to_player.length()
@@ -2359,3 +2360,22 @@ static func _player_radius(player: Node) -> float:
 	if "body_radius" in player:
 		return float(player.body_radius)
 	return Player.BODY_RADIUS
+
+
+# --- Bestiary (ronde 32): deze vijand is gezien zodra hij binnen SEEN_DISTANCE van de speler komt ---
+const SEEN_DISTANCE := 1000.0
+var _seen_noted: bool = false
+
+
+func _note_seen(player: Node2D) -> void:
+	if _seen_noted or faction == "" or unit_type == "" or not is_instance_valid(player):
+		return
+	if global_position.distance_to(player.global_position) > SEEN_DISTANCE:
+		return
+	_seen_noted = true
+	Discovery.note("faction", faction)
+	Discovery.note("unit", "%s:%s" % [faction, unit_type])
+	if faction == TargetPicker.WILD_FACTION:
+		Discovery.note("neutral", "neutral_wild_aliens")
+	elif unit_type == Convoy.CARGO_TYPE:
+		Discovery.note("neutral", Convoy.ROW)

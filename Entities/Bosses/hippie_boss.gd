@@ -32,6 +32,7 @@ func _ready() -> void:
 	super._ready()
 	if is_queued_for_deletion():
 		return
+	Discovery.note("boss", ROW_ID)  # bestiary (ronde 32)
 	_wheels_left = clampi(roundi(setting("wheels", 4.0)), 1, 8)
 	_wheel_hp = setting("wheel_health", 150.0)
 	invulnerable = true

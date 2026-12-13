@@ -194,6 +194,7 @@ func _ready() -> void:
 
 		# Leg de loot en de vijanden terug zoals ze waren toen je deze kamer verliet.
 		_restore_room()
+		_note_neutrals.call_deferred()
 	
 	_check_barriers()
 	# Nu staan de balken goed (open of dicht): laat ze zien.
@@ -609,6 +610,24 @@ func _restore_room() -> void:
 			inst.apply_run_state(data)
 	
 	room_ready = true
+
+
+## Bestiary (ronde 32): alles wat neutraal in deze kamer staat telt als gezien zodra je de kamer in komt.
+## De SSoT-rij komt uit NeutralBody.ROWS (asteroïde, komeet, wrak) of uit de constante ROW van het script.
+func _note_neutrals() -> void:
+	for n in get_tree().get_nodes_in_group("neutrals"):
+		if not is_instance_valid(n):
+			continue
+		var row: String = ""
+		if n is NeutralBody:
+			row = str(NeutralBody.ROWS.get(n.kind, ""))
+		elif n.get_script() != null:
+			row = str((n.get_script() as Script).get_script_constant_map().get("ROW", ""))
+		if row.begins_with("neutral_"):
+			Discovery.note("neutral", row)
+	var special: String = SpecialRooms.kind_at(my_layer, my_room)
+	if special != "":
+		Discovery.note("neutral", SpecialRooms.row(special))
 
 
 ## Zet een in code gemaakt object terug (geen .tscn). Zelfde veiligheidsregels als bij scenes:

@@ -7,6 +7,9 @@ func _ready() -> void:
 	MenuBackground.create(self)
 	# Titelscherm (Daan, 29 nov): "Last Sojourner" bovenin, "LJV studios" onderin.
 	MenuBackground.add_title(self)
+	# Terug in het hoofdmenu: wat je voor het eerst vond of vrijspeelde (ronde 32, Daan 13 dec).
+	Discovery.flush()
+	NewFindsPopup.show_if_new.call_deferred(self)
 	# Bepaal of er een actieve run openstaat op de schijf (Net als bij jullie Continue-knop!)
 	var has_active_run: bool = SaveSystem.has_current_run() or RunState.has_saved_run()
 
@@ -123,6 +126,13 @@ func _add_settings_and_difficulty() -> void:
 	settings_btn.pressed.connect(func() -> void: SettingsMenu.open(self))
 	box.add_child(settings_btn)
 	box.move_child(settings_btn, exit_btn.get_index())
+	# Bestiary (ronde 32): alles wat je gezien/gevonden hebt, met info per factie na een wrakscan.
+	var bestiary_btn := Button.new()
+	bestiary_btn.name = "BestiaryButton"
+	bestiary_btn.text = tr("Bestiary")
+	bestiary_btn.pressed.connect(func() -> void: Bestiary.open(self))
+	box.add_child(bestiary_btn)
+	box.move_child(bestiary_btn, settings_btn.get_index())
 	var info := Label.new()
 	info.name = "DifficultyLabel"
 	var difficulty: int = clampi(SaveSystem.new().get_loaded_meta_progress().difficulty, 0, 2)

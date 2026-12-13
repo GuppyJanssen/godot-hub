@@ -997,6 +997,7 @@ func _try_unlock(skill_id: String) -> void:
 		_update_popup()
 		return
 	current_meta.unlocked_skills.append(skill_id)
+	Discovery.note("unlock", skill_id)  # pop-up "Nieuw gevonden" (ronde 32)
 	# Geselecteerd laten: het vak blijft staan, de volgende klik zet punten.
 	if not current_meta.discovered_skills.has(skill_id):
 		current_meta.discovered_skills.append(skill_id)

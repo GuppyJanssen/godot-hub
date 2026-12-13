@@ -119,6 +119,7 @@ func start_new_run(new_difficulty: int = 1, seed_value: int = -1, character_id: 
 ## Geeft de run-loot terug en wist de run. Tel de loot zelf op bij de kluis,
 ## of luister naar het signaal run_ended.
 func end_run() -> Dictionary:
+	Discovery.flush()
 	var final_loot: Dictionary = loot.duplicate()
 	var seconds: float = run_seconds
 	if active:
@@ -143,6 +144,8 @@ func end_run() -> Dictionary:
 
 func add_loot(currency: String, amount: int) -> void:
 	currency = LootResources.normalize(currency)
+	if amount > 0:
+		Discovery.note("loot", currency)  # bestiary + pop-up "Nieuw gevonden" (ronde 32)
 	var total: int = get_loot(currency) + amount
 	loot[currency] = total
 	loot_changed.emit(currency, total)
@@ -272,6 +275,7 @@ func has_weapon(weapon_id: String) -> bool:
 func add_weapon(weapon_id: String) -> int:
 	if weapon_id == "" or has_weapon(weapon_id):
 		return -1
+	Discovery.note("weapon", weapon_id)
 	for slot in WEAPON_SLOT_COUNT:
 		if str(weapon_slots[slot]) == "":
 			weapon_slots[slot] = weapon_id
@@ -548,6 +552,7 @@ func module_active(slot: int) -> bool:
 func add_module(module_id: String) -> int:
 	if not ShipModules.is_module(module_id):
 		return -1
+	Discovery.note("module", module_id)
 	for slot in MODULE_SLOT_COUNT:
 		if str(module_slots[slot]) == "":
 			module_slots[slot] = module_id
@@ -727,6 +732,7 @@ func save() -> bool:
 	if not active:
 		return false
 	store_carried()
+	Discovery.flush()  # vondsten voor de bestiary mee opslaan (ronde 32)
 
 	var data: Dictionary = {
 		"run_seconds": run_seconds,

@@ -27,6 +27,7 @@ func _ready() -> void:
 	super._ready()
 	if is_queued_for_deletion():
 		return
+	Discovery.note("boss", ROW_ID)  # bestiary (ronde 32)
 	set_texture(PlaceholderArt.placeholder_path("Bosses", "candy_red"), 120.0)
 	_dir = Vector2.from_angle(randf() * TAU)
 

@@ -37,6 +37,8 @@ func _ready() -> void:
 	var raw: Variant = Game.get_meta("last_run_summary", {}) if is_instance_valid(Game) else {}
 	_summary = raw if raw is Dictionary else {}
 	_build_ui()
+	# Na de run: wat je voor het eerst vond of vrijspeelde (ronde 32, Daan 13 dec).
+	NewFindsPopup.show_if_new.call_deferred(self)
 
 
 func _build_ui() -> void:

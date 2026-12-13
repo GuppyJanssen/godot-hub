@@ -105,6 +105,7 @@ func _ready() -> void:
 	# Skills Infiltrator (levensbalken in een cirkel) en Glitch drive (sprong naar een andere kamer), ronde 29.
 	InfiltratorOverlay.attach(self)
 	ReloadBar.attach(self)  # herlaadbalkje onder het schip (ronde 30)
+	WreckScanner.attach(self)  # wrakken scannen voor de bestiary (ronde 32)
 	RoomScout.attach(self)
 	AegisOrbs.attach(self)  # skill Aegis: schildjes om het schip (ronde 31)  # skill Verkenner: wat zit er in de kamers hiernaast (ronde 30)
 	GlitchDrive.attach(self)
