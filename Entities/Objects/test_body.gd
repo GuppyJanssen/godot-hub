@@ -1584,6 +1584,7 @@ func _try_hide() -> bool:
 		var reach: float = body_radius + NeutralBody.BASE_RADIUS * rock.size + 12.0
 		if global_position.distance_to(rock.global_position) <= reach and rock.nest.size() < max_nest:
 			rock.nest.append(unit_type)
+			Sfx.play("alien_hide", global_position)
 			RunState.mark_dead(LevelManager.current_layer, LevelManager.current_room_index, name)
 			remove_from_group("saveable")
 			remove_from_group("enemies")
@@ -1605,6 +1606,9 @@ func _frenzy_active() -> bool:
 
 
 func _start_frenzy(aggressor: Node2D) -> void:
+	if _frenzy_target == aggressor:
+		return  # al bezig: niet elke frame opnieuw iedereen oproepen (prestaties)
+	Sfx.play("alien_swarm", global_position)
 	var radius: float = clampf(EnemyGun.behavior("frenzy_radius"), 0.0, 5000.0)
 	for unit in get_tree().get_nodes_in_group("enemies"):
 		if unit is Node2D and is_instance_valid(unit) and "faction" in unit and str(unit.faction) == faction \

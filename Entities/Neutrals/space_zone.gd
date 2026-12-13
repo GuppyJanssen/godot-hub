@@ -32,6 +32,10 @@ const COLORS := {"dust": Color(0.6, 0.5, 0.4, 0.55), "nebula": Color(0.5, 0.32, 
 	"radiation": Color(0.6, 1.0, 0.3, 0.25), "heat": Color(1.0, 0.45, 0.2, 0.25), "cold": Color(0.4, 0.75, 1.0, 0.25),
 	"wind": Color(1.0, 0.95, 0.7, 0.7)}
 const TICK := 0.5
+## Plaatje per soort (Daan 13 dec: mooie wolken in de stijl van de ionenwolk). Ontbreekt het, dan de
+## effen kleur. Alpha = hoe doorzichtig het plaatje wordt getekend (keuze Claude, nog bekijken).
+const TEXTURE_ALPHA := {"dust": 0.8, "nebula": 0.85, "radiation": 0.6, "heat": 0.6, "cold": 0.6}
+var _texture: Texture2D = null
 
 static var player_dust_left: float = 0.0
 
@@ -70,6 +74,11 @@ func _ready() -> void:
 		var hi: float = clampf(setting("size_max"), lo, 3.0)
 		radius = IonCloud.max_radius() * lerpf(lo, hi, clampf(size_factor, 0.0, 1.0))
 	_waves = BlobShape.make(shape_seed)
+	if kind != "wind":
+		var path: String = PlaceholderArt.placeholder_path("Neutral", "zone_" + kind)
+		if path != "":
+			_texture = PlaceholderArt.load_texture(path)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
 func _exit_tree() -> void:
@@ -172,9 +181,19 @@ func _draw() -> void:
 			draw_line(start, start + along * 120.0, color, 4.0, true)
 		return
 	var edge: PackedVector2Array = BlobShape.outline(_waves, radius)
-	draw_colored_polygon(edge, color)
+	if _texture != null:
+		# UV: de vlek over het midden van het plaatje (de rand van het plaatje is al zacht).
+		var reach: float = 1.0
+		for p in edge:
+			reach = maxf(reach, p.length())
+		var uvs := PackedVector2Array()
+		for p in edge:
+			uvs.append(p / (reach * 2.15) + Vector2(0.5, 0.5))
+		draw_colored_polygon(edge, Color(1, 1, 1, float(TEXTURE_ALPHA.get(kind, 0.7))), uvs, _texture)
+	else:
+		draw_colored_polygon(edge, color)
 	edge.append(edge[0])
-	draw_polyline(edge, Color(color.r, color.g, color.b, 0.6), 3.0)
+	draw_polyline(edge, Color(color.r, color.g, color.b, 0.35 if _texture != null else 0.6), 3.0)
 	if kind in ["radiation", "heat", "cold"]:
 		var font: Font = ThemeDB.fallback_font
 		draw_string(font, Vector2(-120, -radius - 12), tr("Gevarenzone: ") + kind, HORIZONTAL_ALIGNMENT_CENTER, 240, 22, Color(color.r, color.g, color.b, 0.9))

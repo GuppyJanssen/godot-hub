@@ -452,6 +452,7 @@ func _release_nest(parent: Node) -> void:
 	var packed: PackedScene = load(NeutralPopulator.UNIT_SCENE) as PackedScene
 	if packed == null:
 		return
+	Sfx.play("alien_nest_burst", global_position)
 	for i in mini(nest.size(), NEST_LIMIT):
 		var unit_type: String = str(nest[i])
 		if not EnemyStats.exists(NeutralPopulator.WILD_FACTION, unit_type):

@@ -189,6 +189,10 @@ const CATALOG := {
 	"mine_beep": {"vol": -8.0, "voices": 3, "gap": 0.2},
 	"mine_explode": {"voices": 3, "fallback": "explosion_small"},
 	"wreck_hit": {"vol": -10.0, "voices": 3, "fallback": "hit_shield"},
+	# Wild Aliens en asteroïden (ronde 27): kruipen in een rots, rots vol aliens breekt, samen aanvallen.
+	"alien_hide": {"vol": -8.0, "voices": 2, "gap": 0.2},
+	"alien_nest_burst": {"vol": -4.0, "voices": 2, "fallback": "asteroid_break"},
+	"alien_swarm": {"vol": -6.0, "voices": 2, "gap": 1.0},
 }
 ## Muziek: vol = dB-correctie, fallback = andere track als er (nog) geen bestand is, loop = herhalen.
 const MUSIC := {
