@@ -179,6 +179,9 @@ func _ready() -> void:
 		elif CandyRoom.is_candy(my_layer, my_room):
 			CandyRoom.build(self, my_layer, my_room)
 			Sfx.play_music("boss")
+		elif QueenRoom.is_queen_room(my_layer, my_room):
+			QueenRoom.build(self, my_layer, my_room)  # mini-baas (Daan 13 dec)
+			Sfx.play_music("boss")
 		else:
 			RoomPopulator.populate(factory_parent if factory_parent != null else self, my_layer, my_room)
 			# Eigen sfeer voor de boss room en voor een front (Daan, 7 dec); anders de gewone ruimte.

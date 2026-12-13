@@ -125,6 +125,8 @@ func _entries(tab: String) -> Array:
 			var out: Array = []
 			for row in Ssot.get_ids("faction"):
 				var f: String = str(row).trim_prefix(EnemyStats.FACTION_PREFIX)
+				if not Discovery.knows("faction", f):
+					continue  # Daan 13 dec: ??? alleen bij facties die je al zag
 				for u in UNIT_TYPES:
 					if EnemyStats.exists(f, u):
 						out.append("%s:%s" % [f, u])
@@ -140,7 +142,7 @@ func _entries(tab: String) -> Array:
 		"loot":
 			return Ssot.get_ids("loot")
 		"boss":
-			return Ssot.get_ids("boss")
+			return [QueenRoom.ID] + Ssot.get_ids("boss")
 	return []
 
 

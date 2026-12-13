@@ -12,17 +12,19 @@ static var _cache_seed: int = -1
 static var _cache_triangles: int = -1
 
 
+## Alleen als het snoepje al eens als baas verslagen is (BossOrder, Daan 13 dec).
 static func is_candy(ring: int, room_index: int) -> bool:
-	if LevelManager.in_test_room or not RunState.active or not Ssot.has_row(ROW):
+	if LevelManager.in_test_room or not RunState.active or not Ssot.has_row(ROW) or not BossOrder.is_mini_boss(ROW):
 		return false
 	return _rooms().has(Vector2i(ring, room_index))
 
 
 static func list() -> Array:
-	return _rooms().keys()
+	return _rooms().keys() if BossOrder.is_mini_boss(ROW) else []
 
 
-static func build(parent: Node, ring: int, room_index: int) -> void:
+## final = true: het snoepje is de eindbaas in de boss room (verslaan = run gewonnen).
+static func build(parent: Node, ring: int, room_index: int, final: bool = false) -> void:
 	var center: Vector2 = RoomBounds.size() / 2.0
 	var bowl := CandyBowl.new()
 	bowl.position = center
@@ -32,6 +34,7 @@ static func build(parent: Node, ring: int, room_index: int) -> void:
 	boss.ring = ring
 	boss.room = room_index
 	boss.bowl_center = center
+	boss.final_boss = final
 	boss.position = center + Vector2(0, -500)
 	parent.add_child(boss)
 

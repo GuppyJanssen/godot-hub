@@ -107,6 +107,8 @@ func _describe(ring: int, room: int) -> String:
 			parts.append(tr("veilige kamer"))
 		elif CandyRoom.is_candy(ring, room):
 			parts.append(tr("snoepjeskamer"))
+		elif QueenRoom.is_queen_room(ring, room):
+			parts.append(tr("koninginnekamer"))
 		var kind: String = SpecialRooms.kind_at(ring, room)
 		if kind != "":
 			parts.append(tr(kind.replace("_", " ")))

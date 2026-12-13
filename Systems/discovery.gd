@@ -141,4 +141,7 @@ static func display_name(category: String, id: String) -> String:
 			return Ssot.get_text(EnemyStats.faction_row(id), "ingame_name", id)
 		"neutral":
 			return Ssot.get_text(id if id.begins_with("neutral_") else "neutral_" + id, "ingame_name", id)
+		"boss":
+			if id == "x_queen":
+				return Ssot.get_text(EnemyStats.enemy_row("x", "queen"), "ingame_name", "Wild Aliens koningin")
 	return Ssot.get_text(id, "ingame_name", id)

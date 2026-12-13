@@ -1234,5 +1234,9 @@
  "Gescand: %s (zie bestiary)": {
   "nl": "Gescand: %s (zie bestiary)",
   "en": "Scanned: %s (see bestiary)"
+ },
+ "koninginnekamer": {
+  "nl": "koninginnekamer",
+  "en": "queen's lair"
  }
 }

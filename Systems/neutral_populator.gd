@@ -164,7 +164,7 @@ static func allowed(row: String, ring: int) -> bool:
 ## (Daan, 6 dec: een wit gat lag achter de winkelplaneet en de loot kwam op de planeet).
 ## De polen tellen al niet mee (allowed).
 static func is_safe_room(ring: int, room: int) -> bool:
-	return ShopRoom.is_shop(ring, room) or SanctuaryRoom.is_sanctuary(ring, room) or CandyRoom.is_candy(ring, room)
+	return ShopRoom.is_shop(ring, room) or SanctuaryRoom.is_sanctuary(ring, room) or CandyRoom.is_candy(ring, room) or QueenRoom.is_queen_room(ring, room)
 
 
 static func _size(rng: RandomNumberGenerator, row: String) -> float:

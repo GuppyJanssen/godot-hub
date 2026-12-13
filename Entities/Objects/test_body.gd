@@ -2282,6 +2282,12 @@ func _deferred_death(hit_dir: Vector2) -> void:
 	
 	# Onthoud in RunState dat deze vijand dood is. RunState bewaart dat voor de hele run.
 	RunState.mark_dead(LevelManager.current_layer, LevelManager.current_room_index, name)
+	# Eindbaas (alien-koningin in de boss room, BossOrder): verslaan = run gewonnen.
+	if has_meta("final_boss"):
+		Discovery.note("boss", QueenRoom.ID)
+		var winner: Node = Game.active_player
+		if is_instance_valid(winner) and winner.has_method("win_run"):
+			winner.call_deferred("win_run")
 	# De factie-oorlog: de factie in deze kamer wordt iets zwakker.
 	var war: Node = get_node_or_null("/root/FactionWar")
 	if war != null:

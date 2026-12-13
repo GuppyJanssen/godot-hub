@@ -12,6 +12,8 @@ class_name CandyBoss
 const ROW_ID := "boss_candy"
 const SHOUT := "You get in the bowl!"
 var bowl_center: Vector2 = Vector2.ZERO
+## Eindbaas in de boss room (BossOrder, driehoek 2): verslaan = run gewonnen.
+var final_boss: bool = false
 var _shot_left: float = 2.0
 var _shout_left: float = 0.5
 var _shout_show: float = 0.0
@@ -85,3 +87,11 @@ func _draw() -> void:
 	if _shout_show > 0.0:
 		var font: Font = ThemeDB.fallback_font
 		draw_string(font, Vector2(-130, -body_radius - 46), tr(SHOUT), HORIZONTAL_ALIGNMENT_CENTER, 260, 24, Color(1, 0.9, 0.9))
+
+
+func on_death() -> void:
+	if not final_boss:
+		return
+	var player: Node = Game.active_player
+	if is_instance_valid(player) and player.has_method("win_run"):
+		player.call_deferred("win_run")
