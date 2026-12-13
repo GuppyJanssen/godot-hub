@@ -755,6 +755,13 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - Geluiden glitch_jump, glitch_fail, glitch_shock (placeholders). Vertalingen in Data/translations.json.
 - SSoT: rijen skill_infiltrator en skill_glitch_drive na skill_radar (rij 108-109). CSV-hash na ronde 29: 2a28edf3.
 
+## Toegevoegd op 13 december 2026 (30) (ronde 30)
+- **ReloadBar** (`Systems/reload_bar.gd`, kind van de speler, top_level): het herlaadbalkje met sweet spot staat onder het schip, breedte 2 × body_radius. De HUD-rij toont tijdens het herladen alleen "Herladen…".
+- **Infiltrator 100**: NeutralBody.wreck_content() bepaalt de wrakinhoud één keer ("-", "w:<id>", "i:<id>"), bewaard in run state "content"; _drop_wreck_item gebruikt dat. Overlay toont het onder wrakken (infiltrator_wrecks). Stealth: InfiltratorOverlay.near_wreck (elke 0,15 s), wreck_hidden() in Player.is_hidden_from, note_shot() in fire_primary_weapon (infiltrator_stealth / hide_range / stealth_break).
+- **Verkenner** (`Systems/room_scout.gd`, CanvasLayer 5, kind van de speler): teksten aan de schermranden over de buurkamers (scout_rooms / scout_detail / scout_strength uit skill_scout).
+- Studionaam: "LJV studios" (menu_background.gd FOOTER_TEXT; Feedback-tab 13 dec).
+- SSoT: skill_scout (rij 110), Infiltrator-mijlpalen 100-150. CSV-hash na ronde 30: 5398b8da.
+
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).
 - Claude gebruikt de sheet zelf (alle tabbladen) in de ingebouwde browser; Godot kan hij niet starten, Daan test.
