@@ -130,6 +130,7 @@ Status: **P** = placeholder van Claude, **→ x** = nog geen bestand, gebruikt x
 | shoot_beehive | Beehive | P | ja (13 dec (34)) |
 | shoot_ice_beam | IJsstraal | P | ja (13 dec (34)) |
 | shoot_drones | Drone-wapen op het vizier | P | ja (13 dec (34)) |
+| shoot_maser | Maser schiet (microgolf-mijnlaser, idee Daan) | P | ja (14 dec (36)) |
 | credits (muziek) | Onder de credits; nu terugval op menu | - | ja (13 dec (34)) |
 | victory (muziek) | Eindbaas verslagen (kort, geen loop); nu terugval op run_start | - | nee |
 
