@@ -1592,7 +1592,8 @@ func _update_convoy(fighting_unit: bool, target: Node2D, distance: float, delta:
 		_convoy_leader = _nearest_cargo()
 	var want: Vector2
 	if is_instance_valid(_convoy_leader):
-		var lead_vel: Vector2 = _convoy_leader.velocity if "velocity" in _convoy_leader else Vector2.ZERO
+		var lead_raw: Variant = _convoy_leader.get("velocity")
+		var lead_vel: Vector2 = lead_raw if lead_raw is Vector2 else Vector2.ZERO
 		var heading: Vector2 = lead_vel.normalized() if lead_vel.length_squared() > 1.0 else (convoy_exit - _convoy_leader.global_position).normalized()
 		var spacing: float = Convoy.setting("spacing")
 		var spot: Vector2 = _convoy_leader.global_position + heading * -0.4 * spacing + heading.orthogonal() * _formation_side * spacing
