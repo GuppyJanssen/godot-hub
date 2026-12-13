@@ -276,7 +276,7 @@ static func place(parent: Node, ring: int, room: int, first_visit: bool) -> void
 	if POINTER_LABELS.has(kind):
 		var pointer := HazardPointer.new()
 		parent.add_child(pointer)
-		pointer.track(node, POINTER_COLORS.get(kind, Color.WHITE), tr(POINTER_LABELS[kind]))
+		pointer.track(node, POINTER_COLORS.get(kind, Color.WHITE), TranslationServer.translate(POINTER_LABELS[kind]))  # static: geen tr(), wel de vertaalserver
 	if first_visit and node.has_method("first_visit_loot"):
 		node.call_deferred("first_visit_loot")
 
