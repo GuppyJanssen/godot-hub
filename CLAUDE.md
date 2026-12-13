@@ -737,6 +737,15 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - SSoT-kolommen herordenen: wacht op Daan (vraag in Open punten 9; met Apps Script `moveColumns` gaat het in één keer, alle verwijzingen gaan op kolomnaam dus breken niet).
 - CSV-hash na ronde 27: 1343bc58.
 
+## Toegevoegd op 13 december 2026 (28) (ronde 28)
+- **Konvooien** (`Systems/convoy.gd`, class Convoy): `Convoy.place` vanuit NeutralPopulator.populate, één worp per kamer per run (RunState-key convoy_done), factie = eigenaar van de kamer of links/rechts ervan (FactionWar.get_room_owner). Rollen cargo (unit_type "convoy"), escort (escort_type), commando (commando_type). Instellingen SSoT rij neutral_convoy (neutral_room_chance, neutral_min_ring, special_settings). F1 > Konvooi = test (forced).
+- test_body: `setup_convoy`, `_update_convoy` (eerste in de AI-keten), `_nearest_cargo`, `convoy_alarm` (via call_group "convoy_<id>" vanuit take_damage), `_leave_room` (mark_dead + uit de groepen). Bewaard in get_run_state ("convoy": [id, rol, exit_x, exit_y, paniek, jaagt]); apply_run_state controleert alles. Sprite-terugval `Units/<unit_type>.png` (Units/convoy.png).
+- **Factiefactoren wapen**: `EnemyGun.apply_faction_factors` (weapon_damage_factor, weapon_range_factor, weapon_knockback_factor; unit-waarde × factie-factor, leeg = 1) in `_load_weapon` op hoofd- en dichtbij-wapen.
+- **SSoT herordend** met een Apps Script (project "Untitled project" gekoppeld aan de sheet, functie ronde28; mag weg): groepen Naam & id | Wereld & beeld | Kamers & fabrieken | Neutrals | Loot drops | Grondstoffen | Pickup | Zicht | Verval | Health | Schild | Energie | Beweging | Schade | Wapen | Explosie | Sprites | Factie | Factie-oorlog | Gedrag | Spawner | Skill tree | Grijper | Skill-limieten. Unit-rijen staan nu 148-312 (unit_convoy op 151), neutral_convoy op 324. 410 kolommen.
+- Lokale CSV gelijkzetten na herordenen: kop uit de sheet halen, kolommen op naam herordenen (`$HOME/gen/rebuild28.py`), per regel hashes vergelijken.
+- Geluiden convoy_arrive, convoy_horn (placeholders). Momentopname van ijsblokken bewust overgeslagen: IceBlock is een script zonder scene en leeft maar 12 s.
+- CSV-hash na ronde 28: c051a87b.
+
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).
 - Claude gebruikt de sheet zelf (alle tabbladen) in de ingebouwde browser; Godot kan hij niet starten, Daan test.

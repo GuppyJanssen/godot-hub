@@ -104,6 +104,11 @@ Status: **P** = placeholder van Claude, **→ x** = nog geen bestand, gebruikt x
 | flare_wave | Hittegolf van de zonnevlam | P | ja (12 dec (24)) |
 | wormhole_open | Kamer met een wormhole-opening binnenkomen | P | ja (12 dec (25)) |
 | wormhole_travel | Door de wormhole vliegen | P | ja (12 dec (25)) |
+| alien_hide | Wild Alien kruipt in een asteroïde | P | ja (13 dec (27)) |
+| alien_nest_burst | Asteroïde vol aliens breekt open | P | ja (13 dec (27)) |
+| alien_swarm | Wild Aliens vallen samen aan | P | ja (13 dec (27)) |
+| convoy_arrive | Konvooi komt de kamer in | P | ja (13 dec (28)) |
+| convoy_horn | Konvooi aangevallen: claxon, versnelt | P | ja (13 dec (28)) |
 | victory (muziek) | Eindbaas verslagen (kort, geen loop); nu terugval op run_start | - | nee |
 
 Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
