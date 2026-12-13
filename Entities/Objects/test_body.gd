@@ -1510,7 +1510,7 @@ func _scavenge(delta: float) -> bool:
 	else:
 		_ai_state = "knaagt aan een wrak"
 		_steer(Vector2.ZERO, 1.0, delta)
-		_wreck.take_damage(clampf(EnemyGun.behavior("scavenge_dps"), 0.0, 1000.0) * delta, false)
+		_wreck.call("take_damage", clampf(EnemyGun.behavior("scavenge_dps"), 0.0, 1000.0) * delta, false)
 	return true
 
 

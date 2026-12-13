@@ -100,7 +100,7 @@ func _hurt_band() -> void:
 		_hit[node] = true
 		var shelter: Node2D = SpecialRooms.blocker_between(get_tree(), global_position, (node as Node2D).global_position)
 		if shelter != null:
-			shelter.take_damage(amount * _s("asteroid_factor", 1.0, 0.0, 100.0), false)
+			shelter.call("take_damage", amount * _s("asteroid_factor", 1.0, 0.0, 100.0), false)
 			continue
 		if node == player:
 			if SpecialRooms.player_protected(kind):
