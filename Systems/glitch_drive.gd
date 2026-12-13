@@ -107,6 +107,7 @@ func _try_jump() -> void:
 		if Mods.flat_total("glitch_aim") > 0.0 or randf() < 0.5:
 			Sfx.play_ui("glitch_fail")
 			_say("Glitch! De sprong mislukt")
+			_start_flicker()
 			return
 		var others: Array = SIDES.duplicate()
 		others.erase(side)
@@ -119,6 +120,7 @@ func _try_jump() -> void:
 	if target.x < 0:
 		Sfx.play_ui("glitch_fail")
 		_say("Glitch! Daar is geen kamer")
+		_start_flicker()
 		return
 	_travel(target)
 
@@ -195,6 +197,7 @@ func _arrive_shock() -> void:
 	if not is_instance_valid(_player) or not _player.is_inside_tree():
 		return
 	Sfx.play("glitch_shock", _player.global_position)
+	_start_flicker()
 	if _player.has_method("make_invulnerable"):
 		_player.call("make_invulnerable", setting("invulnerable"))
 	var radius: float = setting("shock_radius")
@@ -242,3 +245,34 @@ func carried_state() -> Dictionary:
 func apply_carried_state(data: Dictionary) -> void:
 	var left: float = clampf(SaveSystem._safe_float(data.get("left", 0.0)), 0.0, setting("cooldown"))
 	_ready_at_ms = Time.get_ticks_msec() + roundi(left * 1000.0)
+
+
+# --- Glitch-flikkering (ronde 33, plan): het schip trilt en kleurt kort cyaan/magenta bij een mislukte
+# sprong en bij aankomst. Alleen positie en self_modulate van het "Ship"-node (de doorzichtigheid voor
+# verstoppen zit in modulate en blijft van Player). Zachter met de instelling Flitsen.
+const FLICKER_SECONDS := 0.5
+const FLICKER_PIXELS := 5.0
+const FLICKER_COLORS := [Color(0.5, 1.0, 1.0), Color(1.0, 0.5, 1.0), Color.WHITE]
+var _flicker_left: float = 0.0
+
+
+func _start_flicker() -> void:
+	_flicker_left = FLICKER_SECONDS
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	if _flicker_left <= 0.0:
+		set_process(false)
+		return
+	_flicker_left -= delta
+	var ship: Node2D = _player.get_node_or_null("Ship") as Node2D if is_instance_valid(_player) else null
+	if ship == null:
+		return
+	if _flicker_left <= 0.0:
+		ship.position = Vector2.ZERO
+		ship.self_modulate = Color.WHITE
+		return
+	var strength: float = GameSettings.flash()
+	ship.position = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * FLICKER_PIXELS * strength
+	ship.self_modulate = Color.WHITE.lerp(FLICKER_COLORS[randi() % FLICKER_COLORS.size()], strength)

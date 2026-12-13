@@ -815,3 +815,17 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   CSV-code e9b0265d7e228391.
 - Nog niet via de vaste opslag: spore-markering, EMP-timer, bazenfase, golfkanon-golf, burst-salvo.
 
+
+## Toegevoegd op 13 december 2026 (33) (89b7975 t/m deze commit)
+- **Bazen per driehoek** (Daan): `Systems/boss_order.gd` (BossOrder): SSoT world.boss_order "x_queen/boss_candy/boss_hippie".
+  final_boss() = baas voor LevelManager.world_triangles (1 = koningin, 2 = snoepje, 3 = hippie); is_mini_boss(id) = al
+  verslagen. BossRoom.build kiest via BossOrder. Koningin = test_body (factie x, type queen, naam boss_queen, meta
+  "final_boss" -> win_run bij dood). CandyBoss.final_boss -> win_run. Mini-baas-kamers: CandyRoom (pas als mini-baas)
+  en nieuw `Systems/queen_room.gd` (QueenRoom, world.queen_rooms_per_run). game_room, NeutralPopulator.is_safe_room en
+  RoomScout kennen de koninginnekamer.
+- Bestiary: vijanden alleen van facties die je al zag (Daan). Bazen-tab heeft ook de koningin.
+- Opslaan: test_body bewaart t_emp (EMP + blind), AltFire bewaart het salvo (_pending_burst). Bewust niet bewaard:
+  bazenfase (Daan 6 dec: baas begint elke keer met volle levens), spore-markering (vervalt na 3 s), golfkanon-golf (<1 s).
+- Prestaties: space_zone en magnetar via SpatialGrid.
+- Glitch drive: flikkering (positie + self_modulate van "Ship", × GameSettings.flash()) bij mislukken en aankomst.
+- Sheet: SSoT kolommen boss_order, queen_rooms_per_run (Wereld GK, GL). 415 kolommen. CSV-code 3c96d7e80e4731a3.
