@@ -171,6 +171,9 @@ static func populate(parent: Node, ring: int, room_index: int) -> void:
 		if tower_rng.randf() < clampf(_setting("room_tower_chance"), 0.0, 1.0):
 			var near: Vector2 = placed[tower_rng.randi_range(0, mini(count, placed.size()) - 1)]
 			place_defense_towers(parent, owner, near, 1, tower_rng, placed)
+	# HQ of outpost van de factie, of de hackzone van een gesloopt HQ (ronde 34, Outposts).
+	if not late_front:
+		Outposts.place(parent, ring, room_index, placed)
 
 
 

@@ -182,6 +182,12 @@ func _ready() -> void:
 		elif QueenRoom.is_queen_room(my_layer, my_room):
 			QueenRoom.build(self, my_layer, my_room)  # mini-baas (Daan 13 dec)
 			Sfx.play_music("boss")
+		elif SafeRoomThemes.theme_at(my_layer, my_room) != "":
+			SafeRoomThemes.build(self, my_layer, my_room)  # veilige kamer met thema (ronde 34)
+			Sfx.play_music("safe_room")
+		elif SecretRoom.is_secret(my_layer, my_room):
+			SecretRoom.build(self, my_layer, my_room)  # geheime kamer achter het portal-schip (ronde 34)
+			Sfx.play_music("safe_room")
 		else:
 			RoomPopulator.populate(factory_parent if factory_parent != null else self, my_layer, my_room)
 			# Eigen sfeer voor de boss room en voor een front (Daan, 7 dec); anders de gewone ruimte.
@@ -194,6 +200,8 @@ func _ready() -> void:
 				Sfx.play_music("ambient_space")
 		# Neutrals (asteroïden, kometen, zwarte gaten): ook vóór het terugzetten, zie NeutralPopulator.
 		NeutralPopulator.populate(self, my_layer, my_room)
+		if my_layer == 0:
+			HomeTerminal.place(self)  # ruilbeurs en items vrijspelen op de thuisplaneet (ronde 34)
 
 		# Leg de loot en de vijanden terug zoals ze waren toen je deze kamer verliet.
 		_restore_room()

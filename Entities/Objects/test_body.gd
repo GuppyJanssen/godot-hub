@@ -1064,6 +1064,7 @@ func _physics_process(delta: float) -> void:
 	
 	_ai_state = ""
 	_since_hit += delta
+	_regen_buff(delta)
 	if _update_convoy(fighting_unit, target, distance, delta):
 		facing = velocity
 	elif _update_skittish(player, delta):
@@ -1845,9 +1846,29 @@ func _formation_point(goal: Vector2) -> Vector2:
 	return goal + to_goal.orthogonal() / d * spread * _formation_side * fade
 
 
+## Factiebuff "regen" (ronde 34): levens terug, maar pas REGEN_WAIT seconden na de laatste treffer.
+## Halve punten worden opgespaard (levens zijn hele getallen).
+const REGEN_WAIT := 3.0
+var _regen_store: float = 0.0
+
+
+func _regen_buff(delta: float) -> void:
+	if current_health >= max_health or _since_hit < REGEN_WAIT or passive:
+		return
+	var rate: float = FactionBuffs.value(faction, "regen")
+	if rate <= 0.0:
+		return
+	_regen_store += rate * delta
+	if _regen_store >= 1.0:
+		var whole: int = int(_regen_store)
+		_regen_store -= whole
+		current_health = mini(max_health, current_health + whole)
+
+
 ## Een duw (pixels per seconde) die uitdooft met de friction van deze vijand. Kogels en rammen.
 func apply_knockback(push: Vector2) -> void:
 	if push.is_finite():
+		push = FactionBuffs.push(faction, push)  # factiebuff (ronde 34)
 		_knockback = (_knockback + push).limit_length(SNAPSHOT_MAX_SPEED)
 
 
@@ -2111,6 +2132,7 @@ func emp(seconds: float) -> void:
 ## Een duw van buitenaf (duwmijn): telt op bij de terugstoot.
 func external_push(push: Vector2) -> void:
 	if push.is_finite():
+		push = FactionBuffs.push(faction, push)  # factiebuff (ronde 34): bijv. Barycenter onwrikbaar
 		_knockback += push.limit_length(2000.0)
 
 
@@ -2223,6 +2245,10 @@ func get_contact_damage() -> float:
 
 func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZERO) -> void:
 	if current_health <= 0: 
+		return
+	# Factiebuff "dodge" (ronde 34): alleen kogeltreffers met een richting, niet zuur/straling.
+	if hit_dir != Vector2.ZERO and amount > 0 and FactionBuffs.dodges(faction):
+		Sfx.play("unit_dodge", global_position)
 		return
 		
 	# Het schild vangt eerst op; alleen de rest gaat van de levens af.

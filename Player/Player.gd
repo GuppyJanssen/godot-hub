@@ -109,6 +109,7 @@ func _ready() -> void:
 	RoomScout.attach(self)
 	AegisOrbs.attach(self)  # skill Aegis: schildjes om het schip (ronde 31)  # skill Verkenner: wat zit er in de kamers hiernaast (ronde 30)
 	GlitchDrive.attach(self)
+	HelperDrones.attach(self)  # drone helpers als weapon_drones in een vak zit (ronde 34)
 	# Uitgerekende schaduw onder het schip (DropShadow, world/shadow_*). Uitgesteld: de sprite moet er zijn.
 	(func() -> void: DropShadow.attach(self, 1.2)).call_deferred()
 	# Bovenaanzicht: "floating". In de standaardstand (grounded, voor platformspellen) ziet Godot wat
@@ -748,6 +749,10 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 	elif special == "mine":
 		SpecialWeapons.drop_mine(self, SsotWeapon.from_ssot(str(Game.active_weapon_key), true), DamageCalc.PLAYER_SIDE)
 		bullets_to_spawn = 0
+	elif special == "drones":
+		# Drone helpers (ronde 34): de drones vuren op het vizier, het schip zelf niet.
+		HelperDrones.focus(self, crosshair.aim_point() if is_instance_valid(crosshair) else global_position + global_transform.x * 400.0)
+		bullets_to_spawn = 0
 	var is_push: bool = float(current_weapon_stats.get("is_push", 0.0)) == 1.0
 	if is_push:
 		_fire_push_wave(dmg, speed_mult, range_mult, size_mult, float(overrides.get("bullet_push", 0.0)))
@@ -806,6 +811,11 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 		bullet.cluster_damage = float(current_weapon_stats.get("cluster_damage", 0.0)) * damage_mult
 		bullet.homing_turn = float(current_weapon_stats.get("homing_turn", 0.0))
 		bullet.bullet_shield = int(current_weapon_stats.get("bullet_shield", 0))
+		# Beehive (ronde 34): de stukjes na de ontploffing zijn bijen die zelf een doel zoeken.
+		var weapon_key: String = str(Game.active_weapon_key)
+		bullet.cluster_homing = SpecialWeapons.setting(weapon_key, "bee_homing") if Ssot.has_row(weapon_key) else 0.0
+		# Synergie-mijlpalen (ronde 34, Synergies): fragmentatie, hoekschot, resonantie, zwerm, singulariteit.
+		Synergies.apply_to_bullet(bullet, self)
 		# Aegis (ronde 31): elke aegis_every-de kogel krijgt een schildje (0 = skill niet zo hoog).
 		var aegis_every: int = clampi(roundi(Mods.flat_total("aegis_every")), 0, 100)
 		if aegis_every > 0:
@@ -1211,6 +1221,8 @@ func win_run() -> void:
 	if _dead:
 		return
 	_dead = true  # niets meer raken of geraakt worden
+	# Credits (ronde 34): na eindbaas 4 helemaal, anders kort ("De wereld groeit...").
+	Game.set_meta("credits_full", BossOrder.is_last(BossOrder.final_boss()))
 	var save_system := SaveSystem.new()
 	var meta: MetaProgress = save_system.get_loaded_meta_progress()
 	meta.boss_wins = clampi(meta.boss_wins + 1, 0, SaveSystem.MAX_BOSS_WINS)
@@ -1220,7 +1232,7 @@ func win_run() -> void:
 	if is_inside_tree():
 		await get_tree().create_timer(WIN_DELAY, false).timeout
 	if is_inside_tree():
-		get_tree().call_deferred("change_scene_to_file", "res://Systems/death_screen.tscn")
+		get_tree().call_deferred("change_scene_to_file", "res://Systems/credits_screen.tscn")
 
 
 ## Run afsluiten (dood of gewonnen): samenvatting, buit naar de kluis, save weg.

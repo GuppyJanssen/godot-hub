@@ -176,6 +176,15 @@ func _rebuild_dashboard() -> void:
 	# Eenmalige items: één knop; elke klik legt het volgende item (alfabetisch) in het itemvak.
 	_add_dashboard_row("Wild Aliens", "Aaseters + koningin", "Zet neer (%d + 1)" % DEBUG_ALIEN_COUNT, _spawn_aliens)
 	_add_dashboard_row("Konvooi", "Factie van deze kamer", "Zet neer", _spawn_convoy)
+	# Ronde 34: alles uit het archief los te testen.
+	_add_dashboard_row("Monoliet", "Gave kiezen", "Zet neer", _r34.bind("monolith"))
+	_add_dashboard_row("Event", "Incoming transmission", "Mayday", _r34.bind("mayday"))
+	_add_dashboard_row("Event", "Incoming transmission", "Zoek en vernietig", _r34.bind("search_destroy"))
+	_add_dashboard_row("Easter egg", "Portaal / dolfijnen / Voyager", "Volgende", _r34.bind("egg"))
+	_add_dashboard_row("HQ hacken", "Zone bij je schip", "Zet neer", _r34.bind("hack"))
+	_add_dashboard_row("Thuisterminal", "Ruilbeurs + items", "Zet neer", _r34.bind("terminal"))
+	_add_dashboard_row("Credits", "Verlaat de run!", "Kort", _r34.bind("credits_short"))
+	_add_dashboard_row("Credits", "Verlaat de run!", "Lang", _r34.bind("credits_full"))
 	_add_dashboard_row("Eenmalig item", "In het itemvak (Q / R1)", "Geef: " + ItemSlots.display_name(_next_item_id()), _give_next_item)
 
 	# Wapens: elk wapen uit de SSOT als knop. Het wapen komt naast de speler op de grond te liggen,
@@ -369,6 +378,38 @@ func _spawn_convoy() -> void:
 	var room: int = LevelManager.current_room_index
 	var faction: String = Convoy.faction_for(ring, room)
 	Convoy.place(scene, ring, room, true, faction if faction != "" else "a")
+
+
+## Ronde 34: F1-knoppen voor de nieuwe onderdelen (alleen in een run met een speler).
+const DEBUG_EGGS := ["portal_ship", "dolphins", "voyager"]
+var _debug_egg: int = 0
+
+
+func _r34(what: String) -> void:
+	var scene: Node = get_tree().current_scene
+	var player: Node2D = Game.active_player
+	if scene == null or not is_instance_valid(player):
+		push_warning("F1: geen kamer of speler.")
+		return
+	var ring: int = LevelManager.current_layer
+	var room: int = LevelManager.current_room_index
+	match what:
+		"monolith":
+			Monolith.place(scene, ring, room, true)
+		"mayday", "search_destroy":
+			RoomEvents.maybe_start(scene, ring, room, what)
+		"egg":
+			EasterEggFlyby.spawn_egg(scene, str(DEBUG_EGGS[_debug_egg % DEBUG_EGGS.size()]))
+			_debug_egg += 1
+		"hack":
+			HqHack.spawn(scene, ring, room, "a", player.global_position + Vector2(0, -300))
+		"terminal":
+			HomeTerminal.place(scene)
+		"credits_short", "credits_full":
+			Game.set_meta("credits_full", what == "credits_full")
+			visible = false
+			get_tree().paused = false
+			get_tree().change_scene_to_file("res://Systems/credits_screen.tscn")
 
 
 ## Wild Aliens testen (7 dec (17)): DEBUG_ALIEN_COUNT aaseters (enemy_x_light) en één koningin

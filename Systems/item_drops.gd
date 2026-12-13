@@ -29,7 +29,8 @@ static func min_triangle(id: String) -> int:
 
 ## Mag dit item in deze driehoek (1, 2 of 3) vallen?
 static func allowed(id: String, triangle: int) -> bool:
-	return Ssot.has_row(id) and weight(id) > 0.0 and triangle >= min_triangle(id)
+	# Ronde 34: een item moet eerst vrijgespeeld zijn (ItemUnlocks, thuisplaneet).
+	return Ssot.has_row(id) and weight(id) > 0.0 and triangle >= min_triangle(id) and ItemUnlocks.can_drop(id)
 
 
 ## De eenmalige items die hier kunnen vallen, als [[id, gewicht], ...].

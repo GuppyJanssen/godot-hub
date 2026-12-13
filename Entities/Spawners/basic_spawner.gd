@@ -288,9 +288,9 @@ func _room_has_no_units() -> bool:
 
 # --- UITGANG: wat game_room.gd en FactoryIndicator vragen ---
 
-## Maakt dit gebouw units? Alleen een fabriek (building_type "factory") en geen testfabriek.
+## Maakt dit gebouw units? Een fabriek of een outpost (ronde 34), geen testfabriek.
 func produces_units() -> bool:
-	return not passive and building_type == "factory"
+	return not passive and (building_type == "factory" or building_type == "outpost")
 
 
 ## Stopt deze fabriek nooit (factory_unit_total = -1)?
@@ -467,6 +467,7 @@ func _own_units_alive() -> int:
 
 func spawn_single_enemy() -> void:
 	if is_destroyed or not enemy_scene or not is_instance_valid(active_scene): return
+	if not produces_units(): return  # torens en HQ maken geen units (ronde 34: ook als iets het vraagt)
 	
 	var inst = enemy_scene.instantiate()
 	
@@ -572,6 +573,9 @@ func _deferred_destruction() -> void:
 	# Onthoud in RunState dat deze fabriek kapot is (een testfabriek niet).
 	if not passive:
 		RunState.mark_dead(room_layer, room_index, my_id)
+		# Gesloopt HQ: hackzone (ronde 34, Outposts/HqHack).
+		if building_type == "hq":
+			Outposts.on_hq_destroyed(self, faction, room_layer, room_index)
 				
 	if is_instance_valid(spawn_timer):
 		spawn_timer.stop()

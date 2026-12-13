@@ -91,6 +91,8 @@ static func populate(parent: Node, ring: int, room: int) -> void:
 	SpecialRooms.place(parent, ring, room, first_visit)  # bijzondere kamers (pulsar, magnetar, ...)
 	Wormhole.place(parent, ring, room)  # één eenmalige shortcut per run
 	Convoy.place(parent, ring, room)  # konvooi van een factie (één worp per kamer per run)
+	Monolith.place(parent, ring, room)  # zeldzame monoliet met run-gaven (ronde 34)
+	RoomEvents.maybe_start(parent, ring, room)  # "incoming transmission" (ronde 34)
 	if RunState.get_room_change(ring, room, DONE_KEY, false):
 		return
 	RunState.set_room_change(ring, room, DONE_KEY, true)
@@ -164,7 +166,8 @@ static func allowed(row: String, ring: int) -> bool:
 ## (Daan, 6 dec: een wit gat lag achter de winkelplaneet en de loot kwam op de planeet).
 ## De polen tellen al niet mee (allowed).
 static func is_safe_room(ring: int, room: int) -> bool:
-	return ShopRoom.is_shop(ring, room) or SanctuaryRoom.is_sanctuary(ring, room) or CandyRoom.is_candy(ring, room) or QueenRoom.is_queen_room(ring, room)
+	return ShopRoom.is_shop(ring, room) or SanctuaryRoom.is_sanctuary(ring, room) or CandyRoom.is_candy(ring, room) \
+			or QueenRoom.is_queen_room(ring, room) or SafeRoomThemes.theme_at(ring, room) != "" or SecretRoom.is_secret(ring, room)
 
 
 static func _size(rng: RandomNumberGenerator, row: String) -> float:

@@ -105,6 +105,7 @@ func start_new_run(new_difficulty: int = 1, seed_value: int = -1, character_id: 
 	DeathCause.clear()
 	reset_weapons()
 	reset_modules()
+	ItemUnlocks.on_new_run()  # items die je "voor de volgende run" kocht (ronde 34)
 	
 	# De wereld groeit met het aantal bossoverwinningen van deze save (in F1 in te stellen vóór de run).
 	LevelManager.set_world_triangles(_triangles_for_save())

@@ -17,7 +17,8 @@ class_name SpecialWeapons
 ##   en raken de speler en zijn bondgenoten (lokdoel, verliefde units) niet.
 ## - Vijanden kunnen deze wapens ook krijgen (weapon_pool); dan werkt alles andersom.
 
-const DEFAULTS := {"emp_seconds": 60.0, "max_mines": 6.0, "arm_time": 0.8}
+const DEFAULTS := {"emp_seconds": 60.0, "max_mines": 6.0, "arm_time": 0.8, "bee_homing": 0.0, "bee_range": 700.0,
+	"drone_count": 2.0, "drone_interval": 0.8, "drone_range": 500.0, "drone_damage": 3.0, "drone_orbit": 70.0}
 
 
 static func setting(weapon_id: String, key: String) -> float:

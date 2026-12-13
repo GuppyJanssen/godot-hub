@@ -83,6 +83,9 @@ var debug_time_scale: float = 1.0
 ##   "contest", "contest_time"    welke hybride hier aan het ontstaan is, en hoe lang al
 ##   "cleared_at"   wanneer de speler de kamer leegmaakte (-1 = niet)
 var rooms: Array = []
+## Draaiing (graden) per driehoek bij de start: waar de startplekken van de facties liggen. Outposts
+## gebruikt dit voor het HQ en de afstand tot het HQ (ronde 34). Leeg bij een oude save = geen HQ's.
+var start_offsets: Array = []
 
 var _settings: Dictionary = {}
 var _accumulator: float = 0.0
@@ -130,8 +133,10 @@ func start_new_war(seed_value: int = -1) -> void:
 	# Elke driehoek krijgt een willekeurige draaiing; de drie facties staan 120° uit elkaar.
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = war_seed
+	start_offsets.clear()
 	for t in TRIANGLES.size():
 		var offset: float = rng.randf_range(0.0, 360.0)
+		start_offsets.append(offset)
 		for r in rooms.size():
 			if _ring_triangle(r) != t:
 				continue
@@ -187,6 +192,7 @@ func _lowest_faction_ring() -> int:
 func stop() -> void:
 	active = false
 	rooms.clear()
+	start_offsets.clear()
 	war_time = 0.0
 	_accumulator = 0.0
 
@@ -198,6 +204,7 @@ func get_state() -> Dictionary:
 		"seed": war_seed,
 		"time": war_time,
 		"rooms": rooms,
+		"offsets": start_offsets,
 	}
 
 
@@ -227,6 +234,11 @@ func load_state(data: Dictionary) -> void:
 			ring_rooms.append(room)
 		rooms.append(ring_rooms)
 
+	start_offsets.clear()
+	var saved_offsets: Variant = data.get("offsets", [])
+	if saved_offsets is Array and (saved_offsets as Array).size() == TRIANGLES.size():
+		for value in saved_offsets:
+			start_offsets.append(clampf(SaveSystem._safe_float(value), 0.0, 360.0))
 	war_seed = int(data.get("seed", 0))
 	war_time = float(data.get("time", 0.0))
 	active = bool(data.get("active", true))

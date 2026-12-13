@@ -203,6 +203,23 @@ const CATALOG := {
 	# Aegis (ronde 31): een schildje vangt een kogel, explosie of straal op.
 	"aegis_block": {"vol": -6.0, "voices": 3, "gap": 0.05},
 	"wreck_scan": {"vol": -8.0, "voices": 1, "gap": 0.5},
+	# --- Ronde 34 (placeholders van Claude; Karel maakt de echte) ---
+	"boss_phase": {"vol": -2.0, "voices": 1, "fallback": "boss_death"},         # eindbaas 4: nieuwe fase
+	"world_grow": {"vol": -4.0, "voices": 1, "pitch": 0.0},                      # credits: "De wereld groeit..."
+	"hq_hack_tick": {"vol": -8.0, "voices": 1, "gap": 0.3},                      # in de hackcirkel gevlogen
+	"hq_hack_done": {"vol": -3.0, "voices": 1, "fallback": "ui_buy"},           # HQ gehackt
+	"monolith_hum": {"vol": -8.0, "voices": 1, "gap": 1.0},                      # monoliet in de kamer
+	"monolith_choose": {"vol": -3.0, "voices": 1, "fallback": "ui_buy"},        # gave gekozen
+	"portal_enter": {"vol": -3.0, "voices": 1, "fallback": "glitch_jump"},      # portal-schip in
+	"transmission": {"vol": -4.0, "voices": 1, "gap": 1.0, "pitch": 0.0},       # incoming transmission
+	"event_success": {"vol": -3.0, "voices": 1, "fallback": "ui_buy", "pitch": 0.0},
+	"event_fail": {"vol": -3.0, "voices": 1, "fallback": "ui_error", "pitch": 0.0},
+	"singularity": {"vol": -5.0, "voices": 2, "gap": 0.1},                       # Heavy Rounds 100
+	"drone_shot": {"vol": -12.0, "voices": 3, "gap": 0.05, "fallback": "shoot_default"},
+	"unit_dodge": {"vol": -10.0, "voices": 2, "gap": 0.1, "fallback": "hit_armor"},  # factiebuff ontwijken
+	"shoot_beehive": {"vol": -6.0, "voices": 2, "fallback": "shoot_default"},
+	"shoot_ice_beam": {"vol": -10.0, "voices": 3, "gap": 0.06, "fallback": "shoot_laserbeam"},
+	"shoot_drones": {"vol": -10.0, "voices": 2, "fallback": "drone_shot"},
 }
 ## Muziek: vol = dB-correctie, fallback = andere track als er (nog) geen bestand is, loop = herhalen.
 const MUSIC := {
@@ -216,6 +233,7 @@ const MUSIC := {
 	"game_over": {"vol": -4.0, "loop": false},
 	"run_start": {"vol": -4.0, "loop": false},
 	"victory": {"vol": -4.0, "loop": false, "fallback": "run_start"},  # eindbaas verslagen (12 dec)
+	"credits": {"vol": -6.0, "fallback": "menu"},  # credits na een baas (ronde 34)
 }
 
 var _streams: Dictionary = {}       # id -> Array van AudioStreams (leeg = niets gevonden)

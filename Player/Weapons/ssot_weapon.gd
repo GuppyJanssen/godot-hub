@@ -126,7 +126,7 @@ static func from_ssot(weapon_id: String, for_player: bool = true, rank_bonuses: 
 	w.full_auto = weapon_type == "auto" or weapon_type == "spray"
 	w.is_push = weapon_type == "push"
 	w.is_spray = weapon_type == "spray"
-	w.special = weapon_type if weapon_type in ["emp", "mine"] else ""
+	w.special = weapon_type if weapon_type in ["emp", "mine", "drones"] else ""
 	w.cluster_count = clampi(roundi(_stat(weapon_id, "cluster_count", 0.0, for_player)), 0, 32)
 	w.cluster_damage = maxf(0.0, _stat(weapon_id, "cluster_damage", 0.0, for_player))
 	if w.is_push:

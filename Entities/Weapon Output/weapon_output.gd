@@ -329,6 +329,8 @@ func _physics_process(delta: float) -> void:
 			damage *= bounce_damage_multiplier
 			_grow_on_bounce()
 			_hit_ids.clear()  # na een stuit tegen de rand mag hij vijanden opnieuw raken
+			if seek_bounce:
+				Synergies.aim_at_nearest(self, null)
 	
 	# Bereik-controle: ruim de kogel op als zijn bereik op is (een explosieve kogel ontploft dan).
 	traveled_distance += move_amount
@@ -356,6 +358,13 @@ const BOUNCE_SIZE_CAP := 3.0
 ## cluster_count kleine kogels rondom, elk cluster_damage schade (kolommen op de wapenrij).
 var cluster_count: int = 0
 var cluster_damage: float = 0.0
+## Beehive (ronde 34): > 0 = de clusterstukjes zijn bijen die bijsturen naar een doel (radialen/s).
+var cluster_homing: float = 0.0
+## Synergie-mijlpalen (ronde 34, zie Synergies): 0/false = uit.
+var fragments: int = 0          # Doorboorders 125: bij doorboren splinters naar opzij
+var seek_bounce: bool = false   # Ricochet 125: na een stuit richting de dichtstbijzijnde vijand
+var resonance: float = 0.0      # Burst 125: extra schade per eerdere treffer op hetzelfde doel (kort na elkaar)
+var singularity: float = 0.0    # Heavy Rounds 100: bij een treffer trekt hij vijanden in deze straal naar zich toe
 const CLUSTER_RANGE := 240.0
 const CLUSTER_SPEED := 520.0
 const CLUSTER_SIZE := 0.45
@@ -383,6 +392,11 @@ func _spawn_cluster(center: Vector2) -> void:
 		bit.global_position = center
 		bit.global_rotation = turn + TAU * float(i) / float(cluster_count)
 		bit.modulate = modulate
+		if cluster_homing > 0.0:
+			bit.homing_turn = cluster_homing
+			bit.range_override = SpecialWeapons.setting(weapon_id, "bee_range") if Ssot.has_row(weapon_id) else CLUSTER_RANGE
+			bit.speed = CLUSTER_SPEED * 0.7
+			bit.weapon_id = "bee"  # eigen plaatje: Placeholders/Bullets/bee.png (als het er is)
 		parent.call_deferred("add_child", bit)
 
 
@@ -463,6 +477,8 @@ func _on_body_entered(body: Node2D) -> void:
 			DamageCalc.mark_attacker(body, shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
 			# Rood-/blauwverschuiving (7 dec): kogels van de speler doen meer schade ver weg of dichtbij.
 			var shift: float = 1.0 if from_enemy else CombatSkills.shift_factor(traveled_distance / maxf(weapon_range, 1.0))
+			if resonance > 0.0:
+				shift *= Synergies.resonance_factor(body, resonance)
 			body.take_damage(DamageCalc.scaled(damage * armor * shift * fall_factor(), damage_type, body), true, impact_direction)
 			if damage_over_time > 0.0:
 				DamageOverTime.apply(body, damage_over_time, damage_over_time_seconds, damage_type,
@@ -487,11 +503,15 @@ func _reflect_to_player_side() -> void:
 
 
 func _after_hit(target: Node2D) -> void:
+	if singularity > 0.0 and not from_enemy:
+		Synergies.pull(self, global_position, singularity)
 	if explosion_radius > 0.0 and explosion_damage > 0.0:
 		_explode()
 		queue_free()
 	elif pierce_left > 0:
 		pierce_left -= 1
+		if fragments > 0:
+			Synergies.fragments(self, fragments)
 	elif bounce_left > 0:
 		bounce_left -= 1
 		Sfx.play("bullet_bounce", global_position)
@@ -504,6 +524,8 @@ func _after_hit(target: Node2D) -> void:
 		if normal == Vector2.ZERO:
 			normal = -transform.x.normalized()
 		global_rotation = transform.x.normalized().bounce(normal).angle()
+		if seek_bounce:
+			Synergies.aim_at_nearest(self, target)
 	else:
 		queue_free()
 

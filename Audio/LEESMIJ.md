@@ -114,6 +114,23 @@ Status: **P** = placeholder van Claude, **→ x** = nog geen bestand, gebruikt x
 | glitch_shock | Glitch drive level 125: aankomstschok | P | ja (13 dec (29)) |
 | aegis_block | Aegis-schildje vangt een treffer op | P | ja (13 dec (31)) |
 | wreck_scan | Wrak gescand: factie-info in de bestiary | P | ja (13 dec (32)) |
+| boss_phase | Eindbaas 4: nieuwe fase | P | ja (13 dec (34)) |
+| world_grow | Credits: "De wereld groeit..." | P | ja (13 dec (34)) |
+| hq_hack_tick | In de hackcirkel van een HQ | P | ja (13 dec (34)) |
+| hq_hack_done | HQ gehackt | P | ja (13 dec (34)) |
+| monolith_hum | Monoliet in de kamer | P | ja (13 dec (34)) |
+| monolith_choose | Gave van de monoliet gekozen | P | ja (13 dec (34)) |
+| portal_enter | Portal-schip in (geheime kamer) | P | ja (13 dec (34)) |
+| transmission | Incoming transmission | P | ja (13 dec (34)) |
+| event_success | Event gelukt | P | ja (13 dec (34)) |
+| event_fail | Event mislukt | P | ja (13 dec (34)) |
+| singularity | Heavy Rounds 100: trekt vijanden aan | P | ja (13 dec (34)) |
+| drone_shot | Drone helper schiet | P | ja (13 dec (34)) |
+| unit_dodge | Vijand ontwijkt (factiebuff) | P | ja (13 dec (34)) |
+| shoot_beehive | Beehive | P | ja (13 dec (34)) |
+| shoot_ice_beam | IJsstraal | P | ja (13 dec (34)) |
+| shoot_drones | Drone-wapen op het vizier | P | ja (13 dec (34)) |
+| credits (muziek) | Onder de credits; nu terugval op menu | - | ja (13 dec (34)) |
 | victory (muziek) | Eindbaas verslagen (kort, geen loop); nu terugval op run_start | - | nee |
 
 Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.

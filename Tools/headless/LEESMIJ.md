@@ -1,0 +1,11 @@
+# Headless testen (Claude, ronde 34)
+
+Claude kan Godot niet met een venster starten, maar wel zonder (headless) in de Linux-VM. Daarmee vangt hij
+parse-fouten en crashes af voordat Daan test. Hoe het speelt en eruitziet blijft Daans test.
+
+- `check_all.gd`: laadt elk .gd- en .tscn-bestand.
+  `godot --headless --script res://Tools/headless/check_all.gd`  -> "CHECKED n bad=0"
+- `r34_test.gd` / `r34_test2.gd`: rooktests van ronde 34 (start een run in save-slot 9 en 8 van de VM, zet alle
+  nieuwe onderdelen neer, bezoekt thuisplaneet, thema-kamers, outpost, HQ en boss room).
+  Niet draaien op Daans eigen pc: ze schrijven in Slot_8 en Slot_9.
+- Godot 4.7.2 (linux) staat in de VM in `$HOME/gd/`; Claude werkt op een kopie van de repo (`$HOME/work`).

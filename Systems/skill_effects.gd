@@ -76,6 +76,8 @@ static func refresh_from_save() -> void:
 	refresh_decay()
 	# Omkeer-item: de momentopname van deze run weer in Mods (na Continue, of weg bij een nieuwe run).
 	ReverseItem.restore()
+	# Monoliet-gaven van deze run (ronde 34).
+	Monolith.restore()
 
 
 ## Zet de skills opnieuw in Mods met de levels van nu. Op Hard lopen ze tijdens de run terug

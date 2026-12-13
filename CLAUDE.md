@@ -830,3 +830,37 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - Glitch drive: flikkering (positie + self_modulate van "Ship", × GameSettings.flash()) bij mislukken en aankomst.
 - Sheet: SSoT kolommen boss_order, queen_rooms_per_run (Wereld GK, GL). 415 kolommen. CSV-code 3c96d7e80e4731a3.
 - Fix (13 dec): in een `static func` geen `tr()` gebruiken (parse error "Cannot call non-static function"); gebruik `TranslationServer.translate(...)`. Hersteld in SpecialRooms.place.
+
+## Toegevoegd op 13 december 2026 (34) (alle archiefpunten, voorstel Claude)
+- **Testen zonder Godot-venster**: Claude draait nu Godot 4.7.2 headless in de VM (`$HOME/gd`, kopie van de repo in
+  `$HOME/work`). `zz_check_all.gd` laadt alle scripts/scènes (parse-fouten), `r34_test.gd` is een rooktest die een
+  run start en alles neerzet. Daan test nog steeds hoe het speelt.
+- **RowSettings** (`Systems/row_settings.gd`): één parser voor "sleutel:waarde/..." (number/text/list/stat_list/cost).
+- **ChoicePanel** (`Systems/choice_panel.gd`): pauzevenster met keuzes (focus, Esc sluit, keep_open, refresh).
+- **Eindbaas 4**: `Entities/Bosses/final_boss.gd` (FinalBoss), rij boss_final. BossOrder: 4e id in boss_order, pas als
+  boss_wins > wins nodig voor de grootste wereld (`beyond_max_wins`, gecachet per run). BossRoom case "boss_final".
+- **Credits**: `Systems/credits_screen.gd/.tscn`; Player.win_run gaat nu naar credits (Game-meta credits_full) en daarna
+  naar death_screen. Rij credits (description = namen "Rol: Naam; ...").
+- **Outposts/HQ**: `Systems/outposts.gd` (FactionWar.start_offsets, bewaard als "offsets"), aangeroepen aan het eind van
+  RoomPopulator.populate (niet bij late_front). EnemySpawner: outpost maakt units (produces_units), spawn_single_enemy
+  doet niets meer voor gebouwen zonder productie. HQ kapot -> `Outposts.on_hq_destroyed` -> `HqHack` (`Systems/hq_hack.gd`,
+  room changes hq_down/hq_pos/hq_hacked/hq_hack_progress).
+- **Monoliet**: `Systems/monolith.gd` (NeutralPopulator.populate), rijen neutral_monolith + monolith_* (data_type monolith,
+  "gain:stat=x/cost:stat=y"). RunState.extra["monolith"]; Monolith.restore() in SkillEffects (naast ReverseItem).
+- **Safe-room-thema's**: `Systems/safe_room_themes.gd` (graveyard, wreckyard, cryo; rijen safe_room_*). In game_room en
+  NeutralPopulator.is_safe_room. Cryo = Mods-bron "room:safe_theme" friction (weg bij _exit_tree).
+- **Items vrijspelen + ruilbeurs**: `Systems/item_unlocks.gd` (item_unlocks.json per slot; ItemDrops.allowed; on_new_run
+  in RunState.start_new_run), `Systems/home_terminal.gd` op ring 0 (game_room na NeutralPopulator).
+- **Wapens**: weapon_beehive (cluster + `cluster_homing` = bijen, special_settings bee_homing/bee_range), weapon_ice_beam
+  (alleen data: kou), weapon_drones (weapon_type "drones", `Systems/helper_drones.gd`, HelperDrones.attach in Player).
+  Skill-rijen skill_weapon_beehive/ice_beam/drones.
+- **Synergieën**: `Systems/synergies.gd`; stats pierce_fragments, bounce_seek, burst_resonance, singularity_every/_radius,
+  needle_swarm (skill_milestones). weapon_output: fragments, seek_bounce, resonance, singularity.
+- **Easter eggs**: dolphins (42), voyager, portal_ship -> `Systems/secret_room.gd` (RunState.extra["secret_room"], reis
+  zoals de wormhole). EasterEggFlyby.spawn_egg.
+- **Events**: `Systems/room_events.gd` (RoomEvents, mayday/search_destroy, rijen event_*), `Systems/event_beacon.gd`.
+- **Factiebuffs**: `Systems/faction_buffs.gd`; special_settings op de factie-rijen (push_factor/regen/dodge/buff_name).
+  test_body: apply_knockback/external_push, take_damage (dodge), _regen_buff.
+- F1: knoppen Monoliet, Event x2, Easter egg, HQ hacken, Thuisterminal, Credits kort/lang (`_r34`).
+- Sheet: 24 nieuwe rijen (Wereld, Wapens, Skills tab + SSoT), GEEN nieuwe kolommen (nog 415). Nieuwe data_types:
+  monolith, event, safe_room, settings. Apps Script main() = ronde 34 (main33 = vorige).
