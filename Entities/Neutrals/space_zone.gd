@@ -98,14 +98,16 @@ func contains(p: Vector2) -> bool:
 func _physics_process(delta: float) -> void:
 	_time += delta
 	var player: Node2D = Game.active_player
-	var targets: Array = get_tree().get_nodes_in_group("enemies")
+	# Prestaties (ronde 33): alleen wat binnen de buitenrand van de vlek kan liggen (SpatialGrid).
+	var reach: float = radius * (1.0 + BlobShape.MAX_TOTAL)
+	var targets: Array = SpatialGrid.near(get_tree(), &"enemies", global_position, reach)
 	match kind:
 		"wind":
 			var push: Vector2 = direction * setting("wind_force") * delta
 			if is_instance_valid(player) and contains(player.global_position) and "velocity" in player:
 				player.velocity += push
-			for node in targets + get_tree().get_nodes_in_group("loot") + get_tree().get_nodes_in_group("neutrals"):
-				if node is Node2D and contains((node as Node2D).global_position):
+			for node in targets + SpatialGrid.near(get_tree(), &"loot", global_position, reach) + SpatialGrid.near(get_tree(), &"neutrals", global_position, reach):
+				if is_instance_valid(node) and node is Node2D and contains((node as Node2D).global_position):
 					if node.has_method("external_push") and not node is CharacterBody2D:
 						node.external_push(push * 4.0)
 					elif "velocity" in node and node.get("velocity") is Vector2:
@@ -115,7 +117,7 @@ func _physics_process(delta: float) -> void:
 			if is_instance_valid(player) and contains(player.global_position) and "velocity" in player:
 				player.velocity = player.velocity.move_toward(Vector2.ZERO, drag)
 			for node in targets:
-				if node is CharacterBody2D and contains((node as Node2D).global_position):
+				if is_instance_valid(node) and node is CharacterBody2D and contains((node as Node2D).global_position):
 					node.velocity = node.velocity.move_toward(Vector2.ZERO, drag)
 		"dust":
 			_update_dust(player, targets, delta)
@@ -149,7 +151,7 @@ func _hurt(player: Node2D, targets: Array) -> void:
 		DeathCause.note(player, tr("een gevarenzone (%s)") % kind)
 		player.take_damage(DamageCalc.scaled(amount, kind, player))
 	for node in targets:
-		if node is Node2D and node.has_method("take_damage") and contains((node as Node2D).global_position) \
+		if is_instance_valid(node) and node is Node2D and node.has_method("take_damage") and contains((node as Node2D).global_position) \
 				and not node is BossBody:
 			node.take_damage(DamageCalc.scaled(amount, kind, node), false)
 

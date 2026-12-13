@@ -799,6 +799,7 @@ func get_run_state() -> Dictionary:
 		"t_fire": _fire_cooldown,
 		"t_contact": _contact_left,
 		"t_sight": _sight_timer,
+		"t_emp": _emp_left,  # EMP loopt door na een kamerwissel of laden (ronde 33)
 		"inv": _investigating,
 		"inv_x": _investigate_target.x,
 		"inv_y": _investigate_target.y,
@@ -870,6 +871,8 @@ func _apply_snapshot(data: Dictionary) -> void:
 	_fire_cooldown = clampf(_snap_num(data, "t_fire", _fire_cooldown), 0.0, SNAPSHOT_MAX_TIMER)
 	_contact_left = clampf(_snap_num(data, "t_contact", _contact_left), 0.0, SNAPSHOT_MAX_TIMER)
 	_sight_timer = clampf(_snap_num(data, "t_sight", _sight_timer), 0.0, SIGHT_CHECK_SECONDS)
+	_emp_left = clampf(_snap_num(data, "t_emp", 0.0), 0.0, 120.0)
+	_blind_left = maxf(_blind_left, _emp_left)  # EMP = ook blind, zoals in emp()
 	_investigating = bool(data.get("inv", _investigating))
 	_investigate_target = _snap_point(data.get("inv_x"), data.get("inv_y"), _investigate_target)
 	_wander_target = _snap_point(data.get("wan_x"), data.get("wan_y"), _wander_target)

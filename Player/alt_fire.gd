@@ -97,6 +97,9 @@ var _charging: bool = false
 var _charge: float = 0.0
 ## Lading van vóór een kamerwissel; gaat verder zolang de knop ingedrukt blijft.
 var _resume_charge: float = 0.0
+## Salvo van vóór een kamerwissel (apply_carried_state); wordt na de eerste _refresh_weapon gezet.
+var _pending_burst: int = 0
+var _pending_burst_timer: float = 0.0
 var _cooldown_left: float = 0.0
 var _cooldown_total: float = 0.0
 ## Salvo (burst): schoten die nog moeten komen, en de tijd tot het volgende.
@@ -168,6 +171,10 @@ func _physics_process(delta: float) -> void:
 		return
 	_cooldown_left = maxf(0.0, _cooldown_left - delta)
 	_refresh_weapon()
+	if _pending_burst > 0:
+		_burst_left = _pending_burst
+		_burst_timer = _pending_burst_timer
+		_pending_burst = 0
 	if _mode in CHARGE_MODES:
 		_process_charge(delta)
 	elif _mode == "detonate":
@@ -426,7 +433,8 @@ func carried_id() -> String:
 
 func carried_state() -> Dictionary:
 	return {"cooldown_left": _cooldown_left, "cooldown_total": _cooldown_total,
-		"charge": _charge if _charging else 0.0, "weapon": _weapon}
+		"charge": _charge if _charging else 0.0, "weapon": _weapon,
+		"burst_left": _burst_left, "burst_timer": _burst_timer}
 
 
 func apply_carried_state(data: Dictionary) -> void:
@@ -434,3 +442,7 @@ func apply_carried_state(data: Dictionary) -> void:
 	_cooldown_left = clampf(SaveSystem._safe_float(data.get("cooldown_left", 0.0)), 0.0, _cooldown_total)
 	if str(data.get("weapon", "")) == str(Game.active_weapon_key):
 		_resume_charge = maxf(0.0, SaveSystem._safe_float(data.get("charge", 0.0)))
+		# Salvo dat nog bezig was gaat verder (ronde 33). _refresh_weapon zet _burst_left op 0 bij een
+		# ander wapen; daarom pas na de eerste verversing toepassen.
+		_pending_burst = clampi(SaveSystem._safe_int(data.get("burst_left", 0)), 0, 20)
+		_pending_burst_timer = clampf(SaveSystem._safe_float(data.get("burst_timer", 0.0)), 0.0, 5.0)

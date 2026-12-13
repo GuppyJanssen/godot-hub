@@ -59,13 +59,13 @@ func _physics_process(delta: float) -> void:
 			DeathCause.note(player, tr("de kern van een magnetar"))
 			player.take_damage(DamageCalc.scaled(SpecialRooms.damage(KIND, 10.0) * TICK, SpecialRooms.damage_type(KIND, "magnetic"), player))
 	var pull: float = _s("pull", 220.0, 0.0, 5000.0)
-	for loot in get_tree().get_nodes_in_group("loot"):
+	for loot in SpatialGrid.near(get_tree(), &"loot", global_position, radius):  # prestaties (ronde 33)
 		if loot is Node2D and is_instance_valid(loot) and str(loot.get("resource_id")) == "metal" and loot.has_method("external_push"):
 			var to: Vector2 = global_position - (loot as Node2D).global_position
 			if to.length() < radius and to.length() > core:
 				loot.external_push(to.normalized() * pull * TICK)
 	var unit_pull: float = _s("unit_pull", 160.0, 0.0, 5000.0)
-	for unit in get_tree().get_nodes_in_group("enemies"):
+	for unit in SpatialGrid.near(get_tree(), &"enemies", global_position, radius):
 		if not unit is Node2D or not is_instance_valid(unit) or not "faction" in unit:
 			continue
 		if not str(unit.faction).contains(MECH_LETTER) or unit is BossBody:
