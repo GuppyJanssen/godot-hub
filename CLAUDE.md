@@ -762,6 +762,11 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - Studionaam: "LJV studios" (menu_background.gd FOOTER_TEXT; Feedback-tab 13 dec).
 - SSoT: skill_scout (rij 110), Infiltrator-mijlpalen 100-150. CSV-hash na ronde 30: 5398b8da.
 
+## Toegevoegd op 13 december 2026 (31) (ronde 31)
+- **Verstopt = doorzichtig** (Daan 13 dec): Player._update_hidden zet de alpha van "Ship": Sluier 0,35 / 0,6, stofwolk of wrak-stealth HIDDEN_ALPHA 0,5 (InfiltratorOverlay.stealth_active()). Zet alleen terug naar 1 als hij hem zelf veranderd had (_alpha_set).
+- **Aegis** (`Systems/aegis_orbs.gd`, kind van de speler, top_level): aegis_orbs schildjes cirkelen (special_settings radius/spin/recharge/orb_size op skill_aegis); vangen vijandkogels (groep projectiles, from_enemy). Explosies en stralen (Daan: raken de schildjes ook): `AegisOrbs.absorbs(player, van_waar)` vóór player.take_damage in weapon_output._explode, space_mine en pulsar. Spelerkogels: Player._aegis_count, elke aegis_every-de kogel krijgt weapon_output.aegis_shield (ring, _check_aegis, bewaard als "aegis").
+- Geluid aegis_block (placeholder). SSoT: skill_aegis (rij 111). CSV-hash na ronde 31: 30758a96.
+
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).
 - Claude gebruikt de sheet zelf (alle tabbladen) in de ingebouwde browser; Godot kan hij niet starten, Daan test.
