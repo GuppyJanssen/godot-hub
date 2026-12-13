@@ -902,5 +902,89 @@
  "Bossoverwinningen: %d. De wereld wordt groter.": {
   "nl": "Bossoverwinningen: %d. De wereld wordt groter.",
   "en": "Boss wins: %d. The world grows."
+ },
+ "Besturing": {
+  "nl": "Besturing",
+  "en": "Controls"
+ },
+ "Toetsenbord en muis": {
+  "nl": "Toetsenbord en muis",
+  "en": "Keyboard and mouse"
+ },
+ "Controller": {
+  "nl": "Controller",
+  "en": "Controller"
+ },
+ "Druk op een knop…": {
+  "nl": "Druk op een knop…",
+  "en": "Press a button…"
+ },
+ "Vast: sticks, R2 (schieten), L2 (alt fire), Options (pauze), ○ (terug).": {
+  "nl": "Vast: sticks, R2 (schieten), L2 (alt fire), Options (pauze), ○ (terug).",
+  "en": "Fixed: sticks, R2 (shoot), L2 (alt fire), Options (pause), ○ (back)."
+ },
+ "Vast: Esc (pauze), F1 (testmenu), Tab en T (skill tree), muis (richten).": {
+  "nl": "Vast: Esc (pauze), F1 (testmenu), Tab en T (skill tree), muis (richten).",
+  "en": "Fixed: Esc (pause), F1 (test menu), Tab and T (skill tree), mouse (aim)."
+ },
+ "Muis bewegen: richten": {
+  "nl": "Muis bewegen: richten",
+  "en": "Move mouse: aim"
+ },
+ "Alt + scrollwiel: modules": {
+  "nl": "Alt + scrollwiel: modules",
+  "en": "Alt + scroll wheel: modules"
+ },
+ "Pauze / terug": {
+  "nl": "Pauze / terug",
+  "en": "Pause / back"
+ },
+ "Testmenu": {
+  "nl": "Testmenu",
+  "en": "Test menu"
+ },
+ "Infovak (skill tree)": {
+  "nl": "Infovak (skill tree)",
+  "en": "Info panel (skill tree)"
+ },
+ "Skill token (skill tree)": {
+  "nl": "Skill token (skill tree)",
+  "en": "Skill token (skill tree)"
+ },
+ "Linker stick: vliegen": {
+  "nl": "Linker stick: vliegen",
+  "en": "Left stick: fly"
+ },
+ "Rechter stick: richten": {
+  "nl": "Rechter stick: richten",
+  "en": "Right stick: aim"
+ },
+ "Options: pauze": {
+  "nl": "Options: pauze",
+  "en": "Options: pause"
+ },
+ "○: terug (menu's)": {
+  "nl": "○: terug (menu's)",
+  "en": "○: back (menus)"
+ },
+ "Create: infovak (skill tree)": {
+  "nl": "Create: infovak (skill tree)",
+  "en": "Create: info panel (skill tree)"
+ },
+ "kiezen (menu's)": {
+  "nl": "kiezen (menu's)",
+  "en": "select (menus)"
+ },
+ "met": {
+  "nl": "met",
+  "en": "with"
+ },
+ "skill token": {
+  "nl": "skill token",
+  "en": "skill token"
+ },
+ "Knop": {
+  "nl": "Knop",
+  "en": "Button"
  }
 }

@@ -6,10 +6,13 @@ class_name SettingsMenu
 ## het scherm 10 seconden of je het wil houden, anders gaat alles terug (zoals in de meeste spellen; Daan, 6 dec).
 ##
 ## Instellingen: taal, volledig scherm, resolutie (venster), VSync, volume (alles / muziek / effecten),
-## schermschudden, FPS tonen, en een tweede pagina "Toetsen" (KeyBindings). Terug (of Esc / rondje)
-## sluit het scherm (op de toetsenpagina: terug naar de eerste pagina).
+## schermschudden, FPS tonen, en een tweede pagina "Besturing" (Daan 13 dec, ronde 29) met twee tabbladen:
+##   Toetsenbord en muis: plaatje (ControlsDiagram) + lijst om toetsen te kiezen (KeyBindings)
+##   Controller:          plaatje van een PS5-controller met wat elke knop doet + lijst om knoppen te kiezen
+## Terug (of Esc / rondje) sluit het scherm (op de besturingspagina: terug naar de eerste pagina).
 ##
 ## Toets kiezen: klik op de knop achter een actie, druk dan een toets of muisknop. Esc = annuleren.
+## Controllerknop kiezen: kies de knop achter een actie (✕), druk dan een controllerknop. Esc of ○ = annuleren.
 ##
 ## Ontwikkelaarsnotities:
 ## - process_mode ALWAYS: werkt ook als het spel gepauzeerd is.
@@ -20,8 +23,12 @@ signal closed
 
 var _box: VBoxContainer = null
 var _panel_root: Control = null
-## "main" of "keys".
+## "main", "keys" (toetsenbord en muis) of "pad" (controller).
 var _page: String = "main"
+## Breedte van de kolom op de besturingspagina's (plaatje + lijst).
+const CONTROLS_WIDTH := 1100.0
+## Kies je een controllerknop (true) of een toets (false)?
+var _listen_pad: bool = false
 ## De actie waarvoor nu een toets wordt gekozen ("" = geen).
 var _listening: String = ""
 var _listen_button: Button = null
@@ -70,12 +77,12 @@ func _build() -> void:
 		margin.add_theme_constant_override("margin_" + side, 28)
 	panel.add_child(margin)
 	_box = VBoxContainer.new()
-	_box.custom_minimum_size = Vector2(620, 0)
+	_box.custom_minimum_size = Vector2(CONTROLS_WIDTH if _page != "main" else 620.0, 0)
 	_box.add_theme_constant_override("separation", 12)
 	margin.add_child(_box)
 
-	if _page == "keys":
-		_build_keys()
+	if _page == "keys" or _page == "pad":
+		_build_controls()
 		return
 	_box.add_child(MenuUi.title("Instellingen"))
 	var lang := OptionButton.new()
@@ -111,7 +118,7 @@ func _build() -> void:
 	_row("Schermschudden", _slider("screen_shake"))
 	_row("FPS tonen", _check("show_fps"))
 	_row("Tekstvakken op planeten", _check("show_planet_texts"))
-	_box.add_child(MenuUi.button("Toetsen", func() -> void: _show_page("keys")))
+	_box.add_child(MenuUi.button("Besturing", func() -> void: _show_page("keys")))
 	_box.add_child(MenuUi.spacer(8))
 	# Onderaan: Terug en rechts daarnaast Toepassen (Daan, 6 dec). Tijdens het "Houden?"-aftellen staan
 	# Houden/Terugzetten hierboven en is Toepassen er niet.
@@ -226,61 +233,92 @@ func _process(delta: float) -> void:
 		_update_confirm_text()
 
 
-## Pagina 2: alle toetsen, met scrollen (past niet altijd op het scherm).
-func _build_keys() -> void:
-	_box.add_child(MenuUi.title("Toetsen"))
+## Pagina 2: besturing. Bovenaan twee tabbladen, dan het plaatje, dan de lijst om te kiezen (scrollt).
+func _build_controls() -> void:
+	_box.add_child(MenuUi.title("Besturing"))
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 16)
+	var keys_tab: Button = MenuUi.button("Toetsenbord en muis", func() -> void: _show_page("keys"))
+	var pad_tab: Button = MenuUi.button("Controller", func() -> void: _show_page("pad"))
+	keys_tab.disabled = _page == "keys"  # het tabblad waar je op staat is "ingedrukt"
+	pad_tab.disabled = _page == "pad"
+	tabs.add_child(keys_tab)
+	tabs.add_child(pad_tab)
+	_box.add_child(tabs)
+	var diagram := ControlsDiagram.new()
+	diagram.mode = "pad" if _page == "pad" else "keyboard"
+	_box.add_child(diagram)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(620, 520)
+	scroll.custom_minimum_size = Vector2(CONTROLS_WIDTH, 210)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_box.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 8)
-	scroll.add_child(list)
+	var grid := GridContainer.new()
+	grid.columns = 2  # twee kolommen naast elkaar, zodat de lijst niet te lang wordt
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 40)
+	grid.add_theme_constant_override("v_separation", 6)
+	scroll.add_child(grid)
 	var first: Button = null
-	for action in KeyBindings.ORDER:
+	var pad: bool = _page == "pad"
+	for action in (KeyBindings.PAD_ORDER if pad else KeyBindings.ORDER):
 		if not InputMap.has_action(action):
 			continue
 		var b := Button.new()
 		b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		b.text = KeyBindings.key_text(action)
-		b.custom_minimum_size = Vector2(220, 40)
-		b.pressed.connect(_start_listening.bind(action, b))
+		b.text = KeyBindings.pad_text(action) if pad else KeyBindings.key_text(action)
+		b.custom_minimum_size = Vector2(170, 38)
+		b.pressed.connect(_start_listening.bind(action, b, pad))
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 16)
+		row.add_theme_constant_override("separation", 12)
+		var swatch := ColorRect.new()
+		swatch.color = ControlsDiagram.action_color(action)  # zelfde kleur als op het plaatje
+		swatch.custom_minimum_size = Vector2(14, 14)
+		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(swatch)
 		var l := Label.new()
 		l.text = str(KeyBindings.REBINDABLE[action])
-		l.custom_minimum_size = Vector2(320, 0)
+		l.custom_minimum_size = Vector2(300, 0)
 		l.add_theme_font_size_override("font_size", MenuUi.FONT_SIZE)
 		row.add_child(l)
 		row.add_child(b)
-		list.add_child(row)
+		grid.add_child(row)
 		if first == null:
 			first = b
 	var hint := Label.new()
-	hint.text = "Controllerknoppen liggen vast."
+	hint.text = "Vast: sticks, R2 (schieten), L2 (alt fire), Options (pauze), ○ (terug)." if pad \
+			else "Vast: Esc (pauze), F1 (testmenu), Tab en T (skill tree), muis (richten)."
 	hint.modulate = Color(1, 1, 1, 0.6)
 	_box.add_child(hint)
-	_box.add_child(MenuUi.button("Standaard", _on_reset_keys))
-	_box.add_child(MenuUi.button("Terug", func() -> void: _show_page("main")))
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 16)
+	bottom.add_child(MenuUi.button("Terug", func() -> void: _show_page("main")))
+	bottom.add_child(MenuUi.button("Standaard", _on_reset_keys))
+	_box.add_child(bottom)
 	if first != null:
 		first.call_deferred("grab_focus")
 
 
 func _on_reset_keys() -> void:
-	KeyBindings.reset_all()
+	if _page == "pad":
+		KeyBindings.reset_pad()
+	else:
+		KeyBindings.reset_all()
 	_build.call_deferred()
 
 
-func _start_listening(action: String, button: Button) -> void:
+func _start_listening(action: String, button: Button, pad: bool = false) -> void:
 	_listening = action
 	_listen_button = button
-	button.text = tr("Druk op een toets…")
+	_listen_pad = pad
+	button.text = tr("Druk op een knop…") if pad else tr("Druk op een toets…")
 
 
 ## Toets opvangen vóór de knoppen hem krijgen (_input komt vóór _unhandled_input en GUI-focus).
 func _input(event: InputEvent) -> void:
 	if _listening == "":
+		return
+	if _listen_pad:
+		_input_pad(event)
 		return
 	var key: InputEventKey = event as InputEventKey
 	var mouse: InputEventMouseButton = event as InputEventMouseButton
@@ -299,6 +337,29 @@ func _input(event: InputEvent) -> void:
 	KeyBindings.rebind(_listening, event)
 	_listening = ""
 	_build.call_deferred()  # andere knoppen kunnen ook veranderd zijn (dubbele toets weggehaald)
+
+
+## Controllerknop kiezen. Esc of ○ = annuleren; een knop die niet mag (Options, PS): blijf wachten.
+func _input_pad(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	var button: InputEventJoypadButton = event as InputEventJoypadButton
+	if key == null and button == null:
+		if event is InputEventJoypadMotion or event is InputEventMouseButton:
+			get_viewport().set_input_as_handled()  # sticks en klikken doen niets tijdens het kiezen
+		return
+	if not event.is_pressed() or event.is_echo():
+		return
+	get_viewport().set_input_as_handled()
+	if (key != null and key.keycode == KEY_ESCAPE) or (button != null and button.button_index == JOY_BUTTON_B):
+		if is_instance_valid(_listen_button):
+			_listen_button.text = KeyBindings.pad_text(_listening)
+		_listening = ""
+		return
+	if button == null or not KeyBindings.is_pad_bindable(button.button_index):
+		return
+	KeyBindings.rebind_pad(_listening, button.button_index)
+	_listening = ""
+	_build.call_deferred()
 
 
 func _row(text: String, control: Control) -> void:

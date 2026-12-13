@@ -13,6 +13,7 @@ class_name GameSettings
 ##   resolution     vensterformaat als "1600x900" (alleen in een venster; "" = zoals het project)
 ##   max_fps        maximum aantal beelden per seconde (0 = onbeperkt; Daan, 6 dec: soms 2000 fps)
 ##   bindings       eigen toetsen, zie KeyBindings
+##   pad_bindings   eigen controllerknoppen (ronde 29), zie KeyBindings
 ##
 ## Ontwikkelaarsnotities:
 ## - Alleen JSON via SaveSystem.read_json/write_json (veilig, atomisch). Onbekende of kapotte waarden
@@ -67,6 +68,7 @@ static func load_settings() -> void:
 		elif key == "max_fps" and (value is float or value is int) and FPS_CHOICES.has(int(value)):
 			_data[key] = int(value)
 	_data["bindings"] = SaveSystem.dict_or_empty(saved.get("bindings"))
+	_data["pad_bindings"] = SaveSystem.dict_or_empty(saved.get("pad_bindings"))
 	_loaded = true
 
 
@@ -108,6 +110,20 @@ static func set_bindings(bindings: Dictionary) -> void:
 	if not _loaded:
 		load_settings()
 	_data["bindings"] = bindings.duplicate(true)
+	save_settings()
+
+
+## Eigen controllerknoppen (ronde 29; KeyBindings leest en controleert ze).
+static func get_pad_bindings() -> Dictionary:
+	if not _loaded:
+		load_settings()
+	return SaveSystem.dict_or_empty(_data.get("pad_bindings"))
+
+
+static func set_pad_bindings(bindings: Dictionary) -> void:
+	if not _loaded:
+		load_settings()
+	_data["pad_bindings"] = bindings.duplicate(true)
 	save_settings()
 
 
