@@ -182,8 +182,7 @@ func _rebuild_dashboard() -> void:
 	_add_dashboard_row("Event", "Willekeurige zoek-en-vernietig", "Zoek en vernietig", _r34.bind("search_destroy"))
 	_add_dashboard_row("Easter egg", "Portaal / dolfijnen / Voyager", "Volgende", _r34.bind("egg"))
 	_add_dashboard_row("HQ hacken", "Zone bij je schip", "Zet neer", _r34.bind("hack"))
-	_add_dashboard_row("Thuisterminal", "Items vrijspelen", "Zet neer", _r34.bind("terminal"))
-	_add_dashboard_row("Ruilbeurs", "Terminal van de ruilmaan", "Zet neer", _r34.bind("exchange"))
+	_add_dashboard_row("Terminal", "Ruilbeurs + items", "Zet neer", _r34.bind("terminal"))
 	_add_dashboard_row("Credits", "Verlaat de run!", "Kort", _r34.bind("credits_short"))
 	_add_dashboard_row("Credits", "Verlaat de run!", "Lang", _r34.bind("credits_full"))
 	_add_dashboard_row("Eenmalig item", "In het itemvak (Q / R1)", "Geef: " + ItemSlots.display_name(_next_item_id()), _give_next_item)
@@ -405,9 +404,7 @@ func _r34(what: String) -> void:
 		"hack":
 			HqHack.spawn(scene, ring, room, "a", player.global_position + Vector2(0, -300))
 		"terminal":
-			HomeTerminal.place(scene)
-		"exchange":
-			HomeTerminal.place(scene, HomeTerminal.MODE_EXCHANGE)
+			ShopTerminal.place(scene)
 		"credits_short", "credits_full":
 			Game.set_meta("credits_full", what == "credits_full")
 			visible = false

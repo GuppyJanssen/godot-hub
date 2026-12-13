@@ -19,7 +19,7 @@ func _process(d: float) -> void:
 				for i in LevelManager.LAYER_WIDTHS[r]:
 					if _spot.x < 0 and r >= 2 and str(war.get_room_owner(r, i)) != "" and not NeutralPopulator.is_safe_room(r, i):
 						_spot = Vector2i(r, i)
-			print("MOONS ", ExchangeMoon.list(), " SHOPS ", ShopRoom.list())
+			print("SHOPS ", ShopRoom.list())
 			_rows = Ssot.get_ids("event")
 			LevelManager.current_layer = _spot.x
 			LevelManager.current_room_index = _spot.y
@@ -48,24 +48,15 @@ func _process(d: float) -> void:
 				print("   (event stopte stil)")
 			_state = 1
 		3:
-			var moons: Array = ExchangeMoon.list()
-			var tries: int = 0
-			while moons.is_empty() and tries < 20:
-				tries += 1
-				RunState.start_new_run(1, 5000 + tries, "")
-				moons = ExchangeMoon.list()
-			if moons.is_empty():
-				print("GEEN RUILMAAN in deze seed")
-				_state = 5
-				return
-			LevelManager.current_layer = moons[0].x
-			LevelManager.current_room_index = moons[0].y
+			var shops: Array = ShopRoom.list()
+			LevelManager.current_layer = shops[0].x
+			LevelManager.current_room_index = shops[0].y
 			tree.change_scene_to_file("res://World/Levels/game_room.tscn")
 			_hold = 1.5
 			_state = 4
 		4:
-			var term = tree.current_scene.get_node_or_null("HomeTerminal")
-			print("MOON terminal ", term != null, " mode ", term.mode if term else "")
+			var term = tree.current_scene.get_node_or_null("ShopTerminal")
+			print("SHOP terminal ", term != null)
 			if term:
 				RunState.add_loot("olrite", 10)
 				term._open_main()

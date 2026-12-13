@@ -19,6 +19,27 @@ const DEFAULT_CHANCE := 0.03
 const EGGS := ["roadster", "laika", "sputnik", "dolphins", "voyager", "portal_ship"]
 const DOLPHIN_COUNT := 42
 const PORTAL_TOUCH := 110.0
+## Achtergrondstijl (Daan 14 dec: "onduidelijker en echt in de achtergrond, met parallax zoals de rest
+## van de achtergrond"): de knipoog beweegt met deze parallax-factor (0.3 = de middelste laag van
+## SpaceBackground), is kleiner, donkerder en wat wazig. Het portal-schip niet: dat moet je kunnen raken.
+const PARALLAX := 0.3
+const FAR_SCALE := 0.55
+const FAR_TINT := Color(0.55, 0.6, 0.75, 0.55)
+const BLUR_SHADER := """
+shader_type canvas_item;
+uniform float spread = 1.5;
+void fragment() {
+	vec2 px = TEXTURE_PIXEL_SIZE * spread;
+	vec4 sum = vec4(0.0);
+	for (int x = -1; x <= 1; x++) {
+		for (int y = -1; y <= 1; y++) {
+			sum += texture(TEXTURE, UV + vec2(float(x), float(y)) * px);
+		}
+	}
+	COLOR = sum / 9.0 * COLOR;
+}
+"""
+static var _blur: Shader = null
 
 var _velocity: Vector2 = Vector2.ZERO
 var _spin: float = 0.0
@@ -67,6 +88,7 @@ func _start() -> void:
 	var y1: float = randf_range(room.y * 0.15, room.y * 0.85)
 	var start := Vector2(-120.0 if from_left else room.x + 120.0, y0)
 	var finish := Vector2(room.x + 120.0 if from_left else -120.0, y1)
+	_path = start
 	position = start
 	_life = randf_range(30.0, 45.0)
 	_velocity = (finish - start) / _life
@@ -90,10 +112,37 @@ func _start() -> void:
 		_life *= 1.4
 		_velocity /= 1.4
 		_spin = 0.0
+	else:
+		_far = true
+		z_index = -96
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		scale *= FAR_SCALE
+		modulate = FAR_TINT
+		if _blur == null:
+			_blur = Shader.new()
+			_blur.code = BLUR_SHADER
+		var mat := ShaderMaterial.new()
+		mat.shader = _blur
+		material = mat
+		for child in get_children():
+			if child is CanvasItem:
+				(child as CanvasItem).use_parent_material = true
+				(child as CanvasItem).texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+
+
+var _path: Vector2 = Vector2.ZERO
+var _far: bool = false
 
 
 func _process(delta: float) -> void:
-	position += _velocity * delta
+	_path += _velocity * delta
+	position = _path
+	if _far:
+		# Parallax: hoe verder weg, hoe minder hij met de camera meebeweegt.
+		var camera: Camera2D = get_viewport().get_camera_2d()
+		if camera != null:
+			var center: Vector2 = camera.get_screen_center_position()
+			position = center + (_path - center) * PARALLAX
 	rotation += _spin * delta
 	_life -= delta
 	if _life <= 0.0:

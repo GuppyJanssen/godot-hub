@@ -39,7 +39,7 @@ func _process(_d: float) -> void:
 			Monolith.place(scene, 3, 0, true)
 			RoomEvents.maybe_start(scene, 3, 0, "mayday")
 			HqHack.spawn(scene, 3, 0, "a", Game.active_player.global_position)
-			HomeTerminal.place(scene)
+			ShopTerminal.place(scene)
 			EasterEggFlyby.spawn_egg(scene, "dolphins")
 			EasterEggFlyby.spawn_egg(scene, "voyager")
 			RunState.add_weapon("weapon_drones")
@@ -84,7 +84,7 @@ func _process(_d: float) -> void:
 			if _frame == 260:
 				SecretRoom.enter_from(Game.active_player)
 			if _frame == 420:
-				print("SECRET scene ", tree.current_scene.name if tree.current_scene else "none", " secret ", RunState.extra.get("secret_room"), " room ", LevelManager.current_layer, ",", LevelManager.current_room_index)
+				print("SECRET scene ", (str(tree.current_scene.name) if tree.current_scene else "none"), " secret ", RunState.extra.get("secret_room"), " room ", LevelManager.current_layer, ",", LevelManager.current_room_index)
 				var fb := FinalBoss.new()
 				fb.name = "boss_final"; fb.ring = LevelManager.current_layer; fb.room = LevelManager.current_room_index
 				fb.position = Vector2(500, 500)
@@ -97,9 +97,9 @@ func _process(_d: float) -> void:
 			if _frame == 600:
 				_hold = 4.0
 			if _frame == 601:
-				print("AFTER WIN scene ", tree.current_scene.name if tree.current_scene else "none")
+				print("AFTER WIN scene ", (str(tree.current_scene.name) if tree.current_scene else "none"))
 				_hold = 3.0
 			if _frame > 900:
-				print("END scene ", tree.current_scene.name if tree.current_scene else "none")
+				print("END scene ", (str(tree.current_scene.name) if tree.current_scene else "none"))
 				tree.quit()
 	return

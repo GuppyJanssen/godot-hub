@@ -220,6 +220,7 @@ const CATALOG := {
 	"shoot_beehive": {"vol": -6.0, "voices": 2, "fallback": "shoot_default"},
 	"shoot_ice_beam": {"vol": -10.0, "voices": 3, "gap": 0.06, "fallback": "shoot_laserbeam"},
 	"shoot_drones": {"vol": -10.0, "voices": 2, "fallback": "drone_shot"},
+	"shoot_maser": {"vol": -11.0, "voices": 3, "gap": 0.06, "fallback": "shoot_laserbeam"},  # Maser (ronde 36, idee Daan)
 }
 ## Muziek: vol = dB-correctie, fallback = andere track als er (nog) geen bestand is, loop = herhalen.
 const MUSIC := {

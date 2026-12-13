@@ -185,9 +185,6 @@ func _ready() -> void:
 		elif SafeRoomThemes.theme_at(my_layer, my_room) != "":
 			SafeRoomThemes.build(self, my_layer, my_room)  # veilige kamer met thema (ronde 34)
 			Sfx.play_music("safe_room")
-		elif ExchangeMoon.is_moon(my_layer, my_room):
-			ExchangeMoon.build(self, my_layer, my_room)  # ruilbeurs op de maan van de winkelplaneet (ronde 35)
-			Sfx.play_music("shop")
 		elif SecretRoom.is_secret(my_layer, my_room):
 			SecretRoom.build(self, my_layer, my_room)  # geheime kamer achter het portal-schip (ronde 34)
 			Sfx.play_music("safe_room")
@@ -203,8 +200,6 @@ func _ready() -> void:
 				Sfx.play_music("ambient_space")
 		# Neutrals (asteroïden, kometen, zwarte gaten): ook vóór het terugzetten, zie NeutralPopulator.
 		NeutralPopulator.populate(self, my_layer, my_room)
-		if my_layer == 0:
-			HomeTerminal.place(self)  # items vrijspelen op de thuisplaneet (ronde 34; ruilbeurs = ruilmaan)
 
 		# Leg de loot en de vijanden terug zoals ze waren toen je deze kamer verliet.
 		_restore_room()

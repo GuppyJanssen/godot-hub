@@ -195,8 +195,8 @@ func _tick_mix(delta: float) -> void:
 	_tick_orbs(delta, true)
 
 
-## Eén vijandkogel. speed_factor/size: t.o.v. bullet_speed en een gewone kogel; damage_factor op base_damage.
-func _fire(angle: float, element: String, speed_factor: float, size: float, damage_factor: float = 1.0) -> void:
+## Eén vijandkogel. speed_factor/size: t.o.v. bullet_speed en een gewone kogel; damage_mult op base_damage.
+func _fire(angle: float, element: String, speed_factor: float, size: float, damage_mult: float = 1.0) -> void:
 	var tree: SceneTree = get_tree()
 	if tree == null or tree.get_node_count_in_group(BULLET_GROUP) >= MAX_BULLETS:
 		return
@@ -209,7 +209,7 @@ func _fire(angle: float, element: String, speed_factor: float, size: float, dama
 	bullet.shooter_faction = BOSS_FACTION
 	bullet.shooter_name = DeathCause.name_of(self)
 	bullet.damage_type = element
-	bullet.damage = maxf(0.0, Ssot.get_number(ROW_ID, "base_damage", 8.0)) * damage_factor
+	bullet.damage = maxf(0.0, Ssot.get_number(ROW_ID, "base_damage", 8.0)) * damage_mult
 	bullet.size_scale = clampf(size, 0.3, 4.0)
 	bullet.speed = setting("bullet_speed", 260.0) * speed_factor
 	bullet.range_override = setting("bullet_range", 1600.0)

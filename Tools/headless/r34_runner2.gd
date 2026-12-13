@@ -18,10 +18,10 @@ func _process(d: float) -> void:
 			SaveSystem.new().save_meta_progress(meta)
 			RunState.start_new_run(1, 777, "")
 			print("FINAL ", BossOrder.final_boss(), " tri ", LevelManager.world_triangles)
-			_queue.append(Vector2i(0, 0))
+			_queue.append(ShopRoom.list()[0])
 			for spot in SafeRoomThemes.list():
 				_queue.append(spot)
-			var war = tree.root.get_node("FactionWar")
+			var _war = tree.root.get_node("FactionWar")
 			var found_op := false
 			var found_hq := false
 			for r in range(1, LevelManager.LAYER_WIDTHS.size() - 1):
@@ -47,10 +47,10 @@ func _process(d: float) -> void:
 			var scene := tree.current_scene
 			var names: PackedStringArray = []
 			for c in tree.get_nodes_in_group("targets") + scene.get_children():
-				if c.name in ["HomeTerminal", "SafeRoomTheme", "Monolith", "RoomEvent", "boss_final", "HqHack"] or str(c.get("building_type")) in ["hq", "outpost", "tower"]:
+				if c.name in ["ShopTerminal", "SafeRoomTheme", "Monolith", "RoomEvent", "boss_final", "HqHack"] or str(c.get("building_type")) in ["hq", "outpost", "tower"]:
 					names.append(str(c.name) + ":" + str(c.get("building_type")) + ":" + str(c.get("kind")))
 			print("ROOM ", LevelManager.current_layer, ",", LevelManager.current_room_index, " theme ", SafeRoomThemes.theme_at(LevelManager.current_layer, LevelManager.current_room_index), " -> ", names)
-			var term = scene.get_node_or_null("HomeTerminal")
+			var term = scene.get_node_or_null("ShopTerminal")
 			if term:
 				term._open_main()
 				var p = scene.get_node_or_null("ChoicePanel")

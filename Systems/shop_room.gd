@@ -55,6 +55,8 @@ static func is_shop(ring: int, room_index: int) -> bool:
 static func build(parent: Node, ring: int, room_index: int) -> void:
 	RunState.mark_cleared(ring, room_index)
 	_add_sign(parent)
+	# Terminal met ruilbeurs en items vrijspelen (Daan 14 dec: op de winkelplaneet, niets op de thuisplaneet).
+	ShopTerminal.place(parent)
 	if bool(RunState.get_room_change(ring, room_index, BUILT_KEY, false)):
 		return
 	RunState.set_room_change(ring, room_index, BUILT_KEY, true)

@@ -410,8 +410,25 @@ func _load_weapon() -> void:
 		_weapon_label.text = Ssot.get_text(weapon_id, "ingame_name", weapon_id) + ("" if rank <= 0 else " (" + EnemyRank.label(rank) + ")")
 
 
+# Commando-ring (ronde 36): elke "medium" krijgt een CommandoMark, los van zijn rang.
+var _commando_mark: CommandoMark = null
+
+func _update_commando_mark() -> void:
+	if unit_type != "medium" or passive:
+		if _commando_mark != null:
+			_commando_mark.queue_free()
+			_commando_mark = null
+		return
+	if _commando_mark == null:
+		_commando_mark = CommandoMark.new()
+		add_child(_commando_mark)
+	_commando_mark.radius = body_radius
+	_commando_mark.color = EnemyStats.color(faction)
+
+
 # Chevrons boven een commando met een rang (weg als hij geen wapen of rang heeft).
 func _update_rank_badge() -> void:
+	_update_commando_mark()
 	var has_rank: bool = weapon_id != "" and rank > 0
 	if not has_rank:
 		if _rank_badge != null:
@@ -1207,16 +1224,20 @@ func _update_escort(player: Node2D, delta: float) -> bool:
 	return true
 
 
+## Ronde 36 (Daan: "de scouts volgen de player helemaal niet meer ... terugtrekken doen ze als de spores
+## kapot zijn"): eerst telden alleen spores binnen behavior_escort_radius. Maar spores vliegen op de
+## speler af, dus de scout zag "0 escorte" en trok zich terug terwijl zijn spores nog leefden. Nu telt
+## elke levende spore van de factie in de kamer. Terugtrekken = pas als ze echt allemaal kapot zijn.
 func _count_escort() -> int:
 	var count: int = 0
-	var reach_sq: float = _escort_radius * _escort_radius
 	for node in get_tree().get_nodes_in_group("enemies"):
 		if node == self or not is_instance_valid(node) or node.is_queued_for_deletion():
 			continue
 		if node.get("faction") != faction or node.get("unit_type") != _escort_unit:
 			continue
-		if (node as Node2D).global_position.distance_squared_to(global_position) <= reach_sq:
-			count += 1
+		if node.get("current_health") is float and float(node.get("current_health")) <= 0.0:
+			continue
+		count += 1
 	return count
 
 
@@ -1439,6 +1460,9 @@ const SKITTISH_WALL_MARGIN := 60.0
 var _leader_check_left: float = 0.0
 var _leader_close: bool = false
 
+var _skittish_rival: Node2D = null
+var _skittish_rival_left: float = 0.0
+
 func _update_skittish(player: Node2D, delta: float) -> bool:
 	if behavior_agro != "skittish" or _charmed or passive:
 		return false
@@ -1457,7 +1481,12 @@ func _update_skittish(player: Node2D, delta: float) -> bool:
 		if d < best or (alerted and d < reach * 1.5):
 			best = d
 			threat = player
-	var rival: Node2D = TargetPicker.pick(self, faction, _attack_damage_type(), reach)
+	# Ronde 36 (prestaties): de dichtstbijzijnde rivaal niet elke frame zoeken, maar elke SIGHT_CHECK_SECONDS.
+	_skittish_rival_left -= delta
+	if _skittish_rival_left <= 0.0 or (_skittish_rival != null and not is_instance_valid(_skittish_rival)):
+		_skittish_rival_left = SIGHT_CHECK_SECONDS
+		_skittish_rival = TargetPicker.pick(self, faction, _attack_damage_type(), reach)
+	var rival: Node2D = _skittish_rival if is_instance_valid(_skittish_rival) else null
 	if rival != null and global_position.distance_to(rival.global_position) < best:
 		best = global_position.distance_to(rival.global_position)
 		threat = rival
@@ -1473,6 +1502,20 @@ func _update_skittish(player: Node2D, delta: float) -> bool:
 	var to_herd: Vector2 = Vector2.ZERO
 	if is_instance_valid(_herd_leader):
 		to_herd = _herd_leader.global_position - global_position
+	if threat != null:
+		_scare(threat.global_position)
+	elif _scared_left > 0.0:
+		# Ronde 36 (Daan: "nu blijven ze op een afstandje piekeren ... ziet er dom uit"): na gevaar niet
+		# aan de rand van de kijkafstand blijven hangen, maar echt weg tot het rustig is.
+		_scared_left -= delta
+		var from_scare: Vector2 = global_position - _scare_pos
+		if from_scare.length() < clampf(EnemyGun.behavior("scare_flee"), 200.0, 6000.0):
+			_ai_state = "gevlucht, wacht op rust (%.0f s)" % _scared_left
+			_steer(_wall_safe(from_scare.normalized() if from_scare.length_squared() > 1.0 else Vector2.RIGHT) * movement_speed, 1.0, delta)
+		else:
+			_ai_state = "wacht op rust (%.0f s)" % _scared_left
+			_wander(delta)
+		return true
 	if threat == null:
 		if to_herd.length() > HERD_KEEP:
 			_ai_state = "volgt de kudde"
@@ -1517,6 +1560,48 @@ func _update_skittish(player: Node2D, delta: float) -> bool:
 	return true
 
 
+## Schrikken (ronde 36): gevaar gezien = scare_calm seconden wegblijven van die plek (elke nieuwe schrik
+## zet de klok opnieuw). Ook als er bij het wrak gevochten wordt (zie _wreck_is_quiet).
+var _scared_left: float = 0.0
+var _scare_pos: Vector2 = Vector2.ZERO
+
+func _scare(at: Vector2) -> void:
+	_scare_pos = at
+	_scared_left = clampf(EnemyGun.behavior("scare_calm"), 0.0, 120.0)
+
+
+## Vluchtrichting die niet recht tegen de kamerrand in gaat (dan langs de rand).
+func _wall_safe(dir: Vector2) -> Vector2:
+	var room: Vector2 = RoomBounds.size()
+	var margin: float = body_radius + SKITTISH_WALL_MARGIN
+	var ahead: Vector2 = global_position + dir * SKITTISH_LOOKAHEAD
+	var out: Vector2 = dir
+	if ahead.x < margin or ahead.x > room.x - margin:
+		out.x = 0.0
+	if ahead.y < margin or ahead.y > room.y - margin:
+		out.y = 0.0
+	if out.length() < 0.35:
+		var side: Vector2 = dir.orthogonal()
+		out = side if velocity.dot(side) >= 0.0 else -side
+	return out.normalized()
+
+
+## Is het rustig bij dit wrak? Niet als er units van facties (geen aliens) dichtbij zijn: daar wordt
+## (bijna altijd) gevochten. Via SpatialGrid, dus goedkoop.
+func _wreck_is_quiet(wreck: Node2D) -> bool:
+	var watch: float = clampf(EnemyGun.behavior("fight_watch"), 0.0, 5000.0)
+	if watch <= 0.0:
+		return true
+	for node in SpatialGrid.near(get_tree(), &"enemies", wreck.global_position, watch):
+		if not is_instance_valid(node) or node == self or not node is Node2D:
+			continue
+		var other_faction: Variant = node.get("faction")
+		if other_faction is String and other_faction != "" and other_faction != faction and other_faction != TargetPicker.WILD_FACTION:
+			if (node as Node2D).global_position.distance_to(wreck.global_position) <= watch:
+				return false
+	return true
+
+
 ## Aaseters (Daan 13 dec): zonder gevaar zoeken Wild Aliens wrakken op en knagen ze kapot (scavengen;
 ## het wrak laat dan gewoon zijn loot vallen). enemy_behavior_settings: scavenge_radius (hoe ver ze
 ## zoeken), scavenge_dps (schade per seconde aan het wrak). Zoeken elke SIGHT_CHECK_SECONDS (prestaties).
@@ -1527,12 +1612,17 @@ func _scavenge(delta: float) -> bool:
 	_wreck_check_left -= delta
 	if _wreck_check_left <= 0.0 or not is_instance_valid(_wreck):
 		_wreck_check_left = SIGHT_CHECK_SECONDS * 3.0
+		# Begint er bij ons wrak een gevecht: schrikken en weg (terug na scare_calm seconden rust).
+		if is_instance_valid(_wreck) and not _wreck_is_quiet(_wreck):
+			_scare(_wreck.global_position)
+			_wreck = null
+			return false
 		_wreck = null
 		var best: float = clampf(EnemyGun.behavior("scavenge_radius"), 0.0, 10000.0)
 		for node in get_tree().get_nodes_in_group("neutrals"):
-			if node is NeutralBody and is_instance_valid(node) and (node as NeutralBody).kind == "wreck":
+			if is_instance_valid(node) and node is NeutralBody and (node as NeutralBody).kind == "wreck":
 				var d: float = global_position.distance_to((node as Node2D).global_position)
-				if d < best:
+				if d < best and _wreck_is_quiet(node):
 					best = d
 					_wreck = node
 	if not is_instance_valid(_wreck):

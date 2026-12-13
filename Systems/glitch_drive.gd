@@ -1,7 +1,7 @@
 extends Node
 class_name GlitchDrive
 ## GlitchDrive – de skill Glitch drive (idee Daan 3 dec: "jump + glitch samengevoegd"; gebouwd ronde 29).
-## Druk op de glitch-toets (standaard V / touchpad) en je springt naar de kamer in de richting waarin je
+## Druk op de glitch-toets (standaard V / rondje) en je springt naar de kamer in de richting waarin je
 ## stuurt (geen stuur-invoer: de kant waar je neus naar wijst). Niet altijd raak:
 ##   level 1-24   1 op 4 kans dat het lukt; anders gebeurt er niets of spring je de verkeerde kant op
 ##   level 25     1 op 2
@@ -46,7 +46,8 @@ static func attach(player: Node2D) -> void:
 	player.add_child(drive)
 
 
-## De actie glitch_jump: V op het toetsenbord, touchpad op de controller (beide te wijzigen in Besturing).
+## De actie glitch_jump: V op het toetsenbord, rondje op de controller (Daan 14 dec; was touchpad). Beide te
+## wijzigen in Besturing. Rondje is in menu's "terug"; het pauzemenu reageert in het spel niet op rondje.
 static func ensure_action() -> void:
 	if InputMap.has_action(ACTION):
 		return
@@ -56,7 +57,7 @@ static func ensure_action() -> void:
 	InputMap.action_add_event(ACTION, key)
 	var button := InputEventJoypadButton.new()
 	button.device = -1
-	button.button_index = JOY_BUTTON_TOUCHPAD
+	button.button_index = JOY_BUTTON_B
 	InputMap.action_add_event(ACTION, button)
 
 

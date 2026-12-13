@@ -6,7 +6,7 @@ class_name ItemUnlocks
 ## - Een item dat niet vrij is, valt niet uit wrakken en ligt niet in de winkel (ItemDrops.allowed).
 ## - Vrij vanaf het begin: special_settings "free:..." (komma's). Items zonder prijs (cost_unlock leeg,
 ##   zoals vloek-items) zijn altijd vrij: die koop je nooit.
-## - Kopen gebeurt op de thuisplaneet (HomeTerminal), met loot uit de kluis:
+## - Kopen gebeurt op de winkelplaneet (ShopTerminal), met loot uit de kluis:
 ##     "volgende run"  prijs = cost_unlock × chance_factor   -> het item kan in je VOLGENDE run vallen
 ##     "voorgoed"      prijs = cost_unlock × forever_factor  -> het item is voor altijd vrij
 ##   Normal: allebei. Easy: alleen voorgoed. Hard: alleen volgende run.

@@ -442,6 +442,29 @@ func _on_area_entered(area: Area2D) -> void:
 	_after_hit(player)
 
 
+## Maser (ronde 36, idee Daan: "microwave mining laser: heel veel damage tegen asteroïden en kometen,
+## en ook een beetje extra tegen gebouwen"). Werkt voor elk wapen met in special_settings:
+##   vs_neutral:<factor>   asteroïden, kometen en andere neutrals (groep "neutrals")
+##   vs_building:<factor>  fabrieken, torens, HQ's en outposts (EnemySpawner)
+## Leeg = 1 (geen verschil). Per wapen één keer opgezocht (cache), dus geen werk per treffer.
+static var _target_factors: Dictionary = {}
+
+static func target_factor(id: String, body: Node) -> float:
+	if id == "" or not is_instance_valid(body):
+		return 1.0
+	var f: Vector2
+	if _target_factors.has(id):
+		f = _target_factors[id]
+	else:
+		f = Vector2(RowSettings.number(id, "vs_neutral", 1.0, 0.0, 50.0), RowSettings.number(id, "vs_building", 1.0, 0.0, 50.0))
+		_target_factors[id] = f
+	if body.is_in_group("neutrals"):
+		return f.x
+	if body is EnemySpawner:
+		return f.y
+	return 1.0
+
+
 func _on_body_entered(body: Node2D) -> void:
 	if not is_instance_valid(body) or _stuck_to != null or _resting: return
 	# Neutrals (asteroïden, kometen) worden door iedereen geraakt; ze vangen dus ook kogels op.
@@ -479,6 +502,7 @@ func _on_body_entered(body: Node2D) -> void:
 			var shift: float = 1.0 if from_enemy else CombatSkills.shift_factor(traveled_distance / maxf(weapon_range, 1.0))
 			if resonance > 0.0:
 				shift *= Synergies.resonance_factor(body, resonance)
+			shift *= target_factor(weapon_id, body)
 			body.take_damage(DamageCalc.scaled(damage * armor * shift * fall_factor(), damage_type, body), true, impact_direction)
 			if damage_over_time > 0.0:
 				DamageOverTime.apply(body, damage_over_time, damage_over_time_seconds, damage_type,

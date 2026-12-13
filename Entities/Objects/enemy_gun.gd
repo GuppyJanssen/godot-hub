@@ -93,10 +93,13 @@ static func fire_interval(weapon: SsotWeapon, faction: String, unit_type: String
 ##   scavenge_radius / scavenge_dps  Wild Aliens zoeken wrakken binnen deze afstand en knagen ze kapot (Daan 13 dec)
 ##   hide_distance / nest_max / frenzy_radius / nest_chance  aliens kruipen in asteroïden, vallen samen aan, en
 ##                een asteroïde heeft soms al aliens in zich (test_body, NeutralBody, NeutralPopulator)
+##   scare_calm    ronde 36: zoveel seconden rust nodig voor een geschrokken alien terugkomt (12)
+##   scare_flee    zo ver vlucht hij weg van de plek van het gevaar (1600)
+##   fight_watch   zo dicht bij een wrak telt een gevecht als "daar is het niet rustig" (900)
 ## Ontbreekt een sleutel, dan de waarde uit BEHAVIOR_DEFAULTS.
 const BEHAVIOR_DEFAULTS := {"fire_cone": 20.0, "fire_reach": 1.3, "mark_forget": 3.0, "herd_radius": 600.0,
 	"scavenge_radius": 3000.0, "scavenge_dps": 4.0, "hide_distance": 700.0, "nest_max": 4.0, "frenzy_radius": 900.0,
-	"nest_chance": 0.06}
+	"nest_chance": 0.06, "scare_calm": 12.0, "scare_flee": 1600.0, "fight_watch": 900.0}
 static var _behavior_text: String = "-"
 static var _behavior: Dictionary = {}
 

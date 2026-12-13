@@ -29,6 +29,9 @@ func _open_settings() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"): # Esc-toets
+		# Rondje opent in het spel geen pauze (Daan 14 dec: rondje = glitch drive); in het menu is het "terug".
+		if not get_tree().paused and event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B:
+			return
 		if is_instance_valid(_settings):
 			return  # Esc sluit eerst het instellingenscherm
 		toggle_pause()

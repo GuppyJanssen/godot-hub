@@ -25,7 +25,7 @@ class_name SpaceZone
 
 const ROW := "neutral_zones"
 const KINDS := ["wind", "dust", "nebula", "radiation", "heat", "cold"]
-const DEFAULTS := {"wind_force": 380.0, "wind_width": 520.0, "dust_radius": 600.0, "nebula_radius": 650.0,
+const DEFAULTS := {"wind_force": 380.0, "wind_max": 300.0, "wind_width": 520.0, "dust_radius": 600.0, "nebula_radius": 650.0,
 	"nebula_drag": 900.0, "hazard_radius": 520.0, "hazard_dps": 6.0, "dust_reveal": 220.0,
 	"size_min": 0.333, "size_max": 1.0}
 const COLORS := {"dust": Color(0.6, 0.5, 0.4, 0.55), "nebula": Color(0.5, 0.32, 0.72, 0.78),
@@ -100,15 +100,25 @@ func _physics_process(delta: float) -> void:
 	var player: Node2D = Game.active_player
 	# Prestaties (ronde 33): alleen wat binnen de buitenrand van de vlek kan liggen (SpatialGrid).
 	var reach: float = radius * (1.0 + BlobShape.MAX_TOTAL)
+	if kind == "wind":
+		reach = RoomBounds.size().length()  # de windbaan loopt door de hele kamer
 	var targets: Array = SpatialGrid.near(get_tree(), &"enemies", global_position, reach)
 	match kind:
 		"wind":
+			# Daan 14 dec: sterker. De speler en units krijgen de duw nu als "drift" (external_push), die
+			# niet meteen door hun eigen besturing wordt weggeremd (vroeger velocity += push: werd opgegeten).
 			var push: Vector2 = direction * setting("wind_force") * delta
-			if is_instance_valid(player) and contains(player.global_position) and "velocity" in player:
-				player.velocity += push
+			if is_instance_valid(player) and contains(player.global_position):
+				if player.has_method("external_push"):
+					# wind_max = hoe hard de wind je hooguit meeneemt (px/s), anders blijft het optellen.
+					player.external_push(push, setting("wind_max"))
+				elif "velocity" in player:
+					player.velocity += push
 			for node in targets + SpatialGrid.near(get_tree(), &"loot", global_position, reach) + SpatialGrid.near(get_tree(), &"neutrals", global_position, reach):
 				if is_instance_valid(node) and node is Node2D and contains((node as Node2D).global_position):
-					if node.has_method("external_push") and not node is CharacterBody2D:
+					if node.has_method("external_push") and node is CharacterBody2D and node != player:
+						node.velocity += push  # units: hun eigen besturing remt dit af, zoals voorheen
+					elif node.has_method("external_push"):
 						node.external_push(push * 4.0)
 					elif "velocity" in node and node.get("velocity") is Vector2:
 						node.velocity += push

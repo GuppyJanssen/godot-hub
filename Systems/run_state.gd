@@ -345,7 +345,7 @@ func _load_weapons(data: Dictionary) -> void:
 
 ## --- MUNITIE EN MAGAZIJN (Daan, 7 dec (17) en 12 dec (20)) ---
 ## Elk wapen heeft een magazijn (SsotWeapon.clip_size schoten, herladen in reload_time seconden). Leeg =
-## herladen (vanzelf, of eerder met R / driehoekje). Kogels zijn oneindig voor wapens uit de winkel, de
+## herladen (vanzelf, of eerder met R / kruisje). Kogels zijn oneindig voor wapens uit de winkel, de
 ## skill tree en het startwapen/personage. Een GEVONDEN wapen dat je nog niet vrijspeelde heeft een
 ## reserve: base_ammo kogels in totaal (magazijn + reserve). Is het magazijn leeg en de reserve op, dan
 ## verdwijnt het wapen; zijn alle vakken leeg, dan krijg je het startwapen terug.

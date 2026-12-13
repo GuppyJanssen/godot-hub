@@ -1,6 +1,7 @@
 class_name KeyBindings
 ## KeyBindings – toetsen zelf instellen (Daan, 5 dec), en sinds ronde 29 (Daan 13 dec) ook controllerknoppen
-## voor de acties in PAD_ORDER. Sticks, R2/L2 (schieten), Options (pauze) en ○ (terug) liggen vast.
+## voor de acties in PAD_ORDER. Sticks, R2/L2 (schieten) en Options (pauze) liggen vast. ○ is in menu's "terug"
+## en in het spel vrij te kiezen (standaard glitch drive, Daan 14 dec).
 ##
 ## Wat je kunt aanpassen staat in REBINDABLE (actie → naam in het instellingenscherm). Elke actie heeft
 ## precies één toets of muisknop van de speler; de standaardtoets komt uit project.godot of de code.
@@ -52,7 +53,7 @@ const PAD_ORDER := ["swap_item", "use_item", "reload", "grab", "module_modifier"
 ## Paren die dezelfde knop mogen delen (droppen werkt alleen samen met de modulemodus).
 const PAD_SHARED := [["swap_item", "module_drop"]]
 ## Niet te kiezen: Options (pauze), ○ (terug in menu's) en de PS-knop.
-const PAD_BLOCKED := [JOY_BUTTON_START, JOY_BUTTON_B, JOY_BUTTON_GUIDE]
+const PAD_BLOCKED := [JOY_BUTTON_START, JOY_BUTTON_GUIDE]
 ## PlayStation-namen van de knoppen (Xbox: ✕ = A, ○ = B, □ = X, △ = Y).
 const PAD_NAMES := {
 	JOY_BUTTON_A: "✕", JOY_BUTTON_B: "○", JOY_BUTTON_X: "□", JOY_BUTTON_Y: "△",

@@ -193,10 +193,16 @@ func _exit_tree() -> void:
 # ---------------------------------------------------------------- stats
 
 ## Een duw van buitenaf (bijvoorbeeld een zwart gat), in pixels per seconde erbij.
-func external_push(push: Vector2) -> void:
-	if push.is_finite():
-		_drift = (_drift + push).limit_length(MAX_DRIFT)
-		_drift_fresh = DRIFT_FRESH_SECONDS
+## cap (ronde 36, zonnewind): hoe ver de duw in zijn eigen richting hooguit oploopt (px/s); standaard
+## MAX_DRIFT. Zo neemt wind je stevig mee zonder dat de snelheid eindeloos blijft groeien.
+func external_push(push: Vector2, cap: float = MAX_DRIFT) -> void:
+	if not push.is_finite() or push == Vector2.ZERO:
+		return
+	var dir: Vector2 = push.normalized()
+	var along: float = _drift.dot(dir)
+	var room_left: float = maxf(0.0, minf(cap, MAX_DRIFT) - along)
+	_drift = (_drift + dir * minf(push.length(), room_left)).limit_length(MAX_DRIFT)
+	_drift_fresh = DRIFT_FRESH_SECONDS
 
 
 ## Zwart gat (7 dec): remt de duw en de eigen snelheid af, behalve het deel dat naar 'inward' wijst.
@@ -921,7 +927,7 @@ func spend_weapon_ammo(amount: float) -> bool:
 
 
 # ---------------------------------------------------------------- herladen (Daan, 12 dec)
-## Magazijn leeg of R / driehoekje: herladen in reload_time seconden. Tijdens het herladen loopt een
+## Magazijn leeg of R / kruisje: herladen in reload_time seconden. Tijdens het herladen loopt een
 ## balkje op (HUD). Druk je NOG EEN KEER op herladen precies in het gele stukje (sweet spot), dan is het
 ## meteen klaar; te vroeg of te laat = het duurt langer (fail_penalty × de herlaadtijd erbij). Eén poging
 ## per keer herladen. Instellingen: SSoT world/reload_settings, bijv.

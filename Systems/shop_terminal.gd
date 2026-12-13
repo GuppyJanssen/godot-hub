@@ -1,21 +1,22 @@
 extends Node2D
-class_name HomeTerminal
-## HomeTerminal – terminal met een keuzevenster (ronde 34-35, voorstel Claude, nog bekijken). Twee standen:
-##   MODE_HOME      op de thuisplaneet: items vrijspelen (ItemUnlocks) met loot uit de KLUIS.
-##   MODE_EXCHANGE  op de ruilmaan naast de winkelplaneet (ExchangeMoon, Daan 14 dec: niet op de
-##                  thuisplaneet): loot-ruilbeurs, 'rate' van je RUN-loot = 1 van iets anders.
-## Vlieg ertegenaan: het spel pauzeert en een venster opent (ChoicePanel). Esc/rondje = sluiten.
+class_name ShopTerminal
+## ShopTerminal – terminal op de winkelplaneet (Daan 14 dec: "niks op de thuisplaneet, want daar hoor je
+## eigenlijk niet meer terug te komen; zet de terminal en de ruilbeurs op de winkelplaneet"). Ronde 36.
+## Vlieg ertegenaan: het spel pauzeert en een venster opent (ChoicePanel) met twee keuzes:
+##   Ruilbeurs         'rate' van je RUN-loot = 1 van iets anders (keuze Claude: de winkel rekent ook
+##                     met run-loot, dus je kunt meteen besteden).
+##   Items vrijspelen  eenmalige items kopen voor de volgende run of voorgoed (ItemUnlocks), met loot uit de KLUIS.
+## Esc/rondje = sluiten.
 ##
-## SSoT rij exchange (data_type settings), special_settings "rate:3/moon_chance:0.5/radius:120" (keuze Claude).
+## SSoT rij exchange (data_type settings), special_settings "rate:3/radius:120" (keuze Claude).
 ## Nog niet gebouwd (archief): upgrade tokens kopen, boss drops verkopen.
 ##
 ## Ontwikkelaarsnotities:
-## - De kluis is MetaProgress.resources (meta.json); items vrijspelen schrijft meteen naar schijf (thuisplaneet,
-##   geen gevechten). Ruilen verandert alleen RunState.loot (gaat mee in de run-save).
+## - De kluis is MetaProgress.resources (meta.json); items vrijspelen schrijft meteen naar schijf (veilige
+##   kamer, geen gevechten). Ruilen verandert alleen RunState.loot (gaat mee in de run-save).
 ## - skill_token is geen ruilwaar (die komt van bazen).
+## - Wordt bij elk bezoek opnieuw neergezet door ShopRoom.build (niet bewaard; heeft geen toestand).
 
-const MODE_HOME := "home"
-const MODE_EXCHANGE := "exchange"
 const ROW := "exchange"
 const CHECK_SECONDS := 0.15
 const NOT_TRADED := ["skill_token"]
@@ -23,18 +24,18 @@ const NOT_TRADED := ["skill_token"]
 var _check_left: float = 0.0
 var _armed: bool = true
 var _give: String = ""
-var mode: String = MODE_HOME
+## Plek onder het winkelaanbod (de vakken staan in een cirkel van ShopRoom.RING_RADIUS om het midden).
+const OFFSET := Vector2(0, 780)
 
 
-static func place(parent: Node, terminal_mode: String = MODE_HOME) -> void:
-	if parent == null or parent.get_node_or_null("HomeTerminal") != null or LevelManager.in_test_room:
+static func place(parent: Node) -> void:
+	if parent == null or parent.get_node_or_null("ShopTerminal") != null:
 		return
-	if (terminal_mode == MODE_HOME and not ItemUnlocks.active()) or (terminal_mode == MODE_EXCHANGE and not Ssot.has_row(ROW)):
+	if not Ssot.has_row(ROW) and not ItemUnlocks.active():
 		return
-	var t := HomeTerminal.new()
-	t.name = "HomeTerminal"
-	t.mode = terminal_mode
-	t.position = RoomBounds.center() + (Vector2(420, 120) if terminal_mode == MODE_HOME else Vector2(0, 120))
+	var t := ShopTerminal.new()
+	t.name = "ShopTerminal"
+	t.position = RoomBounds.center() + OFFSET
 	parent.add_child(t)
 
 
@@ -46,10 +47,10 @@ func _ready() -> void:
 		s.texture = load(path) as Texture2D
 		add_child(s)
 	var l := Label.new()
-	l.text = tr("RUILBEURS") if mode == MODE_EXCHANGE else tr("ITEMS VRIJSPELEN")
+	l.text = tr("TERMINAL: RUILEN / ITEMS")
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.custom_minimum_size = Vector2(200, 0)
-	l.position = Vector2(-100, -90)
+	l.custom_minimum_size = Vector2(360, 0)
+	l.position = Vector2(-180, -90)
 	l.add_theme_font_size_override("font_size", GameSettings.font_px(18))
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.add_theme_constant_override("outline_size", 5)
@@ -75,10 +76,17 @@ func _process(delta: float) -> void:
 
 
 func _open_main() -> void:
-	if mode == MODE_EXCHANGE:
-		_open_give()
-	else:
-		_show_items()
+	var options: Array = []
+	if Ssot.has_row(ROW):
+		options.append({"text": tr("Ruilbeurs"), "info": tr("%d van je run-loot = 1 van iets anders.") % _rate(), "on_pick": _later.bind("_open_give")})
+	if ItemUnlocks.active():
+		options.append({"text": tr("Items vrijspelen"), "info": tr("Met loot uit je kluis. Een item dat niet vrij is, vind je nergens."), "on_pick": _later.bind("_show_items")})
+	ChoicePanel.open(self, tr("Terminal"), _run_text(), options)
+
+
+## Een volgend venster pas na het sluiten van dit venster openen (één ChoicePanel tegelijk).
+func _later(method: String) -> void:
+	call_deferred(method)
 
 
 func _rate() -> int:
@@ -115,7 +123,7 @@ func _open_give() -> void:
 					"on_pick": _open_get.bind(str(id))})
 	if options.is_empty():
 		options.append({"text": tr("Je hebt nog geen loot in deze run."), "enabled": false})
-	ChoicePanel.open(self, tr("Ruilmaan: wat geef je?"), tr("%d stuks van je run-loot = 1 van iets anders.") % _rate() + "\n" + _run_text(), options, tr("Sluiten"))
+	ChoicePanel.open(self, tr("Ruilbeurs: wat geef je?"), tr("%d stuks van je run-loot = 1 van iets anders.") % _rate() + "\n" + _run_text(), options, tr("Sluiten"))
 
 
 func _open_get(give: String) -> void:

@@ -69,7 +69,8 @@ const MODULE_DROP := "module_drop"
 const SWAP_ITEM := "swap_item"
 ## Item uit het itemvak gebruiken (Daan, 5 dec): Q of R1. Zie ItemSlots. (De grijper zit daarom op R3.)
 const USE_ITEM := "use_item"
-## Herladen (Daan, 12 dec): R / driehoekje. Tijdens het herladen nog een keer = de poging op het juiste moment.
+## Herladen (Daan, 12 dec; 14 dec op de controller kruisje): R / kruisje. Tijdens het herladen nog een keer =
+## de poging op het juiste moment. Kruisje is in menu's ook "kiezen" (ui_accept); in het spel herladen.
 const RELOAD := "reload"
 ## Na een eigen muisbeweging of -klik (PadMenu) zo lang muisinvoer niet als "muis" tellen.
 const SYNTHETIC_MOUSE_MS := 120
@@ -122,7 +123,7 @@ static func ensure_bindings() -> void:
 	if not InputMap.has_action(RELOAD):
 		InputMap.add_action(RELOAD)
 	_add_key(RELOAD, KEY_R)
-	_add_button(RELOAD, JOY_BUTTON_Y)
+	_add_button(RELOAD, JOY_BUTTON_A)  # kruisje (Daan 14 dec; was driehoekje)
 	_add_button(USE_ITEM, JOY_BUTTON_RIGHT_SHOULDER)
 	_add_key(MODULE_MODIFIER, KEY_ALT)
 	_add_button(MODULE_MODIFIER, JOY_BUTTON_LEFT_SHOULDER)

@@ -426,7 +426,9 @@ func _door_open(skill_id: String) -> bool:
 # Opslag: MetaProgress.token_skills; skills_data[id]["token_bought"] = er zijn punten in gezet.
 # Tegenpolen blijven gelden (een rivaal van een skill die je hebt kun je niet raken).
 # =========================================================================
-const TOKEN_ACTION := "reload"
+## Skill token gebruiken: T op het toetsenbord, driehoekje op de controller (Daan 14 dec: kruisje is nu herladen
+## en in menu's kiezen, daarom niet meer de herlaadknop).
+const TOKEN_PAD_BUTTON := JOY_BUTTON_Y
 ## Hoe ver de token vliegt (pixels in de boom) en hoe dicht hij langs een skill moet om te raken.
 const TOKEN_RANGE := 1600.0
 const TOKEN_HIT_SLACK := 10.0
@@ -792,7 +794,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if _selected_id != "" and ((event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T) \
-			or (InputMap.has_action(TOKEN_ACTION) and event.is_action_pressed(TOKEN_ACTION) and not event is InputEventKey)):
+			or (event is InputEventJoypadButton and event.pressed and event.button_index == TOKEN_PAD_BUTTON)):
 		_use_token(_selected_id)
 		get_viewport().set_input_as_handled()
 		return

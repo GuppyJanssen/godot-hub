@@ -393,7 +393,10 @@ var _next_unit_type: String = "light"
 ## andere (light <-> heavy) en met world/factory_commando_chance een commando, als die types bestaan.
 func _pick_next_type() -> String:
 	var t: String = spawn_unit_type
-	if randf() < clampf(Ssot.get_number("world", "factory_type_swap_chance", 0.0), 0.0, 1.0):
+	var balanced: String = _balanced_type()
+	if balanced != "":
+		t = balanced
+	elif randf() < clampf(Ssot.get_number("world", "factory_type_swap_chance", 0.0), 0.0, 1.0):
 		var other: String = "heavy" if spawn_unit_type == "light" else ("light" if spawn_unit_type == "heavy" else "")
 		if other != "" and EnemyStats.exists(faction, other):
 			t = other
@@ -401,6 +404,37 @@ func _pick_next_type() -> String:
 			and EnemyStats.exists(faction, "medium"):
 		t = "medium"
 	return t
+
+
+## Verhouding bewaken (ronde 36, Daan: "zijn er steeds veel heavy's over, dan meer grunts maken, en
+## vice versa; ongeveer 1 heavy op 3 of 4 grunts"). Telt de levende units van de eigen factie in de
+## kamer. SSoT world/factory_mix: "grunts_per_heavy:3.5/slack:1" (leeg = deze standaard; 0 = uit).
+## Te veel heavy's (grunts < heavy's × verhouding − slack): grunt. Te veel grunts (grunts > heavy's ×
+## verhouding + slack, of nog geen heavy): heavy. Anders "" = de gewone keuze.
+## Ontwikkelaarsnotities: één groepsscan per gebouwde unit (seconden uit elkaar), dus goedkoop.
+func _balanced_type() -> String:
+	var per_heavy: float = RowSettings.number("world", "grunts_per_heavy", 3.5, 0.0, 50.0, "factory_mix")
+	if per_heavy <= 0.0 or not EnemyStats.exists(faction, "light") or not EnemyStats.exists(faction, "heavy"):
+		return ""
+	var slack: float = RowSettings.number("world", "slack", 1.0, 0.0, 20.0, "factory_mix")
+	var grunts: int = 0
+	var heavies: int = 0
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(node) or node.get("faction") != faction:
+			continue
+		match node.get("unit_type"):
+			"light":
+				grunts += 1
+			"heavy":
+				heavies += 1
+	if grunts + heavies == 0:
+		return ""
+	var wanted: float = float(heavies) * per_heavy
+	if float(grunts) < wanted - slack:
+		return "light"
+	if float(grunts) > wanted + slack:
+		return "heavy"
+	return ""
 
 
 ## Bouwtijd (seconden) voor dit unit-type: eigen vijand-rij, dan unit_<type>, dan de fabriek.

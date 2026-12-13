@@ -3,7 +3,7 @@ class_name ReloadBar
 ## ReloadBar – het herlaadbalkje onder het schip (Daan 13 dec, ronde 30). Eerst zat het in de HUD onder de
 ## energy; nu staat het in de wereld, net onder de speler, en is het even breed als het schip (2 × body_radius).
 ## Alleen zichtbaar tijdens het herladen. Het gele stukje is de sweet spot: druk dan nog een keer op herladen
-## (R / driehoekje) voor actief herladen (Player.reload_sweet_spot, reload_settings in de SSoT).
+## (R / kruisje) voor actief herladen (Player.reload_sweet_spot, reload_settings in de SSoT).
 ##
 ## Ontwikkelaarsnotities:
 ## - Kind van de speler met top_level = true: draait niet mee met het schip, staat altijd recht eronder.

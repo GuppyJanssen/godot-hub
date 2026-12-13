@@ -29,8 +29,8 @@ static func raw(row: String, key: String, column: String = DEFAULT_COLUMN) -> St
 ## Getal (begrensd). Ontbreekt het of is het geen getal: fallback.
 static func number(row: String, key: String, fallback: float, lo: float = -100000.0, hi: float = 100000.0,
 		column: String = DEFAULT_COLUMN) -> float:
-	var text: String = raw(row, key, column).replace(",", ".")
-	var value: float = text.to_float() if text.is_valid_float() else fallback
+	var raw_text: String = raw(row, key, column).replace(",", ".")
+	var value: float = raw_text.to_float() if raw_text.is_valid_float() else fallback
 	return clampf(value, lo, hi)
 
 

@@ -61,6 +61,9 @@ var _hold: float = 0.0
 var _targets: Array = []
 var _layer: CanvasLayer = null
 var _label: Label = null
+var _pointer: HazardPointer = null
+const ALLY_COLOR := Color(0.4, 1.0, 0.6)
+const ENEMY_COLOR := Color(1.0, 0.35, 0.25)
 
 
 ## Vanuit NeutralPopulator.populate. forced_row = F1-test (een event_*-rij of een soort zoals "mayday").
@@ -173,6 +176,23 @@ func _message() -> String:
 			.replace("{count}", str(_count())).replace("{seconds}", str(roundi(_time_left)))
 
 
+## Doel aanwijzen (ronde 36, Daan: "niet duidelijk waar de units waren"): ring + tekst om het doel en een
+## pijltje aan de schermrand zolang het buiten beeld is.
+func _point_at(node: Node2D, color: Color, text: String, mark_radius: float = 56.0) -> void:
+	if not is_instance_valid(node):
+		return
+	if _pointer == null:
+		_pointer = HazardPointer.new()
+		_pointer.name = "EventPointer"
+		add_child(_pointer)
+	_pointer.track(node, color, text)
+	var mark := EventMark.new()
+	mark.color = color
+	mark.label = text
+	mark.radius = mark_radius
+	node.add_child(mark)
+
+
 func _setup() -> void:
 	_started = true
 	var area: Rect2 = Rect2(Vector2(300, 260), RoomBounds.size() - Vector2(600, 520))
@@ -198,6 +218,12 @@ func _setup() -> void:
 			else:
 				_ship.position = _far_spot(rng, area, player)
 				_ship_goal = _far_spot(rng, area, player)
+			_point_at(_ship, ALLY_COLOR, tr("CAPSULE") if kind == "pod" else tr("SCHIP"), 95.0)
+			if kind == "escort":
+				var goal := Node2D.new()
+				goal.position = _ship_goal
+				add_child(goal)
+				_point_at(goal, ALLY_COLOR, tr("BESTEMMING"), 70.0)
 		"beacons":
 			for i in _count():
 				var beacon := EventBeacon.new()
@@ -206,6 +232,7 @@ func _setup() -> void:
 				beacon.position = _far_spot(rng, area, player)
 				add_child(beacon)
 				_targets.append(beacon)
+				_point_at(beacon, ENEMY_COLOR, tr("BAKEN"))
 		"commando":
 			var packed: PackedScene = load(UNIT_SCENE) as PackedScene
 			if packed == null or enemy == "" or not EnemyStats.exists(enemy, "medium"):
@@ -217,14 +244,14 @@ func _setup() -> void:
 				unit.set("unit_type", "medium")
 				unit.name = "EventTarget_%d_%d_%d" % [ring, room, i]
 				unit.position = _far_spot(rng, area, player)
-				unit.add_child(EventMark.new())
 				get_tree().current_scene.add_child(unit)
 				_targets.append(unit)
+				_point_at(unit, ENEMY_COLOR, tr("DOELWIT"))
 		"factories":
 			for node in get_tree().get_nodes_in_group("factories"):
 				if node is EnemySpawner and not node.is_destroyed and node.produces_units():
-					node.add_child(EventMark.new())
 					_targets.append(node)
+					_point_at(node, ENEMY_COLOR, tr("FABRIEK"), 90.0)
 			if _targets.is_empty():
 				_end(false, true)
 
@@ -333,6 +360,13 @@ func _targets_left() -> int:
 ## silent = de klus kon niet beginnen (bijv. geen fabrieken): het bericht verdwijnt zonder mislukt.
 func _end(success: bool, silent: bool = false) -> void:
 	_finished = true
+	if is_instance_valid(_pointer):
+		_pointer.queue_free()
+	for t in _targets + [_ship] + get_children():
+		if is_instance_valid(t) and t is Node:
+			for child in (t as Node).get_children():
+				if child is EventMark:
+					child.queue_free()
 	if silent:
 		queue_free()
 		return

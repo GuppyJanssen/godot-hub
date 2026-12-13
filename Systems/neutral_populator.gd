@@ -167,8 +167,7 @@ static func allowed(row: String, ring: int) -> bool:
 ## De polen tellen al niet mee (allowed).
 static func is_safe_room(ring: int, room: int) -> bool:
 	return ShopRoom.is_shop(ring, room) or SanctuaryRoom.is_sanctuary(ring, room) or CandyRoom.is_candy(ring, room) \
-			or QueenRoom.is_queen_room(ring, room) or SafeRoomThemes.theme_at(ring, room) != "" or SecretRoom.is_secret(ring, room) \
-			or ExchangeMoon.is_moon(ring, room)
+			or QueenRoom.is_queen_room(ring, room) or SafeRoomThemes.theme_at(ring, room) != "" or SecretRoom.is_secret(ring, room)
 
 
 static func _size(rng: RandomNumberGenerator, row: String) -> float:

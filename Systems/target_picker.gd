@@ -76,8 +76,9 @@ static func pick(me: Node2D, my_faction: String, damage_type: String, radius: fl
 	# Wild Aliens (Daan 13 dec): voor facties nooit het hoofddoel. De speler gaat al voor (test_body),
 	# andere facties gaan ook voor; in een frontkamer negeren facties de aliens helemaal.
 	var skip_aliens: bool = my_faction != WILD_FACTION and in_front_room()
-	for node in me.get_tree().get_nodes_in_group("targets"):
-		if node == me or not is_hostile_to(my_faction, node):
+	# Ronde 36 (lag in frontkamers): via SpatialGrid alleen de vakjes rond 'me', niet de hele groep.
+	for node in SpatialGrid.near(me.get_tree(), &"targets", me.global_position, radius):
+		if node == me or not is_instance_valid(node) or not node is Node2D or not is_hostile_to(my_faction, node):
 			continue
 		var d: float = me.global_position.distance_to(node.global_position)
 		if d > radius:
@@ -135,8 +136,8 @@ static func aoe_ok(shooter: Node, my_faction: String, center: Vector2, radius: f
 	var player: Node = Game.active_player
 	if is_instance_valid(player) and player is Node2D and player.global_position.distance_to(center) <= radius:
 		enemy_total += damage * DamageCalc.factor(damage_type, player)
-	for node in shooter.get_tree().get_nodes_in_group("targets"):
-		if node == shooter or not node is Node2D or not "faction" in node:
+	for node in SpatialGrid.near(shooter.get_tree(), &"targets", center, radius):
+		if node == shooter or not is_instance_valid(node) or not node is Node2D or not "faction" in node:
 			continue
 		if node.global_position.distance_to(center) > radius or health_fraction(node) <= 0.0:
 			continue

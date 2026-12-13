@@ -32,6 +32,7 @@ var _tab: String = "faction"
 var _list: ItemList = null
 var _info: RichTextLabel = null
 var _ids: Array = []
+var _preview: BestiaryPreview = null
 
 
 static func open(parent: Node) -> Bestiary:
@@ -75,13 +76,21 @@ func _ready() -> void:
 	_list.add_theme_font_size_override("font_size", GameSettings.font_px(18))
 	_list.item_selected.connect(_on_select)
 	body.add_child(_list)
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 10)
+	body.add_child(right)
+	_preview = BestiaryPreview.new()
+	_preview.visible = false
+	right.add_child(_preview)
 	_info = RichTextLabel.new()
 	_info.bbcode_enabled = true
 	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_info.add_theme_font_size_override("normal_font_size", GameSettings.font_px(18))
 	_info.add_theme_font_size_override("bold_font_size", GameSettings.font_px(22))
-	body.add_child(_info)
+	right.add_child(_info)
 	var back: Button = MenuUi.button(tr("Terug"), _close)
 	root.add_child(back)
 	_show_tab("faction")
@@ -108,6 +117,7 @@ func _show_tab(tab: String) -> void:
 		if known:
 			known_count += 1
 		_list.add_item(tr(Discovery.display_name(tab, id)) if known else UNKNOWN)
+	_preview.show_texture(null)
 	_info.text = tr("%d van %d gevonden.") % [known_count, _ids.size()]
 	if not _ids.is_empty():
 		_list.grab_focus.call_deferred()
@@ -151,8 +161,10 @@ func _on_select(index: int) -> void:
 		return
 	var id: String = str(_ids[index])
 	if not Discovery.knows(_tab, id):
+		_preview.show_texture(null)
 		_info.text = "[b]%s[/b]\n\n%s" % [UNKNOWN, tr("Nog niet gevonden.")]
 		return
+	_show_picture(id)
 	var lines: Array = ["[b]%s[/b]" % _esc(tr(Discovery.display_name(_tab, id)))]
 	match _tab:
 		"unit":
@@ -164,6 +176,55 @@ func _on_select(index: int) -> void:
 			if desc != "":
 				lines.append(_esc(tr(desc)))
 	_info.text = "\n\n".join(lines)
+
+
+## Plaatje of wapen-animatie bovenaan (BestiaryPreview). Zelfde plaatjes als in het spel.
+func _show_picture(id: String) -> void:
+	match _tab:
+		"weapon":
+			_preview.show_weapon(id, _first_texture([["UI", "player_ship"]]))
+			return
+		"unit":
+			var parts: PackedStringArray = id.split(":")
+			if parts.size() == 2:
+				var spin: bool = parts[1] in ["light", "medium", "heavy", "convoy"]
+				_preview.show_texture(_first_texture([["Units", parts[0] + "_" + parts[1]], ["Buildings", parts[0] + "_" + parts[1]],
+						["Units", parts[1]], ["Buildings", parts[1]]]), spin)
+				return
+		"faction":
+			_preview.show_texture(_first_texture([["Buildings", id + "_hq"], ["Units", id + "_heavy"], ["Units", id + "_light"]]))
+			return
+		"neutral":
+			var n: String = id.trim_prefix("neutral_")
+			# Sommige neutrals hebben een plaatje met een andere naam (zoals het spel ze ook laadt).
+			var alias: Dictionary = {"solar_flare": "red_giant", "lagrange": "lagrange_mass", "black_hole": "black_hole_core",
+				"zones": "zone_cold"}
+			_preview.show_texture(_first_texture([["Neutral", n], ["Neutral", str(alias.get(n, n))],
+					["Units", "x_light" if n == "wild_aliens" else n], ["Units", "convoy" if n == "convoy" else n]]), true)
+			return
+		"boss":
+			_preview.show_texture(_first_texture([["Bosses", id.trim_prefix("boss_")], ["Bosses", id.trim_prefix("boss_") + "_boss"],
+					["Bosses", id.trim_prefix("boss_") + "_bowl"], ["Units", id]]))
+			return
+		"item":
+			_preview.show_texture(_first_texture([["Items", id]]))
+			return
+		"module":
+			_preview.show_texture(_first_texture([["Modules", id], ["Modules", id.trim_prefix("damage_")]]))
+			return
+		"loot":
+			_preview.show_texture(_first_texture([["Loot", id + "_chunk"], ["Loot", id + "_small"], ["Loot", id + "_stone"], ["Items", id]]))
+			return
+	_preview.show_texture(null)
+
+
+## Het eerste placeholder-plaatje dat bestaat, of null (dan geen plaatje, geen Godot-icoon).
+static func _first_texture(options: Array) -> Texture2D:
+	for o in options:
+		var path: String = PlaceholderArt.placeholder_path(str(o[0]), str(o[1]).to_lower())
+		if path != "":
+			return PlaceholderArt.load_texture(path)
+	return null
 
 
 func _unit_info(id: String, lines: Array) -> void:

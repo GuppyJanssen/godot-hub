@@ -64,7 +64,7 @@ const PAD_ANCHORS := {
 ## Vaste betekenissen op de controller (niet te kiezen).
 const PAD_FIXED := {
 	STICK_LEFT: "Linker stick: vliegen", STICK_RIGHT: "Rechter stick: richten",
-	JOY_BUTTON_START: "Options: pauze", JOY_BUTTON_B: "○: terug (menu's)", JOY_BUTTON_BACK: "Create: infovak (skill tree)",
+	JOY_BUTTON_START: "Options: pauze", JOY_BUTTON_BACK: "Create: infovak (skill tree)",
 }
 
 var mode: String = "keyboard"
@@ -237,14 +237,18 @@ func _pad_text(button: int) -> String:
 	if actions.is_empty():
 		if button == JOY_BUTTON_A:
 			return "✕: " + TranslationServer.translate("kiezen (menu's)")
+		if button == JOY_BUTTON_B:
+			return "○: " + TranslationServer.translate("terug (menu's)")
+		if button == JOY_BUTTON_Y:
+			return "△: " + TranslationServer.translate("skill token (skill tree)")
 		return label + ": —"
 	var names: Array = []
 	for action in actions:
 		var n: String = action_name(str(action))
 		if action == "module_drop":
 			n += " (" + TranslationServer.translate("met") + " " + KeyBindings.pad_text("module_modifier") + ")"
-		if action == "reload":
-			n += " / " + TranslationServer.translate("skill token")
+		if action == "reload" and button == JOY_BUTTON_A:
+			n += " / " + TranslationServer.translate("kiezen (menu's)")
 		names.append(n)
 	return label + ": " + ", ".join(names)
 
@@ -281,10 +285,10 @@ func _actions_for(button: int) -> Array:
 
 
 ## Tekst inkorten met "…" tot hij in 'width' pixels past.
-static func _fit(font: Font, text: String, size: int, width: float) -> String:
-	if font == null or width <= 0.0 or font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= width:
+static func _fit(font: Font, text: String, font_size: int, width: float) -> String:
+	if font == null or width <= 0.0 or font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= width:
 		return text
 	var out: String = text
-	while out.length() > 1 and font.get_string_size(out + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+	while out.length() > 1 and font.get_string_size(out + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > width:
 		out = out.left(out.length() - 1)
 	return out + "…"

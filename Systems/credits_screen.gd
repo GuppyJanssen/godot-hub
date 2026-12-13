@@ -66,13 +66,13 @@ func _build() -> void:
 	add_child(hint)
 
 
-func _line(text: String, size: int, color: Color) -> Label:
+func _line(text: String, font_size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.text = tr(text)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(900, 0)
-	l.add_theme_font_size_override("font_size", GameSettings.font_px(size))
+	l.add_theme_font_size_override("font_size", GameSettings.font_px(font_size))
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.add_theme_constant_override("outline_size", 6)
