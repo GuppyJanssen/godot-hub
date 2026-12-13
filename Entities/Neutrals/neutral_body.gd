@@ -118,6 +118,10 @@ var wreck_region: Rect2 = Rect2()
 var wreck_scale: float = 1.0
 var wreck_tint: Color = Color.WHITE
 var wreck_faction: String = ""
+## Wat er in dit wrak zit (ronde 30, zodat de Infiltrator het kan laten zien): "" = nog niet bepaald,
+## "-" = niets, anders [id, is_item] als tekst "w:<id>" (wapen) of "i:<id>" (eenmalig item).
+## Eén keer bepaald (wreck_content()), bewaard in de run (get_run_state "content").
+var wreck_contents: String = ""
 var _wreck_texture: Texture2D = null
 var _wreck_shape: PackedVector2Array = PackedVector2Array()
 var _wreck_uvs: PackedVector2Array = PackedVector2Array()
@@ -523,8 +527,24 @@ func _drop_loot(parent: Node, hit_dir: Vector2) -> void:
 ## Wrakstuk: soms ligt er een wapen of eenmalig item tussen (neutral_item_chance). Wapens uit de
 ## pool van tier 1 (zoals de winkel), items uit ItemSlots.SINGLE_USE.
 func _drop_wreck_item(parent: Node) -> void:
-	if randf() >= clampf(_num("neutral_item_chance", DEFAULT_WRECK_ITEM_CHANCE), 0.0, 1.0):
+	var content: String = wreck_content()
+	if content.length() < 3:
 		return
+	WeaponPickup.spawn(parent, content.substr(2), global_position, content.begins_with("i:"))
+
+
+## Inhoud van het wrak: bij de eerste vraag één keer bepaald, daarna altijd hetzelfde (ook na laden).
+func wreck_content() -> String:
+	if kind != "wreck":
+		return "-"
+	if wreck_contents == "":
+		wreck_contents = _roll_wreck_content()
+	return wreck_contents
+
+
+func _roll_wreck_content() -> String:
+	if randf() >= clampf(_num("neutral_item_chance", DEFAULT_WRECK_ITEM_CHANCE), 0.0, 1.0):
+		return "-"
 	# Gewogen keuze (Daan, 6 dec): wapens gewicht ItemDrops.WEAPON_WEIGHT, eenmalige items hun eigen
 	# drop_weight, en alleen items die in deze driehoek mogen vallen (rarity_tier).
 	var options: Array = []  # [[ [id, is_item], gewicht ], ...]
@@ -537,8 +557,8 @@ func _drop_wreck_item(parent: Node) -> void:
 	rng.randomize()
 	var pick: Variant = ItemDrops.pick_weighted(options, rng)
 	if pick == null:
-		return
-	WeaponPickup.spawn(parent, str(pick[0]), global_position, bool(pick[1]))
+		return "-"
+	return ("i:" if bool(pick[1]) else "w:") + str(pick[0])
 
 
 # --- BINNEN DE KAMER BLIJVEN ---
@@ -582,7 +602,7 @@ func get_run_state() -> Dictionary:
 	if kind == "wreck":
 		data["wreck"] = {"path": wreck_texture_path, "rx": wreck_region.position.x, "ry": wreck_region.position.y,
 			"rw": wreck_region.size.x, "rh": wreck_region.size.y, "scale": wreck_scale, "angle": _angle,
-			"tint": wreck_tint.to_html(), "faction": wreck_faction}
+			"tint": wreck_tint.to_html(), "faction": wreck_faction, "content": wreck_contents}
 	return data
 
 
@@ -622,6 +642,10 @@ func apply_run_state(data: Dictionary) -> void:
 		wreck_tint = Color.from_string(tint_text, Color.WHITE) if Color.html_is_valid(tint_text) else Color.WHITE
 		var faction_text: String = str(w.get("faction", ""))
 		wreck_faction = faction_text if (faction_text == "" or Ssot.has_row(EnemyStats.faction_row(faction_text))) else ""
+		# Inhoud: alleen "-" of een id die in de SSoT bestaat (een aangepaste save kan van alles bevatten).
+		var content_text: String = str(w.get("content", ""))
+		wreck_contents = content_text if (content_text == "" or content_text == "-" or \
+				(content_text.length() > 2 and content_text.substr(1, 1) == ":" and Ssot.has_row(content_text.substr(2)))) else ""
 		_angle = _clean(w.get("angle"), 0.0)
 		_wreck_texture = null
 	if is_inside_tree():

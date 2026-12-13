@@ -8,7 +8,11 @@ class_name InfiltratorOverlay
 ##   factory_units_visible   25: hoeveel units een fabriek nog maakt (FactoryIndicator, bestond al)
 ##   infiltrator_info        50: zwaktes en weerstanden onder het balkje (damage_type_modifier van de vijand)
 ##   infiltrator_sight       75: de zichtcirkel van vijanden (behavior_scan_radius)
-## Nog niet gebouwd (staat in Open punten 11): stealth bij wrakken, inhoud van wrakken zien.
+##   infiltrator_wrecks      100: onder elk wrak in de cirkel staat wat erin zit (NeutralBody.wreck_content)
+##   infiltrator_stealth     100+: stealth bij wrakken (Daan 4 dec). Sta je binnen infiltrator_hide_range van
+##                           een wrak, dan zien vijanden je pas binnen deze afstand (kleiner = beter: 500 / 350 /
+##                           200). Schieten verbreekt het infiltrator_stealth_break seconden. Player.is_hidden_from
+##                           vraagt dit via wreck_hidden().
 ##
 ## Ontwikkelaarsnotities:
 ## - Kind van de speler met top_level = true: tekent in wereldcoördinaten, beweegt niet mee met het schip.
@@ -26,9 +30,35 @@ const BAR_SIZE := Vector2(64, 7)
 const SHIELD_COLOR := Color(0.4, 0.8, 1.0)
 const FONT_SIZE := 13
 
+const STEALTH_STAT := "infiltrator_stealth"
+const HIDE_RANGE_STAT := "infiltrator_hide_range"
+const BREAK_STAT := "infiltrator_stealth_break"
+const WRECKS_STAT := "infiltrator_wrecks"
+const STEALTH_COLOR := Color(0.6, 0.9, 1.0, 0.35)
+
+## Staat de speler nu bij een wrak? (Bijgewerkt in _process, elke REFRESH; is_hidden_from leest dit vaak.)
+static var near_wreck: bool = false
+static var _shot_ms: int = -1000000
+
 var _player: Node2D = null
 var _targets: Array = []
+var _wrecks: Array = []
 var _refresh_left: float = 0.0
+
+
+## De speler schoot: stealth bij wrakken even weg (Player.fire_primary_weapon roept dit aan).
+static func note_shot() -> void:
+	_shot_ms = Time.get_ticks_msec()
+
+
+## Ziet een vijand op 'from' de speler niet, omdat die zich bij een wrak verstopt? (Infiltrator 100+.)
+static func wreck_hidden(player: Node2D, from: Vector2) -> bool:
+	var reveal: float = Mods.flat_total(STEALTH_STAT)
+	if reveal <= 0.0 or not near_wreck or not is_instance_valid(player):
+		return false
+	if Time.get_ticks_msec() - _shot_ms < roundi(clampf(Mods.flat_total(BREAK_STAT), 0.0, 30.0) * 1000.0):
+		return false
+	return player.global_position.distance_to(from) > clampf(reveal, 0.0, MAX_RANGE)
 
 
 static func attach(player: Node2D) -> void:
@@ -49,8 +79,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var reach: float = clampf(Mods.flat_total(RANGE_STAT), 0.0, MAX_RANGE)
 	if reach <= 0.0 or not is_instance_valid(_player):
-		if not _targets.is_empty():
+		near_wreck = false
+		if not _targets.is_empty() or not _wrecks.is_empty():
 			_targets.clear()
+			_wrecks.clear()
 			queue_redraw()
 		return
 	_refresh_left -= delta
@@ -63,7 +95,22 @@ func _process(delta: float) -> void:
 
 func _collect(reach: float) -> void:
 	_targets.clear()
+	_wrecks.clear()
 	var origin: Vector2 = _player.global_position
+	# Wrakken: stealth (dichtbij genoeg om je te verstoppen) en inhoud (binnen de cirkel).
+	var hide_range: float = clampf(Mods.flat_total(HIDE_RANGE_STAT), 0.0, MAX_RANGE)
+	var show_contents: bool = Mods.flat_total(WRECKS_STAT) > 0.0
+	var hidden_by: bool = false
+	if hide_range > 0.0 or show_contents:
+		for node in get_tree().get_nodes_in_group("neutrals"):
+			if not node is NeutralBody or not is_instance_valid(node) or (node as NeutralBody).kind != "wreck":
+				continue
+			var distance: float = (node as Node2D).global_position.distance_to(origin)
+			if distance <= hide_range + (node as NeutralBody).radius():
+				hidden_by = true
+			if show_contents and distance <= reach and _wrecks.size() < MAX_TARGETS:
+				_wrecks.append(node)
+	near_wreck = hidden_by
 	for group in ["enemies", "factories"]:
 		for node in get_tree().get_nodes_in_group(group):
 			if _targets.size() >= MAX_TARGETS:
@@ -90,6 +137,14 @@ static func _health(n: Node) -> Vector2:
 
 func _draw() -> void:
 	var font: Font = ThemeDB.fallback_font
+	# Verstopt bij een wrak: een lichte ring om het schip, zodat je ziet dat het werkt.
+	if is_instance_valid(_player) and wreck_hidden(_player, _player.global_position + Vector2(MAX_RANGE * 2.0, 0.0)):
+		draw_arc(_player.global_position, 60.0, 0.0, TAU, 40, STEALTH_COLOR, 3.0)
+	for node in _wrecks:
+		if is_instance_valid(node):
+			var wreck: NeutralBody = node
+			var text: String = _content_text(wreck.wreck_content())
+			draw_string(font, wreck.global_position + Vector2(-80.0, wreck.radius() + 18.0), text, HORIZONTAL_ALIGNMENT_CENTER, 160.0, FONT_SIZE, Color(1, 0.95, 0.6, 0.9))
 	var info: bool = Mods.flat_total(INFO_STAT) > 0.0
 	var sight: bool = Mods.flat_total(SIGHT_STAT) > 0.0
 	for node in _targets:
@@ -118,6 +173,14 @@ func _draw() -> void:
 			var text: String = _weakness_text(n)
 			if text != "":
 				draw_string(font, top + Vector2(0, BAR_SIZE.y + 13.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(1, 1, 1, 0.85))
+
+
+## Wat er in een wrak zit, leesbaar: "leeg" of de naam uit de SSoT (ingame_name).
+static func _content_text(content: String) -> String:
+	if content.length() < 3:
+		return TranslationServer.translate("leeg")
+	var id: String = content.substr(2)
+	return Ssot.get_text(id, "ingame_name", id)
 
 
 ## "zwak: acid · sterk: heat" uit damage_type_modifier van de vijand (factie of eigen rij).

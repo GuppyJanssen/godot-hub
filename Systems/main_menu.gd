@@ -5,7 +5,7 @@ func _ready() -> void:
 	Sfx.play_music("menu")
 	# Bewegende ruimte (MenuSpace), of een plaatje uit SSOT world/menu_background.
 	MenuBackground.create(self)
-	# Titelscherm (Daan, 29 nov): "Last Sojourner" bovenin, "Lemmers en Janssen productions" onderin.
+	# Titelscherm (Daan, 29 nov): "Last Sojourner" bovenin, "LJV studios" onderin.
 	MenuBackground.add_title(self)
 	# Bepaal of er een actieve run openstaat op de schijf (Net als bij jullie Continue-knop!)
 	var has_active_run: bool = SaveSystem.has_current_run() or RunState.has_saved_run()

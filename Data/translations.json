@@ -391,10 +391,6 @@
   "nl": "fout in de prijs",
   "en": "price error"
  },
- "Lemmers en Janssen productions": {
-  "nl": "Lemmers en Janssen productions",
-  "en": "Lemmers en Janssen productions"
- },
  "kopen": {
   "nl": "kopen",
   "en": "buy"
@@ -1018,5 +1014,57 @@
  "sterk": {
   "nl": "sterk",
   "en": "strong"
+ },
+ "LJV studios": {
+  "nl": "LJV studios",
+  "en": "LJV studios"
+ },
+ "Thuisplaneet": {
+  "nl": "Thuisplaneet",
+  "en": "Home planet"
+ },
+ "Boss room": {
+  "nl": "Boss room",
+  "en": "Boss room"
+ },
+ "winkel": {
+  "nl": "winkel",
+  "en": "shop"
+ },
+ "veilige kamer": {
+  "nl": "veilige kamer",
+  "en": "safe room"
+ },
+ "snoepjeskamer": {
+  "nl": "snoepjeskamer",
+  "en": "candy room"
+ },
+ "pulsar": {
+  "nl": "pulsar",
+  "en": "pulsar"
+ },
+ "magnetar": {
+  "nl": "magnetar",
+  "en": "magnetar"
+ },
+ "solar flare": {
+  "nl": "rode reus",
+  "en": "red giant"
+ },
+ "ring planet": {
+  "nl": "ringplaneet",
+  "en": "ring planet"
+ },
+ "lagrange": {
+  "nl": "Lagrangepunten",
+  "en": "Lagrange points"
+ },
+ "supernova": {
+  "nl": "supernovarest",
+  "en": "supernova"
+ },
+ "dark matter": {
+  "nl": "donkere materie",
+  "en": "dark matter"
  }
 }

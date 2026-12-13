@@ -101,6 +101,7 @@ func _ready() -> void:
 	# Skills Infiltrator (levensbalken in een cirkel) en Glitch drive (sprong naar een andere kamer), ronde 29.
 	InfiltratorOverlay.attach(self)
 	ReloadBar.attach(self)  # herlaadbalkje onder het schip (ronde 30)
+	RoomScout.attach(self)  # skill Verkenner: wat zit er in de kamers hiernaast (ronde 30)
 	GlitchDrive.attach(self)
 	# Uitgerekende schaduw onder het schip (DropShadow, world/shadow_*). Uitgesteld: de sprite moet er zijn.
 	(func() -> void: DropShadow.attach(self, 1.2)).call_deferred()
@@ -308,6 +309,9 @@ var _reveal_left: float = 0.0
 func is_hidden_from(from: Vector2) -> bool:
 	# Stofwolk (Daan 12 dec): in het stof zien vijanden je pas van dichtbij.
 	if SpaceZone.player_dust_left > 0.0 and global_position.distance_to(from) > SpaceZone.setting("dust_reveal"):
+		return true
+	# Infiltrator 100+ (ronde 30): verstopt bij een wrak.
+	if InfiltratorOverlay.wreck_hidden(self, from):
 		return true
 	if _hidden_left <= 0.0 or _reveal_left > 0.0:
 		return false
@@ -680,6 +684,7 @@ func _load_weapon_stats(weapon_key: String) -> void:
 ## overrides (alleen alt fire, zie AltFire): single = één kogel uit één loop zonder spreiding;
 ## damage_mult, speed_mult, range_mult, size_mult = vermenigvuldigers voor dit ene schot.
 func fire_primary_weapon(overrides: Dictionary = {}) -> void:
+	InfiltratorOverlay.note_shot()  # schieten verbreekt de stealth bij wrakken even (ronde 30)
 	if not weapon_output_scene or stats == null:
 		return
 

@@ -4,7 +4,7 @@ extends CanvasLayer
 ##
 ## Wat je ziet: de gewone kamer-achtergrond (SpaceBackground), een zwart gat achterin, asteroïden die
 ## langzaam rondzweven en tegen elkaar en de randen botsen, en af en toe een komeet met een staart.
-## Op het titelscherm komt daar de titel "Last Sojourner" bij en onderin "Lemmers en Janssen productions"
+## Op het titelscherm komt daar de titel "Last Sojourner" bij en onderin "LJV studios"
 ## (MenuBackground.add_title).
 ## Later te vervangen door een echt plaatje van Maik: zet een pad in de SSOT-kolom menu_background op de
 ## rij world; leeg of onvindbaar = deze bewegende ruimte.
@@ -19,7 +19,7 @@ extends CanvasLayer
 ##   niets van de spelwereld (groepen, saves, factie-oorlog) raakt.
 
 const TITLE_TEXT := "LAST SOJOURNER"
-const FOOTER_TEXT := "Lemmers en Janssen productions"
+const FOOTER_TEXT := "LJV studios"
 ## Mooie letters zonder eigen lettertype-bestand: het eerste dat op de computer staat wordt gebruikt.
 const TITLE_FONTS := ["Orbitron", "Audiowide", "Bahnschrift", "Segoe UI Black", "Arial Black", "Impact"]
 
