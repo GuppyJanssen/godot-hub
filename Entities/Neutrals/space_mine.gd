@@ -87,6 +87,12 @@ func _ready() -> void:
 		return
 	add_to_group("neutrals")
 	add_to_group("mines")
+	if owner_side == DamageCalc.PLAYER_SIDE:
+		# Spelermijnen blijven liggen als je de kamer uit gaat (ronde 32, vaste manier: "saveable").
+		add_to_group("saveable")
+		add_to_group("laid_mines")
+		if layer == null:
+			layer = Game.active_player
 	collision_layer = 0
 	collision_mask = 1 | 2 | 4  # units/gebouwen, asteroïden en wrakstukken (laag 2) en de speler
 	monitorable = false
@@ -319,3 +325,30 @@ func _draw() -> void:
 	# Lampje: rustig knipperend, snel en fel rood als hij afgaat.
 	var lamp: float = 0.5 + 0.5 * sin(_time * 2.0)
 	draw_circle(Vector2.ZERO, 3.0, Color(1.0, 0.15, 0.1, 1.0 if blink else 0.3 + 0.4 * lamp))
+
+
+# --- Kamer onthouden (alleen spelermijnen; veldmijnen komen uit de seed + mark_dead) ---
+func get_run_id() -> String:
+	return str(name)
+
+
+func get_run_state() -> Dictionary:
+	if owner_side != DamageCalc.PLAYER_SIDE or _done:
+		return {}
+	return {"x": global_position.x, "y": global_position.y, "side": owner_side, "kind": kind,
+		"damage": own_damage, "radius": own_radius, "arm": own_arm, "type": own_type, "keep_name": true}
+
+
+## Vóór _ready: alles wat _ready nodig heeft (de kant bepaalt of hij als spelermijn telt).
+func prepare_from_run_state(data: Dictionary) -> void:
+	owner_side = DamageCalc.PLAYER_SIDE if str(data.get("side", "")) == DamageCalc.PLAYER_SIDE else ""
+	kind = str(data.get("kind", "normal"))
+	own_damage = clampf(SaveSystem._safe_float(data.get("damage", 0.0)), 0.0, 100000.0)
+	own_radius = clampf(SaveSystem._safe_float(data.get("radius", 120.0)), 10.0, 5000.0)
+	own_arm = clampf(SaveSystem._safe_float(data.get("arm", 0.8)), 0.0, 60.0)
+	own_type = str(data.get("type", "physical"))
+	position = Vector2(SaveSystem._safe_float(data.get("x", 0.0)), SaveSystem._safe_float(data.get("y", 0.0)))
+
+
+func apply_run_state(_data: Dictionary) -> void:
+	pass  # alles is al gezet in prepare_from_run_state

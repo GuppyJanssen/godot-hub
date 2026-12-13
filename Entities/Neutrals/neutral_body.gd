@@ -271,8 +271,8 @@ func _cohesion(delta: float) -> void:
 	var reach: float = COHESION_RANGE + 60.0 * size
 	var sum := Vector2.ZERO
 	var count: int = 0
-	for other in get_tree().get_nodes_in_group("neutrals"):
-		if other == self or not other is NeutralBody or other.kind != "asteroid":
+	for other in SpatialGrid.near(get_tree(), &"neutrals", global_position, reach):
+		if other == self or not is_instance_valid(other) or not other is NeutralBody or other.kind != "asteroid":
 			continue
 		var d: float = global_position.distance_to(other.global_position)
 		if d < reach and d > radius() + other.radius():

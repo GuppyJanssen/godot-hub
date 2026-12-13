@@ -95,6 +95,8 @@ var _mode: String = ""
 var _settings: Dictionary = {}
 var _charging: bool = false
 var _charge: float = 0.0
+## Lading van vóór een kamerwissel; gaat verder zolang de knop ingedrukt blijft.
+var _resume_charge: float = 0.0
 var _cooldown_left: float = 0.0
 var _cooldown_total: float = 0.0
 ## Salvo (burst): schoten die nog moeten komen, en de tijd tot het volgende.
@@ -113,6 +115,8 @@ var _beam_mask: int = -1
 
 func _ready() -> void:
 	z_index = 5
+	add_to_group("carried_saveable")
+	RunState.restore_carried(self)
 	if not InputMap.has_action(ACTION):
 		push_warning("AltFire: actie '%s' bestaat niet; alt fire staat uit." % ACTION)
 		set_physics_process(false)
@@ -199,10 +203,19 @@ func _process_charge(delta: float) -> void:
 			queue_redraw()
 		else:
 			_release()
+	elif _resume_charge > 0.0 and Input.is_action_pressed(ACTION) and player.can_fire:
+		# Knop nog ingedrukt na een kamerwissel: verder opladen waar je was (ronde 32).
+		_charging = true
+		_charge = minf(_resume_charge, _charge_time())
+		_resume_charge = 0.0
+		queue_redraw()
 	elif Input.is_action_just_pressed(ACTION) and _cooldown_left <= 0.0 and player.can_fire:
 		_charging = true
 		_charge = 0.0
+		_resume_charge = 0.0
 		queue_redraw()
+	elif _resume_charge > 0.0 and not Input.is_action_pressed(ACTION):
+		_resume_charge = 0.0  # losgelaten tijdens de wissel: de lading is weg
 
 
 func _release() -> void:
@@ -404,3 +417,20 @@ func _draw() -> void:
 	# Het schip draait; de ring tekenen we zonder die draaiing, zodat hij altijd bovenaan begint.
 	draw_set_transform(Vector2.ZERO, -global_rotation, Vector2.ONE)
 	draw_arc(Vector2.ZERO, radius, -PI / 2.0, -PI / 2.0 + TAU * amount, 48, color, RING_WIDTH, true)
+
+
+# --- Meegenomen toestand (RunState, ronde 32): afkoeltijd en lading gaan mee naar de volgende kamer ---
+func carried_id() -> String:
+	return "alt_fire"
+
+
+func carried_state() -> Dictionary:
+	return {"cooldown_left": _cooldown_left, "cooldown_total": _cooldown_total,
+		"charge": _charge if _charging else 0.0, "weapon": _weapon}
+
+
+func apply_carried_state(data: Dictionary) -> void:
+	_cooldown_total = clampf(SaveSystem._safe_float(data.get("cooldown_total", 0.0)), 0.0, MAX_COOLDOWN)
+	_cooldown_left = clampf(SaveSystem._safe_float(data.get("cooldown_left", 0.0)), 0.0, _cooldown_total)
+	if str(data.get("weapon", "")) == str(Game.active_weapon_key):
+		_resume_charge = maxf(0.0, SaveSystem._safe_float(data.get("charge", 0.0)))

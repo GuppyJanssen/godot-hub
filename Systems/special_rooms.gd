@@ -60,21 +60,137 @@ static func row(kind: String) -> String:
 
 
 ## Welke bijzondere soort heeft deze kamer? "" = geen.
+## Eerst de gewone worp per kamer; valt die leeg, dan kijkt hij of deze kamer een gegarandeerde
+## bijzondere kamer is (Daan 13 dec: per driehoek minstens één, in driehoek 2 in elke ring minstens één).
 static func kind_at(ring: int, room: int) -> String:
-	var last: int = LevelManager.LAYER_WIDTHS.size() - 1
-	if ring <= 0 or ring >= last or NeutralPopulator.is_safe_room(ring, room):
+	if not _eligible_room(ring, room):
 		return ""
+	var natural: String = _rolled_kind(ring, room)
+	if natural != "":
+		return natural
+	return str(_guaranteed().get(Vector2i(ring, room), ""))
+
+
+## Mag hier überhaupt een bijzondere kamer komen? Niet op de polen, niet in veilige kamers.
+static func _eligible_room(ring: int, room: int) -> bool:
+	var last: int = LevelManager.LAYER_WIDTHS.size() - 1
+	return ring > 0 and ring < last and not NeutralPopulator.is_safe_room(ring, room)
+
+
+## Mag deze soort in deze ring (SSoT-rij, min_ring, elementregel)?
+static func _kind_allowed(kind: String, ring: int) -> bool:
+	if not Ssot.has_row(row(kind)) or ring < roundi(Ssot.get_number(row(kind), "neutral_min_ring", 1.0)):
+		return false
+	if clampf(Ssot.get_number(row(kind), "neutral_room_chance", 0.0), 0.0, 1.0) <= 0.0:
+		return false  # kans 0 in de sheet = deze soort staat uit, ook niet gegarandeerd
+	return element_ready(damage_type(kind, DEFAULT_ELEMENTS.get(kind, "")), ring)
+
+
+## De gewone worp per kamer (vast per seed).
+static func _rolled_kind(ring: int, room: int) -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = RunState.room_seed(ring, room, SEED)
 	for kind in KINDS:
 		var roll: float = rng.randf()  # altijd werpen: de volgorde van worpen blijft zo vast
-		if not Ssot.has_row(row(kind)) or ring < roundi(Ssot.get_number(row(kind), "neutral_min_ring", 1.0)):
-			continue
-		if not element_ready(damage_type(kind, DEFAULT_ELEMENTS.get(kind, "")), ring):
-			continue  # nog geen module tegen dit element te krijgen in deze driehoek
+		if not _kind_allowed(kind, ring):
+			continue  # o.a. nog geen module tegen dit element te krijgen in deze driehoek
 		if roll < clampf(Ssot.get_number(row(kind), "neutral_room_chance", 0.0), 0.0, 1.0):
 			return kind
 	return ""
+
+
+# --- Gegarandeerde bijzondere kamers (Daan 13 dec) ---
+# SSoT world.special_room_minimums, "per_triangle:1/per_ring_in_triangles:2":
+#   per_triangle           minstens zoveel bijzondere kamers per driehoek
+#   per_ring_in_triangles  in deze driehoeken (nummers vanaf 1, met komma's) elke ring minstens één
+# Ontwikkelaarsnotitie: de lijst wordt één keer per run (run_seed + wereldgrootte) uitgerekend en
+# bewaard in _guarantee_cache; daarna is kind_at een snelle opzoeking. Alles volgt uit de seed, dus
+# opnieuw laden geeft dezelfde kamers.
+static var _guarantee_key: int = 0
+static var _guarantee_cache: Dictionary = {}
+
+
+static func _guaranteed() -> Dictionary:
+	var key: int = hash([RunState.run_seed, LevelManager.LAYER_WIDTHS, LevelManager.world_triangles])
+	if key == _guarantee_key and _guarantee_key != 0:
+		return _guarantee_cache
+	_guarantee_key = key
+	_guarantee_cache = _build_guarantees()
+	return _guarantee_cache
+
+
+static func _minimum_settings() -> Dictionary:
+	var out := {"per_triangle": 1, "rings_in": [2]}
+	var text: String = Ssot.get_text("world", "special_room_minimums", "")
+	for part in text.split("/", false):
+		var kv: PackedStringArray = part.split(":", false)
+		if kv.size() != 2:
+			continue
+		var k: String = kv[0].strip_edges()
+		var v: String = kv[1].strip_edges()
+		if k == "per_triangle" and v.is_valid_int():
+			out["per_triangle"] = clampi(v.to_int(), 0, 10)
+		elif k == "per_ring_in_triangles":
+			var list: Array = []
+			for n in v.split(",", false):
+				if n.strip_edges().is_valid_int():
+					list.append(clampi(n.strip_edges().to_int(), 1, LevelManager.MAX_TRIANGLES))
+			out["rings_in"] = list
+	return out
+
+
+static func _build_guarantees() -> Dictionary:
+	var forced: Dictionary = {}
+	var settings: Dictionary = _minimum_settings()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = absi(hash([RunState.run_seed, SEED, "guarantee"]))
+	var per_triangle: Dictionary = {}  # driehoek -> aantal bijzondere kamers
+	var rings_without: Array = []      # ringen zonder bijzondere kamer
+	for ring in LevelManager.LAYER_WIDTHS.size():
+		var tri: int = LevelManager.triangle_of_ring(ring)
+		if tri < 0:
+			continue
+		var found: int = 0
+		for room in LevelManager.LAYER_WIDTHS[ring]:
+			if _eligible_room(ring, room) and _rolled_kind(ring, room) != "":
+				found += 1
+		per_triangle[tri] = int(per_triangle.get(tri, 0)) + found
+		if found == 0:
+			rings_without.append(ring)
+	# 1. Elke ring in de gekozen driehoeken minstens één.
+	for ring in rings_without:
+		var tri: int = LevelManager.triangle_of_ring(ring)
+		if (tri + 1) in settings["rings_in"] and _force_in_ring(forced, rng, ring):
+			per_triangle[tri] = int(per_triangle.get(tri, 0)) + 1
+	# 2. Elke driehoek minstens per_triangle.
+	for tri in LevelManager.world_triangles:
+		var tries: int = 0
+		while int(per_triangle.get(tri, 0)) < int(settings["per_triangle"]) and tries < 20:
+			tries += 1
+			var first: int = 1 + tri * LevelManager.RINGS_PER_TRIANGLE
+			var ring: int = first + rng.randi_range(0, LevelManager.RINGS_PER_TRIANGLE - 1)
+			if LevelManager.triangle_of_ring(ring) == tri and _force_in_ring(forced, rng, ring):
+				per_triangle[tri] = int(per_triangle.get(tri, 0)) + 1
+	return forced
+
+
+## Kies in deze ring een vrije kamer en een soort die daar mag. false = kon niet (geen soort toegestaan).
+static func _force_in_ring(forced: Dictionary, rng: RandomNumberGenerator, ring: int) -> bool:
+	var kinds: Array = []
+	for kind in KINDS:
+		if _kind_allowed(kind, ring):
+			kinds.append(kind)
+	if kinds.is_empty():
+		return false
+	var rooms: Array = []
+	for room in LevelManager.LAYER_WIDTHS[ring]:
+		var spot := Vector2i(ring, room)
+		if _eligible_room(ring, room) and not forced.has(spot) and _rolled_kind(ring, room) == "":
+			rooms.append(room)
+	if rooms.is_empty():
+		return false
+	forced[Vector2i(ring, rooms[rng.randi_range(0, rooms.size() - 1)])] = kinds[rng.randi_range(0, kinds.size() - 1)]
+	return true
 
 
 ## Alle kamers met deze soort (F1).

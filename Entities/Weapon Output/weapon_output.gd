@@ -676,7 +676,8 @@ func _find_homing_target() -> Node2D:
 ## - Plakbom: raakt een eigen (niet-plakkende) kogel hem, dan ontploft hij.
 ## Alleen voor deze paar projectielen, met een simpele afstandscheck (er zijn er nooit veel tegelijk).
 func _check_bullet_contacts() -> void:
-	for node in get_tree().get_nodes_in_group("projectiles"):
+	# Prestaties (ronde 32): alleen kogels in de vakjes eromheen, niet alle kogels in de kamer.
+	for node in SpatialGrid.near(get_tree(), &"projectiles", global_position, BULLET_TOUCH_RADIUS * maxf(scale.x, 1.0)):
 		if node == self or not is_instance_valid(node) or not node is Node2D or node.is_queued_for_deletion():
 			continue
 		if global_position.distance_to((node as Node2D).global_position) > BULLET_TOUCH_RADIUS * maxf(scale.x, 1.0):
@@ -709,8 +710,8 @@ func _check_bullet_contacts() -> void:
 ## Aegis-schildje: de eerste vijandkogel die deze kogel raakt verdwijnt; daarna is het schildje op.
 ## Alleen kogels met een schildje doen deze check (prestaties).
 func _check_aegis() -> void:
-	for node in get_tree().get_nodes_in_group("projectiles"):
-		if node == self or not node is Node2D or not is_instance_valid(node) or node.is_queued_for_deletion():
+	for node in SpatialGrid.near(get_tree(), &"projectiles", global_position, BULLET_TOUCH_RADIUS * maxf(scale.x, 1.0)):
+		if node == self or not is_instance_valid(node) or not node is Node2D or node.is_queued_for_deletion():
 			continue
 		if node.get("from_enemy") != true:
 			continue

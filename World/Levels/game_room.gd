@@ -502,6 +502,8 @@ func _save_before_transition() -> void:
 	var save_instance = load("res://Systems/SaveSystem.gd").new()
 	save_instance.save_current_run(active_player)
 	
+	# Meegenomen toestand van de speler (herladen, alt-fire, Aegis ...): zie RunState.store_carried.
+	RunState.store_carried()
 	# RunState: dode vijanden, gehaalde kamers en speeltijd.
 	RunState.ring = LevelManager.current_layer
 	RunState.room = LevelManager.current_room_index
@@ -550,6 +552,9 @@ func snapshot_room(leaving_room: bool = false) -> void:
 		# De scene waar het object uit komt, zodat de kamer het opnieuw kan neerzetten.
 		if not data.has("scene"):
 			data["scene"] = node.scene_file_path
+		# In code gemaakt (geen .tscn)? Dan het script onthouden (ronde 32: één vaste manier).
+		if str(data["scene"]) == "" and not data.has("script") and node.get_script() != null:
+			data["script"] = (node.get_script() as Script).resource_path
 		data["name"] = str(node.name)
 		units[str(node.get_run_id())] = data
 	
@@ -577,6 +582,9 @@ func _restore_room() -> void:
 			continue
 		
 		var scene_path: String = str(data.get("scene", ""))
+		if scene_path == "" and data.has("script"):
+			_restore_scripted(str(unit_id), data)
+			continue
 		# Veiligheid: alleen scenes uit het spel zelf (res://). Een aangepaste save kan anders een
 		# scene uit user:// laten laden, met een script erin dat dan wordt uitgevoerd.
 		if not _is_safe_scene_path(scene_path):
@@ -601,6 +609,33 @@ func _restore_room() -> void:
 			inst.apply_run_state(data)
 	
 	room_ready = true
+
+
+## Zet een in code gemaakt object terug (geen .tscn). Zelfde veiligheidsregels als bij scenes:
+## alleen .gd uit res://, zonder "..", en het moet een Node zijn.
+func _restore_scripted(unit_id: String, data: Dictionary) -> void:
+	var script_path: String = str(data.get("script", ""))
+	if not script_path.begins_with("res://") or ".." in script_path or not script_path.ends_with(".gd"):
+		push_warning("KAMER: onveilig script-pad in de save genegeerd: '%s'" % script_path)
+		return
+	if not ResourceLoader.exists(script_path):
+		push_warning("KAMER: kan %s niet terugzetten, script onbekend: '%s'" % [unit_id, script_path])
+		return
+	var script := load(script_path) as GDScript
+	if script == null or not script.can_instantiate():
+		return
+	var inst = script.new()
+	if not inst is Node:
+		if inst is Object and not inst is RefCounted:
+			(inst as Object).free()
+		return
+	if inst.has_method("prepare_from_run_state"):
+		inst.prepare_from_run_state(data)
+	if data.get("keep_name", false):
+		inst.name = str(data.get("name", inst.name))
+	add_child(inst)
+	if inst.has_method("apply_run_state"):
+		inst.apply_run_state(data)
 
 
 ## z van een achtergrondplaatje (gelijk aan SpaceBackground; zwarte/witte gaten staan op -90).

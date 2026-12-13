@@ -66,6 +66,29 @@ func _ready() -> void:
 	top_level = true
 	z_index = 40
 	_instance = self
+	add_to_group("carried_saveable")
+	RunState.restore_carried(self)
+
+
+# --- Meegenomen toestand (RunState, ronde 32): oplaadtijd per schildje, als resterende seconden ---
+func carried_id() -> String:
+	return "aegis"
+
+
+func carried_state() -> Dictionary:
+	var now: int = Time.get_ticks_msec()
+	var left: Array = []
+	for t in _ready_at:
+		left.append(maxf(0.0, (int(t) - now) / 1000.0) if t != null else 0.0)
+	return {"left": left}
+
+
+func apply_carried_state(data: Dictionary) -> void:
+	var left: Array = SaveSystem.array_or_empty(data.get("left"))
+	var now: int = Time.get_ticks_msec()
+	_ready_at.clear()
+	for i in mini(left.size(), MAX_ORBS):
+		_ready_at.append(now + roundi(clampf(SaveSystem._safe_float(left[i]), 0.0, setting("recharge")) * 1000.0))
 
 
 func _exit_tree() -> void:
@@ -100,8 +123,8 @@ func _physics_process(delta: float) -> void:
 		if int(_ready_at[i]) > now:
 			continue
 		var at: Vector2 = _orb_position(i, count)
-		for node in get_tree().get_nodes_in_group("projectiles"):
-			if not node is Node2D or not is_instance_valid(node) or node.is_queued_for_deletion() or node.get("from_enemy") != true:
+		for node in SpatialGrid.near(get_tree(), &"projectiles", at, size + 6.0):
+			if not is_instance_valid(node) or not node is Node2D or node.is_queued_for_deletion() or node.get("from_enemy") != true:
 				continue
 			if (node as Node2D).global_position.distance_to(at) <= size + 6.0:
 				node.queue_free()

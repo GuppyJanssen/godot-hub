@@ -726,6 +726,7 @@ func has_saved_run() -> bool:
 func save() -> bool:
 	if not active:
 		return false
+	store_carried()
 
 	var data: Dictionary = {
 		"run_seconds": run_seconds,
@@ -849,3 +850,48 @@ func _triangles_for_save() -> int:
 
 func _faction_war() -> Node:
 	return get_node_or_null("/root/FactionWar")
+
+
+# ============================================================================
+# MEEGENOMEN TOESTAND (ronde 32, "opslaan op één vaste manier", Daan 13 dec)
+#
+# Er zijn precies twee manieren om iets te bewaren, en nieuwe dingen gebruiken altijd één ervan:
+#   1. Iets dat IN EEN KAMER hoort (asteroïde, loot, vijand, mijn, kogel):
+#      groep "saveable" + get_run_id() / get_run_state() / apply_run_state(data)  (zie game_room.gd).
+#      Ook objecten die in code worden gemaakt (zonder .tscn): game_room bewaart dan het script-pad.
+#   2. Iets dat MET DE SPELER MEEGAAT (herladen, alt-fire, Aegis, glitch drive):
+#      groep "carried_saveable" + carried_id() / carried_state() / apply_carried_state(data).
+#      Het node roept in zijn _ready zelf RunState.restore_carried(self) aan.
+#
+# Ontwikkelaarsnotities:
+# - Meegenomen toestand staat in extra["carried"], dus hij gaat vanzelf mee in de save en wordt bij
+#   een nieuwe run gewist (extra.clear()).
+# - Tijden altijd als RESTERENDE seconden bewaren, nooit als klok-tijd (Time.get_ticks_msec loopt na
+#   opnieuw starten opnieuw vanaf 0).
+# - store_carried() draait bij elke save() en bij elke kamerwissel (game_room._save_before_transition).
+# ============================================================================
+const CARRIED_KEY := "carried"
+
+
+func store_carried() -> void:
+	if not is_inside_tree():
+		return
+	var carried: Dictionary = SaveSystem.dict_or_empty(extra.get(CARRIED_KEY))
+	for node in get_tree().get_nodes_in_group("carried_saveable"):
+		if not is_instance_valid(node) or node.is_queued_for_deletion():
+			continue
+		if not node.has_method("carried_id") or not node.has_method("carried_state"):
+			continue
+		var state = node.carried_state()
+		if state is Dictionary:
+			carried[str(node.carried_id())] = state
+	extra[CARRIED_KEY] = carried
+
+
+## Geeft een node zijn bewaarde toestand terug (of niets als er geen is).
+func restore_carried(node: Node) -> void:
+	if node == null or not node.has_method("carried_id") or not node.has_method("apply_carried_state"):
+		return
+	var state = SaveSystem.dict_or_empty(extra.get(CARRIED_KEY)).get(str(node.carried_id()))
+	if state is Dictionary and not (state as Dictionary).is_empty():
+		node.apply_carried_state(state)

@@ -1796,8 +1796,8 @@ func _compute_separation() -> Vector2:
 		return mine_push
 	var reach: float = spacing + body_radius
 	var push := Vector2.ZERO
-	for other in get_tree().get_nodes_in_group("enemies"):
-		if other == self or not other is Node2D or not "faction" in other or other.faction != faction:
+	for other in SpatialGrid.near(get_tree(), &"enemies", global_position, reach):
+		if other == self or not is_instance_valid(other) or not other is Node2D or not "faction" in other or other.faction != faction:
 			continue
 		var away: Vector2 = global_position - (other as Node2D).global_position
 		var d: float = away.length()
@@ -1939,8 +1939,9 @@ func _look_around(player: Node2D) -> void:
 	if behavior_searching == "hunt":
 		return
 	# Een kogel van de speler binnen kijkafstand? Ga kijken waar hij vandaan kwam.
-	for bullet in get_tree().get_nodes_in_group("projectiles"):
-		if not bullet is Node2D:
+	for bullet in SpatialGrid.near(get_tree(), &"projectiles", global_position, scan_radius):
+		# Alleen kogels van de speler (ronde 32: eerst keken ze ook naar hun eigen kogels).
+		if not is_instance_valid(bullet) or not bullet is Node2D or bullet.get("from_enemy") == true:
 			continue
 		var bullet_pos: Vector2 = bullet.global_position
 		if bullet_pos.distance_to(global_position) > scan_radius or not _has_line_of_sight(bullet_pos, null):

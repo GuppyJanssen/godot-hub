@@ -98,6 +98,10 @@ const LOW_HEALTH_FRACTION := 0.25
 
 
 func _ready() -> void:
+	# Meegenomen toestand (RunState, ronde 32): herladen gaat verder na een kamerwissel of laden.
+	# Uitgesteld: het actieve wapen staat pas na _ready vast.
+	add_to_group("carried_saveable")
+	RunState.restore_carried.call_deferred(self)
 	# Skills Infiltrator (levensbalken in een cirkel) en Glitch drive (sprong naar een andere kamer), ronde 29.
 	InfiltratorOverlay.attach(self)
 	ReloadBar.attach(self)  # herlaadbalkje onder het schip (ronde 30)
@@ -936,6 +940,27 @@ static func reload_setting(key: String) -> float:
 
 func _clip() -> int:
 	return int(current_weapon_stats.get("clip_size", 0))
+
+
+# --- Meegenomen toestand (RunState, ronde 32) ---
+func carried_id() -> String:
+	return "player_reload"
+
+
+func carried_state() -> Dictionary:
+	if not is_reloading():
+		return {"weapon": ""}
+	return {"weapon": _reload_weapon, "left": _reload_left, "total": _reload_total, "tried": _reload_tried}
+
+
+func apply_carried_state(data: Dictionary) -> void:
+	var weapon: String = str(data.get("weapon", ""))
+	if weapon == "" or weapon != str(Game.active_weapon_key):
+		return  # niet aan het herladen, of intussen ander wapen
+	_reload_total = clampf(SaveSystem._safe_float(data.get("total", 0.0)), 0.05, 600.0)
+	_reload_left = clampf(SaveSystem._safe_float(data.get("left", 0.0)), 0.0, _reload_total)
+	_reload_tried = data.get("tried", false) == true
+	_reload_weapon = weapon
 
 
 func is_reloading() -> bool:

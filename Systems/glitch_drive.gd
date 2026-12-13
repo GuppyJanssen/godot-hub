@@ -71,6 +71,8 @@ static func setting(key: String) -> float:
 
 
 func _ready() -> void:
+	add_to_group("carried_saveable")
+	RunState.restore_carried(self)
 	if LevelManager.has_meta(ARRIVE_META):
 		LevelManager.remove_meta(ARRIVE_META)
 		_arrive_shock.call_deferred()
@@ -226,3 +228,17 @@ func _say(text: String) -> void:
 	tween.tween_property(label, "position:y", label.position.y - 60.0, 1.4)
 	tween.parallel().tween_property(label, "modulate:a", 0.0, 1.4)
 	tween.tween_callback(label.queue_free)
+
+
+# --- Meegenomen toestand (RunState, ronde 32): oplaadtijd blijft ook na opslaan en verder spelen ---
+func carried_id() -> String:
+	return "glitch_drive"
+
+
+func carried_state() -> Dictionary:
+	return {"left": maxf(0.0, (_ready_at_ms - Time.get_ticks_msec()) / 1000.0)}
+
+
+func apply_carried_state(data: Dictionary) -> void:
+	var left: float = clampf(SaveSystem._safe_float(data.get("left", 0.0)), 0.0, setting("cooldown"))
+	_ready_at_ms = Time.get_ticks_msec() + roundi(left * 1000.0)
