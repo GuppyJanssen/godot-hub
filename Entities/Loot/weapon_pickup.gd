@@ -478,10 +478,31 @@ func _refresh_labels(message: String = "") -> void:
 ## Beide labels schalen mee met de camera (GameCamera.ui_scale). Het schalen gebeurt rond een vast punt:
 ## de onderkant van de naam en de bovenkant van de hint. Zo groeien ze van elkaar af en nooit over elkaar.
 const LABEL_GAP := 24.0
+## Winkel (Daan 13 dec): vakken en tekst groter, met een licht doorzichtig donkergrijs vlak achter de
+## tekst. Alleen indeling/leesbaarheid, geen balans.
+const SHOP_ICON_SCALE := 1.6
+const SHOP_LABEL_SCALE := 1.4
+const SHOP_PANEL_COLOR := Color(0.12, 0.12, 0.14, 0.62)
 
 func _layout_labels() -> void:
-	var s: float = GameCamera.ui_scale()
+	var in_shop: bool = not price.is_empty()
+	var s: float = GameCamera.ui_scale() * (SHOP_LABEL_SCALE if in_shop else 1.0)
+	var icon: Sprite2D = get_node_or_null("Icon") as Sprite2D
+	if icon != null and icon.texture != null:
+		var side: float = maxf(icon.texture.get_width(), icon.texture.get_height())
+		icon.scale = Vector2.ONE * (ICON_SIZE / side if side > 0.0 else 1.0) * (SHOP_ICON_SCALE if in_shop else 1.0)
 	if is_instance_valid(name_label):
+		if in_shop and not name_label.has_theme_stylebox_override("normal"):
+			var panel := StyleBoxFlat.new()
+			panel.bg_color = SHOP_PANEL_COLOR
+			panel.set_corner_radius_all(6)
+			panel.content_margin_left = 10.0
+			panel.content_margin_right = 10.0
+			panel.content_margin_top = 4.0
+			panel.content_margin_bottom = 4.0
+			name_label.add_theme_stylebox_override("normal", panel)
+		elif not in_shop and name_label.has_theme_stylebox_override("normal"):
+			name_label.remove_theme_stylebox_override("normal")  # gekocht: gewone tekst zonder vlak
 		name_label.reset_size()
 		var n: Vector2 = name_label.size
 		name_label.pivot_offset = Vector2(n.x * 0.5, n.y)

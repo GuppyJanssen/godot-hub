@@ -92,7 +92,8 @@ func _hurt_band() -> void:
 	if is_instance_valid(player) and not targets.has(player):
 		targets.append(player)
 	for node in targets:
-		if not node is Node2D or not is_instance_valid(node) or _hit.has(node) or node is BossBody or not node.has_method("take_damage"):
+		if not node is Node2D or not is_instance_valid(node) or _hit.has(node) or node is BossBody or not node.has_method("take_damage") \
+				or (node != player and SpecialRooms.unit_immune(node, kind)):
 			continue
 		var d: float = _depth_of((node as Node2D).global_position)
 		if absf(d - _front) > band:

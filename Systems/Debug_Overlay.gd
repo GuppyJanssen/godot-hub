@@ -293,8 +293,15 @@ func _toggle_classic_room() -> void:
 	var player: Node = Game.active_player
 	if is_instance_valid(player) and "camera" in player and is_instance_valid(player.camera):
 		player.camera.apply_settings()
-	if is_instance_valid(Game.active_player) and get_tree().current_scene != null \
-			and get_tree().current_scene.scene_file_path == "res://World/Levels/game_room.tscn":
+	var current: Node = get_tree().current_scene
+	if is_instance_valid(Game.active_player) and current != null \
+			and current.scene_file_path == "res://World/Levels/game_room.tscn":
+		# Daan 13 dec: bij het herladen versprongen de speler en de asteroïden. Eerst de kamer bewaren
+		# (zoals bij een kamerwissel) en de speler op dezelfde plek terugzetten (coming_from "stay").
+		if current.has_method("_save_before_transition"):
+			current.call("_save_before_transition")
+		LevelManager.set_meta("coming_from", "stay")
+		LevelManager.set_meta("wormhole_pos", (Game.active_player as Node2D).global_position)
 		get_tree().call_deferred("change_scene_to_file", "res://World/Levels/game_room.tscn")
 
 

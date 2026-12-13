@@ -245,7 +245,7 @@ func _ready() -> void:
 			"up": active_player.global_position = Vector2(exit_x, edge_margin)
 			"right": active_player.global_position = Vector2(screen_width - edge_margin, exit_y)
 			"left": active_player.global_position = Vector2(edge_margin, exit_y)
-			"wormhole":  # uit de wormhole (WormholePortal): op de vaste uitgangsplek
+			"wormhole", "stay":  # uit de wormhole, of F1-zoomtest (zelfde plek): op wormhole_pos
 				var spot: Variant = LevelManager.get_meta("wormhole_pos") if LevelManager.has_meta("wormhole_pos") else RoomBounds.center()
 				active_player.global_position = (spot as Vector2).clamp(Vector2(edge_margin, edge_margin), Vector2(screen_width - edge_margin, screen_height - edge_margin)) if spot is Vector2 else RoomBounds.center()
 				if LevelManager.has_meta("wormhole_pos"):

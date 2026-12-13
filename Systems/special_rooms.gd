@@ -228,6 +228,18 @@ static func blocker_between(tree: SceneTree, from: Vector2, to: Vector2) -> Node
 	return best
 
 
+## Heeft deze unit/dit gebouw zelf dit element (factie-element)? Dan geen schade van een bijzondere
+## kamer van dat element (Daan 13 dec: "de facties die de juiste elementen hebben krijgen hier geen
+## damage van"). Bijv. Sievert (radiation) in een pulsar, Pyre (heat) bij een zonnevlam.
+static func unit_immune(node: Node, element: String) -> bool:
+	if element == "" or not "faction" in node:
+		return false
+	var faction: String = str(node.get("faction"))
+	if faction == "":
+		return false
+	return DamageCalc.types_of(Ssot.get_text(EnemyStats.faction_row(faction), "base_damage_type", "")).has(DamageCalc.normalize(element))
+
+
 ## Beschermt een actieve module van dit element de speler? (zoals bij gevarenzones)
 static func player_protected(element: String) -> bool:
 	for slot in RunState.MODULE_SLOT_COUNT:

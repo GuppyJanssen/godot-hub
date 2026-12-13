@@ -81,6 +81,10 @@ var shape_seed: int = 0
 var hp: float = 1.0
 ## Komeet: middelpunt (cx, cy), halve assen (a, b), draaiing (rot), plek op de baan (t), hoeksnelheid (w).
 var orbit: Dictionary = {}
+## Wild Aliens die in deze asteroïde zitten (unit_type per alien, Daan 13 dec). Schiet je hem kapot, dan
+## komen ze eruit (_release_nest). Max 20 (veiligheid bij een aangepaste save).
+var nest: Array = []
+const NEST_LIMIT := 20
 
 var _max_hp: float = 1.0
 var _hit_times: Dictionary = {}
@@ -434,10 +438,31 @@ func _break_apart(hit_dir: Vector2) -> void:
 	Sfx.play("asteroid_break", global_position)
 	if kind == "asteroid":
 		_split(parent)
+		_release_nest(parent)
 	_drop_loot(parent, hit_dir)
 	if kind == "wreck":
 		_drop_wreck_item(parent)
 	queue_free()
+
+
+## Aliens uit een kapotgeschoten asteroïde: ze komen eruit (schuw, dus ze vluchten meteen).
+func _release_nest(parent: Node) -> void:
+	if nest.is_empty() or parent == null:
+		return
+	var packed: PackedScene = load(NeutralPopulator.UNIT_SCENE) as PackedScene
+	if packed == null:
+		return
+	for i in mini(nest.size(), NEST_LIMIT):
+		var unit_type: String = str(nest[i])
+		if not EnemyStats.exists(NeutralPopulator.WILD_FACTION, unit_type):
+			continue
+		var unit: Node2D = packed.instantiate() as Node2D
+		unit.set("faction", NeutralPopulator.WILD_FACTION)
+		unit.set("unit_type", unit_type)
+		unit.name = "nest_alien_%d_%d" % [get_instance_id(), i]
+		unit.position = global_position + Vector2.from_angle(TAU * i / maxf(1.0, float(nest.size()))) * NeutralBody.BASE_RADIUS * size
+		parent.call_deferred("add_child", unit)
+	nest.clear()
 
 
 ## Groot genoeg? Dan uiteenvallen in kleinere stukken, met de rest van de snelheid.
@@ -551,6 +576,8 @@ func get_run_state() -> Dictionary:
 	}
 	if not orbit.is_empty():
 		data["orbit"] = orbit.duplicate()  # komeet, of asteroïde in een ring
+	if not nest.is_empty():
+		data["nest"] = nest.duplicate()
 	if kind == "wreck":
 		data["wreck"] = {"path": wreck_texture_path, "rx": wreck_region.position.x, "ry": wreck_region.position.y,
 			"rw": wreck_region.size.x, "rh": wreck_region.size.y, "scale": wreck_scale, "angle": _angle,
@@ -576,6 +603,12 @@ func apply_run_state(data: Dictionary) -> void:
 			kind = "asteroid"  # kapotte baan: dan maar een gewone rots
 	elif kind == "asteroid" and data.has("orbit"):
 		orbit = _clean_orbit(data.get("orbit"))  # ring-asteroïde; kapot = gewone rots
+	nest = []
+	var saved_nest: Variant = data.get("nest", [])
+	if saved_nest is Array:
+		for t in (saved_nest as Array).slice(0, NEST_LIMIT):
+			if str(t).is_valid_identifier():
+				nest.append(str(t))
 	if kind == "wreck":
 		var w: Dictionary = SaveSystem.dict_or_empty(data.get("wreck"))
 		var path: String = str(w.get("path", ""))

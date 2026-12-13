@@ -1439,6 +1439,15 @@ func _update_skittish(player: Node2D, delta: float) -> bool:
 	if rival != null and global_position.distance_to(rival.global_position) < best:
 		best = global_position.distance_to(rival.global_position)
 		threat = rival
+	# Samen aanvallen (Daan 13 dec): zit één alien in het nauw, dan vallen alle aliens in de buurt de
+	# aanvaller tegelijk aan tot hij dood is (_frenzy_target, zie _start_frenzy).
+	if _frenzy_active():
+		_ai_state = "valt samen aan"
+		var to_enemy: Vector2 = _frenzy_target.global_position - global_position
+		_steer(to_enemy.normalized() * movement_speed, 1.0, delta)
+		if _frenzy_target != player:
+			_touch_unit(_frenzy_target, to_enemy.length(), delta)
+		return true
 	var to_herd: Vector2 = Vector2.ZERO
 	if is_instance_valid(_herd_leader):
 		to_herd = _herd_leader.global_position - global_position
@@ -1463,8 +1472,12 @@ func _update_skittish(player: Node2D, delta: float) -> bool:
 		escape.x = 0.0
 	if ahead.y < margin or ahead.y > room.y - margin:
 		escape.y = 0.0
+	# Uit het zicht van het gevaar en tegen een asteroïde aan: erin kruipen (Daan 13 dec).
+	if faction == TargetPicker.WILD_FACTION and best > EnemyGun.behavior("hide_distance") and _try_hide():
+		return true
 	if escape.length() < 0.35 and best < _cornered_distance:
 		# In het nauw: aanvallen. Bijten = contactschade (de speler krijgt die bij een botsing).
+		_start_frenzy(threat)
 		_ai_state = "in het nauw: bijt"
 		_steer((threat.global_position - global_position).normalized() * movement_speed, 1.0, delta)
 		if threat != player:
@@ -1501,7 +1514,7 @@ func _scavenge(delta: float) -> bool:
 					best = d
 					_wreck = node
 	if not is_instance_valid(_wreck):
-		return false
+		return _eat_rock(delta)
 	var to_wreck: Vector2 = _wreck.global_position - global_position
 	var reach: float = body_radius + NeutralBody.BASE_RADIUS * float((_wreck as NeutralBody).size) + 30.0
 	if to_wreck.length() > reach:
@@ -1512,6 +1525,97 @@ func _scavenge(delta: float) -> bool:
 		_steer(Vector2.ZERO, 1.0, delta)
 		_wreck.call("take_damage", clampf(EnemyGun.behavior("scavenge_dps"), 0.0, 1000.0) * delta, false)
 	return true
+
+
+## --- Wild Aliens en asteroïden (Daan 13 dec) ---
+## - Niet bang en geen wrak: sommige aliens (ROCK_EATER_SHARE, vast per unit) gaan op een asteroïde zitten
+##   en eten hem langzaam op (halve scavenge_dps).
+## - Op de vlucht, verder dan hide_distance van het gevaar en tegen een asteroïde aan: erin kruipen. De
+##   unit verdwijnt en telt als "dood" voor deze kamer (wordt niet opnieuw neergezet); de asteroïde
+##   onthoudt hem (NeutralBody.nest). Schiet je de asteroïde kapot, dan komen ze eruit.
+## - In het nauw: alle aliens van de factie binnen frenzy_radius vallen de aanvaller samen aan tot hij
+##   dood is (of na FRENZY_MAX seconden).
+## Instellingen in world/enemy_behavior_settings: hide_distance, nest_max, frenzy_radius (keuze Claude).
+const ROCK_EATER_SHARE := 0.4
+const FRENZY_MAX := 25.0
+var _eats_rocks: int = -1  # -1 = nog niet bepaald
+var _rock: Node2D = null
+var _frenzy_target: Node2D = null
+var _frenzy_left: float = 0.0
+
+
+func _eat_rock(delta: float) -> bool:
+	if _eats_rocks < 0:
+		_eats_rocks = 1 if randf() < ROCK_EATER_SHARE else 0
+	if _eats_rocks == 0:
+		return false
+	if not is_instance_valid(_rock):
+		_rock = null
+		var best: float = clampf(EnemyGun.behavior("scavenge_radius"), 0.0, 10000.0) * 0.5
+		for node in get_tree().get_nodes_in_group("neutrals"):
+			if node is NeutralBody and is_instance_valid(node) and (node as NeutralBody).kind == "asteroid" \
+					and (node as NeutralBody).orbit.is_empty():
+				var d: float = global_position.distance_to((node as Node2D).global_position)
+				if d < best:
+					best = d
+					_rock = node
+	if not is_instance_valid(_rock):
+		return false
+	var to_rock: Vector2 = _rock.global_position - global_position
+	var reach: float = body_radius + NeutralBody.BASE_RADIUS * float((_rock as NeutralBody).size) + 10.0
+	if to_rock.length() > reach:
+		_ai_state = "zoekt een asteroïde om te eten"
+		_steer(to_rock.normalized() * movement_speed * 0.6, 1.0, delta)
+	else:
+		_ai_state = "eet een asteroïde"
+		_steer(Vector2.ZERO, 1.0, delta)
+		_rock.call("take_damage", clampf(EnemyGun.behavior("scavenge_dps"), 0.0, 1000.0) * 0.5 * delta, false)
+	return true
+
+
+func _try_hide() -> bool:
+	var max_nest: int = clampi(roundi(EnemyGun.behavior("nest_max")), 0, 20)
+	if max_nest <= 0:
+		return false
+	for node in get_tree().get_nodes_in_group("neutrals"):
+		if not node is NeutralBody or not is_instance_valid(node) or (node as NeutralBody).kind != "asteroid":
+			continue
+		var rock: NeutralBody = node
+		var reach: float = body_radius + NeutralBody.BASE_RADIUS * rock.size + 12.0
+		if global_position.distance_to(rock.global_position) <= reach and rock.nest.size() < max_nest:
+			rock.nest.append(unit_type)
+			RunState.mark_dead(LevelManager.current_layer, LevelManager.current_room_index, name)
+			remove_from_group("saveable")
+			remove_from_group("enemies")
+			remove_from_group("targets")
+			queue_free()
+			return true
+	return false
+
+
+func _frenzy_active() -> bool:
+	if _frenzy_target == null:
+		return false
+	_frenzy_left -= get_physics_process_delta_time()
+	if not is_instance_valid(_frenzy_target) or _frenzy_left <= 0.0 or TargetPicker.health_fraction(_frenzy_target) <= 0.0 \
+			or (_frenzy_target == Game.active_player and "_dead" in _frenzy_target and bool(_frenzy_target.get("_dead"))):
+		_frenzy_target = null
+		return false
+	return true
+
+
+func _start_frenzy(aggressor: Node2D) -> void:
+	var radius: float = clampf(EnemyGun.behavior("frenzy_radius"), 0.0, 5000.0)
+	for unit in get_tree().get_nodes_in_group("enemies"):
+		if unit is Node2D and is_instance_valid(unit) and "faction" in unit and str(unit.faction) == faction \
+				and (unit as Node2D).global_position.distance_to(global_position) <= radius and unit.has_method("join_frenzy"):
+			unit.join_frenzy(aggressor)
+
+
+func join_frenzy(aggressor: Node2D) -> void:
+	if is_instance_valid(aggressor) and _frenzy_target != aggressor:
+		_frenzy_target = aggressor
+		_frenzy_left = FRENZY_MAX
 
 
 ## Kudde (Daan, 12 dec): een schuwe unit volgt de dichtstbijzijnde GROTERE schuwe unit van zijn eigen

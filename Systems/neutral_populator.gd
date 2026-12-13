@@ -209,7 +209,11 @@ static func _place_asteroids(parent: Node, ring: int, room: int, forced: bool = 
 			if spot == Vector2.INF:
 				continue
 			placed.append([spot, size * NeutralBody.BASE_RADIUS])
-			_spawn_body(parent, "asteroid", size, "neutral_ast_%d" % index, spot, drift, rng.randi(), {})
+			var rock: NeutralBody = _spawn_body(parent, "asteroid", size, "neutral_ast_%d" % index, spot, drift, rng.randi(), {})
+			# Soms zitten er al Wild Aliens in (Daan 13 dec): schiet hem kapot en ze komen eruit.
+			if rock != null and allowed(WILD_ROW, ring) and rng.randf() < clampf(EnemyGun.behavior("nest_chance"), 0.0, 1.0):
+				for _k in rng.randi_range(1, 3):
+					rock.nest.append("light")
 			index += 1
 		if points.is_empty():
 			index += 1  # veiligheid: nooit vastlopen
@@ -352,20 +356,21 @@ static func _parse_pair(text: String, fallback: Vector2) -> Vector2:
 	return Vector2(x.to_float(), y.to_float())
 
 
-static func _spawn_body(parent: Node, kind: String, size: float, unit_name: String, at: Vector2, drift: Vector2, shape_seed: int, orbit: Dictionary) -> void:
+static func _spawn_body(parent: Node, kind: String, size: float, unit_name: String, at: Vector2, drift: Vector2, shape_seed: int, orbit: Dictionary) -> NeutralBody:
 	var packed: PackedScene = load(NeutralBody.SCENE_PATH) as PackedScene
 	if packed == null:
 		push_warning("NeutralPopulator: %s ontbreekt." % NeutralBody.SCENE_PATH)
-		return
+		return null
 	var body := packed.instantiate() as NeutralBody
 	if body == null:
-		return
+		return null
 	body.setup(kind, size, shape_seed)
 	body.name = unit_name
 	body.position = at
 	body.velocity = drift
 	body.orbit = orbit
 	parent.add_child(body)
+	return body
 
 
 # --- ZWARTE GATEN ---
