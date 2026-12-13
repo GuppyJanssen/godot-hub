@@ -829,3 +829,4 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - Prestaties: space_zone en magnetar via SpatialGrid.
 - Glitch drive: flikkering (positie + self_modulate van "Ship", × GameSettings.flash()) bij mislukken en aankomst.
 - Sheet: SSoT kolommen boss_order, queen_rooms_per_run (Wereld GK, GL). 415 kolommen. CSV-code 3c96d7e80e4731a3.
+- Fix (13 dec): in een `static func` geen `tr()` gebruiken (parse error "Cannot call non-static function"); gebruik `TranslationServer.translate(...)`. Hersteld in SpecialRooms.place.
