@@ -33,6 +33,22 @@ Houd het kort en actueel. Bijgewerkt: 7 december 2026 (ronde 19: skills per tier
   placeholder in `Audio/Placeholders/SFX/<id>.wav` (of een fallback naar een bestaand geluid). Daarna de lijst in
   `Audio/LEESMIJ.md` bijwerken en een rij toevoegen aan de tabel "Geluiden die nog moeten" (sheet Open punten, VOOR KAREL).
   Karel maakt de echte geluiden en muziek. Formaat: SFX = WAV 16-bit 44,1 kHz mono; muziek = Ogg Vorbis 44,1 kHz stereo, naadloze loop.
+- **Werkwijze Daan (13 dec):** eerst zoveel mogelijk ideeën erin en met elkaar verweven, daarna spelenderwijs bijschaven
+  en balanceren. Niet voorstellen om te stoppen met nieuwe dingen.
+- **Prestaties en veiligheid hebben altijd voorrang** (Daan, herhaald 13 dec). Nooit elk frame een hele groep aflopen
+  (`get_nodes_in_group` in `_process`/`_physics_process`): gebruik `SpatialGrid.near(get_tree(), &"groep", plek, straal)`,
+  een timer of Area2D. Niet naar schijf schrijven midden in een gevecht.
+- **Eén vaste manier van opslaan** (onderaan run_state.gd): kamerobjecten in groep "saveable"
+  (get_run_id/get_run_state/apply_run_state; objecten zonder .tscn worden via hun script-pad teruggezet), dingen die met
+  de speler meegaan in groep "carried_saveable" (carried_id/carried_state/apply_carried_state + RunState.restore_carried
+  in _ready). Tijden als resterende seconden.
+- **Toegankelijkheid altijd:** lettergrootte via `GameSettings.font_px(n)`, flitsen × `GameSettings.flash()`, kleur nooit
+  als enige informatie (`AccessMarks`), alles met toetsenbord en controller bedienbaar.
+- **Bestiary:** alles wat nieuw is (vijand, wapen, item, neutral, loot, baas) meldt zich bij `Discovery.note(soort, id)`.
+- **Sheet:** waarden staan op de tabbladen Units, Player, Wapens, Skills, Items, Wereld, Loot & modules; die gaan met
+  formules naar de SSoT, de CSV tab wordt Systems/ssot.csv. Controle: `Ssot.csv_code` (F1) = tabblad Controle in de sheet.
+- **Documenten (Claude-project):** alleen open-punten, plan-volgende-ronde (overschrijven), archief (één regel per ronde),
+  Projectoverzicht, sprites-voor-maik, plan-geluid. Geen nieuwe losse plan-documenten.
 
 ## SSOT (Single Source of Truth)
 
@@ -773,3 +789,29 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - Ideeën uit de tabellen in Open punten zijn van Daan/Maik; eigen voorstellen van Claude heten "keuze Claude, nog bekijken".
 - Bij alles wat nieuw is: placeholder-sprite + rij voor Maik (Open punten sectie 3), placeholder-geluid + rij voor Karel (sectie 2).
 - Co-op: alleen idee; als het doorgaat in één keer voor couch, LAN en online.
+
+## Toegevoegd op 13 december 2026 (32) (355e642 t/m e6a8bfe)
+- **Bijzondere kamers gegarandeerd** (Daan): SpecialRooms.kind_at = gewone worp, anders `_guaranteed()` (één keer per run
+  uitgerekend, gecachet op run_seed + wereldgrootte). SSoT world.special_room_minimums "per_triangle:1/per_ring_in_triangles:2".
+  Kans 0 in de sheet = soort uit, ook niet gegarandeerd.
+- **Prestaties:** `Systems/spatial_grid.gd` (SpatialGrid): rooster per groep, één opbouw per physics-frame, CELL 160,
+  MARGIN 48. Gebruikt in weapon_output (_check_bullet_contacts, _check_aegis: was N×N), aegis_orbs, test_body
+  (_compute_separation, _look_around; die kijkt nu alleen naar spelerkogels), neutral_body._cohesion, WreckScanner.
+- **Vaste opslag:** RunState.store_carried/restore_carried (extra["carried"]), aangeroepen in save() en bij kamerwissel.
+  Carried: Player (herladen), AltFire (afkoelen + lading, `_resume_charge` als de knop ingedrukt blijft), AegisOrbs,
+  GlitchDrive. game_room bewaart objecten zonder scene via "script" (`_restore_scripted`, alleen res://*.gd).
+  Spelermijnen (SpaceMine met owner_side player) zijn nu saveable.
+- **Toegankelijkheid:** GameSettings flash_strength, text_scale (0..1 = 100-200%, `font_px`, ook ThemeDB.fallback_font_size),
+  colorblind_marks. Alle add_theme_font_size_override via font_px. ExplosionFlash en ElementFx (licht) × flash().
+  `Systems/access_marks.gd` (AccessMarks): factieletters boven units, elementletters in ElementFx.
+- **Discovery/bestiary:** `Systems/discovery.gd` (per slot discoveries.json; note/knows/scan_faction/pending/flush),
+  hooks in RunState (loot/wapen/module), ItemSlots.add, bazen, game_room._note_neutrals, test_body._note_seen (1000 px),
+  skill_tree (unlock). `Systems/new_finds_popup.gd` (death screen en hoofdmenu), `Systems/bestiary.gd` (knop in het hoofdmenu),
+  `Systems/wreck_scanner.gd` (SSoT world.wreck_scan_settings "range:180/time:2", geluid wreck_scan). Faction-info na scan:
+  vergelijking met het gemiddelde (levens, snelheid, schild, grootte) + SSoT bestiary_scan_text.
+- **CSV-controlecode:** Ssot.csv_code (SHA-256 van de tekst, \n, één \n aan het eind, 16 tekens), in het F1-menu.
+- **Sheet:** 3 nieuwe SSoT-kolommen (bestiary_scan_text, special_room_minimums, wreck_scan_settings), tabbladen Wapens,
+  Skills, Items, Wereld, Loot & modules (formules `='Tab'!X3&""` in de SSoT), tabblad Controle + menu SSoT. 413 kolommen.
+  CSV-code e9b0265d7e228391.
+- Nog niet via de vaste opslag: spore-markering, EMP-timer, bazenfase, golfkanon-golf, burst-salvo.
+
