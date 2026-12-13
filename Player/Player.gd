@@ -101,7 +101,8 @@ func _ready() -> void:
 	# Skills Infiltrator (levensbalken in een cirkel) en Glitch drive (sprong naar een andere kamer), ronde 29.
 	InfiltratorOverlay.attach(self)
 	ReloadBar.attach(self)  # herlaadbalkje onder het schip (ronde 30)
-	RoomScout.attach(self)  # skill Verkenner: wat zit er in de kamers hiernaast (ronde 30)
+	RoomScout.attach(self)
+	AegisOrbs.attach(self)  # skill Aegis: schildjes om het schip (ronde 31)  # skill Verkenner: wat zit er in de kamers hiernaast (ronde 30)
 	GlitchDrive.attach(self)
 	# Uitgerekende schaduw onder het schip (DropShadow, world/shadow_*). Uitgesteld: de sprite moet er zijn.
 	(func() -> void: DropShadow.attach(self, 1.2)).call_deferred()
@@ -323,6 +324,8 @@ func is_hidden_from(from: Vector2) -> bool:
 ## in een stofwolk of verstopt bij een wrak (Infiltrator) half doorzichtig (HIDDEN_ALPHA). Alleen de alpha
 ## wordt gezet, zodat de regenboog van onkwetsbaar (_update_invulnerable, eerder in de frame) blijft.
 const HIDDEN_ALPHA := 0.5
+## Teller voor Aegis: hoeveel kogels sinds de laatste met een schildje.
+var _aegis_count: int = 0
 var _alpha_set: bool = false
 
 
@@ -798,6 +801,13 @@ func fire_primary_weapon(overrides: Dictionary = {}) -> void:
 		bullet.cluster_damage = float(current_weapon_stats.get("cluster_damage", 0.0)) * damage_mult
 		bullet.homing_turn = float(current_weapon_stats.get("homing_turn", 0.0))
 		bullet.bullet_shield = int(current_weapon_stats.get("bullet_shield", 0))
+		# Aegis (ronde 31): elke aegis_every-de kogel krijgt een schildje (0 = skill niet zo hoog).
+		var aegis_every: int = clampi(roundi(Mods.flat_total("aegis_every")), 0, 100)
+		if aegis_every > 0:
+			_aegis_count += 1
+			if _aegis_count >= aegis_every:
+				_aegis_count = 0
+				bullet.aegis_shield = true
 		bullet.shield_break = float(current_weapon_stats.get("shield_break", 1.0))
 		bullet.projectile_health = float(current_weapon_stats.get("projectile_health", 0.0))
 		bullet.sticky = float(current_weapon_stats.get("sticky", 0.0)) == 1.0

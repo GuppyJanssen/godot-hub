@@ -200,6 +200,8 @@ const CATALOG := {
 	"glitch_jump": {"vol": -4.0, "voices": 1, "gap": 0.5},
 	"glitch_fail": {"vol": -6.0, "voices": 1, "gap": 0.3},
 	"glitch_shock": {"vol": -4.0, "voices": 1, "gap": 0.5},
+	# Aegis (ronde 31): een schildje vangt een kogel, explosie of straal op.
+	"aegis_block": {"vol": -6.0, "voices": 3, "gap": 0.05},
 }
 ## Muziek: vol = dB-correctie, fallback = andere track als er (nog) geen bestand is, loop = herhalen.
 const MUSIC := {

@@ -57,6 +57,10 @@ var weapon_id: String = ""
 var homing_turn: float = 0.0
 ## Zoveel vijandkogels vangt deze kogel op voordat hij ontploft (mijlpaal orb bomb).
 var bullet_shield: int = 0
+## Aegis (ronde 31): deze kogel van de speler heeft een schildje. Raakt hij een vijandkogel, dan verdwijnt
+## die en vliegt deze kogel zonder schildje door (AegisOrbs, Player._aegis_count).
+var aegis_shield: bool = false
+const AEGIS_RING_COLOR := Color(0.45, 0.85, 1.0, 0.85)
 ## Levens van dit projectiel (raket, orb bomb): kogels van de andere kant halen er hun schade af,
 ## op 0 ontploft hij (of verdwijnt hij, zonder explosie). 0 = niet af te schieten. Zie ook bullet_shield.
 var projectile_health: float = 0.0
@@ -280,6 +284,8 @@ func _physics_process(delta: float) -> void:
 		_check_bullet_contacts()
 		if _exploded:
 			return
+	if aegis_shield and not from_enemy:
+		_check_aegis()
 
 	# GECORRIGEERD: Gebruikt de betrouwbare transform-richting van Godot 4.7
 	# Dit voorkomt dat de kogel bij een verkeerde rotatie-matrix naar (0,0) schiet!
@@ -523,7 +529,8 @@ func _explode() -> void:
 		var player: Node2D = Game.active_player
 		if is_instance_valid(player) and player.global_position.distance_to(center) <= explosion_radius:
 			DeathCause.note(player, (shooter_name + " (ontploffing)") if shooter_name != "" else tr("een ontploffing"))
-			player.take_damage(DamageCalc.scaled(explosion_damage, damage_type, player))
+			if not AegisOrbs.absorbs(player, center):  # Aegis-schildje vangt de ontploffing op (ronde 31)
+				player.take_damage(DamageCalc.scaled(explosion_damage, damage_type, player))
 		if shooter_faction == "":
 			return
 	var victims: Dictionary = {}
@@ -699,6 +706,27 @@ func _check_bullet_contacts() -> void:
 			return
 
 
+## Aegis-schildje: de eerste vijandkogel die deze kogel raakt verdwijnt; daarna is het schildje op.
+## Alleen kogels met een schildje doen deze check (prestaties).
+func _check_aegis() -> void:
+	for node in get_tree().get_nodes_in_group("projectiles"):
+		if node == self or not node is Node2D or not is_instance_valid(node) or node.is_queued_for_deletion():
+			continue
+		if node.get("from_enemy") != true:
+			continue
+		if global_position.distance_to((node as Node2D).global_position) <= BULLET_TOUCH_RADIUS * maxf(scale.x, 1.0):
+			node.queue_free()
+			aegis_shield = false
+			Sfx.play("aegis_block", global_position)
+			queue_redraw()
+			return
+
+
+func _draw() -> void:
+	if aegis_shield:
+		draw_arc(Vector2.ZERO, BULLET_TOUCH_RADIUS / maxf(scale.x, 0.1), 0.0, TAU, 16, AEGIS_RING_COLOR, 2.0)
+
+
 ## Healthbalkje bij een projectiel met levens (raket, orb bomb). Tweede versie (Daan, 6 dec: nog steeds
 ## niet te zien): een los node (top_level) boven de kogel, zodat de sprite er niet overheen tekent en
 ## draaien/schaal van de kogel niet meetellen.
@@ -766,6 +794,7 @@ func get_run_state() -> Dictionary:
 		"weapon": weapon_id,
 		"homing_turn": homing_turn,
 		"bullet_shield": bullet_shield,
+		"aegis": aegis_shield,
 		"shield_break": shield_break,
 		"projectile_health": projectile_health,
 		"max_health": _projectile_max_health,
@@ -797,6 +826,7 @@ func apply_run_state(data: Dictionary) -> void:
 	explosion_radius = maxf(0.0, SaveSystem._safe_float(data.get("explosion_radius", 0.0)))
 	homing_turn = clampf(SaveSystem._safe_float(data.get("homing_turn", 0.0)), 0.0, 20.0)
 	bullet_shield = clampi(SaveSystem._safe_int(data.get("bullet_shield", 0)), 0, 99)
+	aegis_shield = data.get("aegis", false) == true
 	shield_break = clampf(SaveSystem._safe_float(data.get("shield_break", 1.0)), 0.0, 10.0)
 	projectile_health = clampf(SaveSystem._safe_float(data.get("projectile_health", 0.0)), 0.0, 100000.0)
 	_projectile_max_health = clampf(SaveSystem._safe_float(data.get("max_health", 0.0)), 0.0, 100000.0)

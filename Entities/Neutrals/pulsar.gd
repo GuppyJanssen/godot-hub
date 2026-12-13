@@ -124,7 +124,8 @@ func _hurt(tick: float) -> void:
 	if is_instance_valid(player) and player.has_method("take_damage") and in_beam(player.global_position) \
 			and not SpecialRooms.player_protected(kind):
 		DeathCause.note(player, tr("de straal van een pulsar"))
-		player.take_damage(DamageCalc.scaled(amount, kind, player))
+		if not AegisOrbs.absorbs(player, global_position):  # stralen raken Aegis-schildjes ook (Daan 13 dec)
+			player.take_damage(DamageCalc.scaled(amount, kind, player))
 	# Vijanden én hun gebouwen krijgen ook schade (Daan 13 dec); met flits, zodat je het ziet.
 	for node in get_tree().get_nodes_in_group("targets"):
 		if node is Node2D and is_instance_valid(node) and node != player and node.has_method("take_damage") and not node is BossBody \

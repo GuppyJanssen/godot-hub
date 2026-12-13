@@ -229,7 +229,8 @@ func _explode() -> void:
 	if damage > 0.0 and owner_side != DamageCalc.PLAYER_SIDE and is_instance_valid(player) \
 			and player.global_position.distance_to(center) <= radius:
 		DeathCause.note(player, tr("een mijn") if kind == "normal" else tr("een supermijn (%s)") % kind)
-		player.take_damage(DamageCalc.scaled(damage, damage_type, player))
+		if not AegisOrbs.absorbs(player, global_position):  # Aegis-schildje vangt de ontploffing op (ronde 31)
+			player.take_damage(DamageCalc.scaled(damage, damage_type, player))
 	var hit: Dictionary = {}
 	for node in get_tree().get_nodes_in_group("targets") + get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("neutrals"):
 		if node == self or hit.has(node) or not node is Node2D or not node.has_method("take_damage"):
