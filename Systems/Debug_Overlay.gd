@@ -174,6 +174,7 @@ func _rebuild_dashboard() -> void:
 	_add_special_rooms()
 	# Eenmalige items: één knop; elke klik legt het volgende item (alfabetisch) in het itemvak.
 	_add_dashboard_row("Wild Aliens", "Aaseters + koningin", "Zet neer (%d + 1)" % DEBUG_ALIEN_COUNT, _spawn_aliens)
+	_add_dashboard_row("Konvooi", "Factie van deze kamer", "Zet neer", _spawn_convoy)
 	_add_dashboard_row("Eenmalig item", "In het itemvak (Q / R1)", "Geef: " + ItemSlots.display_name(_next_item_id()), _give_next_item)
 
 	# Wapens: elk wapen uit de SSOT als knop. Het wapen komt naast de speler op de grond te liggen,
@@ -356,6 +357,19 @@ func _give_slot_item(item_id: String) -> void:
 
 
 ## Chaos-item (Daan, 5 dec): plek van de skills opnieuw indelen, punten blijven.
+## Konvooi testen (ronde 28): altijd een konvooi in deze kamer (factie van deze kamer of ernaast;
+## is er geen, dan Vanguard "a").
+func _spawn_convoy() -> void:
+	var scene: Node = get_tree().current_scene
+	if scene == null or not is_instance_valid(Game.active_player):
+		push_warning("F1: geen kamer of speler; konvooi niet neergezet.")
+		return
+	var ring: int = LevelManager.current_layer
+	var room: int = LevelManager.current_room_index
+	var faction: String = Convoy.faction_for(ring, room)
+	Convoy.place(scene, ring, room, true, faction if faction != "" else "a")
+
+
 ## Wild Aliens testen (7 dec (17)): DEBUG_ALIEN_COUNT aaseters (enemy_x_light) en één koningin
 ## (enemy_x_queen) op DEBUG_ALIEN_DISTANCE van de speler. Alleen in een run (er moet een speler zijn).
 ## Ze worden niet in de run bewaard als ze dood zijn (losse namen), wel zoals elke unit in de kamer.

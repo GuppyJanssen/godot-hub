@@ -385,6 +385,8 @@ func _load_weapon() -> void:
 	# typerij, bijv. Apex-heavy: raketwerper ver weg, gatling dichtbij). Leeg = alleen het hoofdwapen.
 	var close_id: String = EnemyStats.text(stat_faction, unit_type, "weapon_close", "").strip_edges()
 	_close_weapon = SsotWeapon.from_ssot(close_id, false, {}) if _weapon != null and close_id != "" and Ssot.has_row(close_id) else null
+	EnemyGun.apply_faction_factors(_weapon, stat_faction, unit_type)
+	EnemyGun.apply_faction_factors(_close_weapon, stat_faction, unit_type)
 	_update_rank_badge()
 	if weapon_id == "":
 		return
@@ -805,11 +807,23 @@ func get_run_state() -> Dictionary:
 		"leads": _leads.map(func(v: Vector2) -> Array: return [v.x, v.y]),
 		"msgs": _pending.filter(func(e: Array) -> bool: return e[1] is Vector2).map(
 				func(e: Array) -> Array: return [e[0], e[1].x, e[1].y]),
+		# Konvooi (ronde 28): rol, id, uitgang, paniek en of de commando jaagt. Leeg = geen konvooi.
+		"convoy": [convoy_id, convoy_role, convoy_exit.x, convoy_exit.y, _convoy_panic_left, _convoy_hunting] \
+				if convoy_role != "" else [],
 	}
 
 
 # Zet de bewaarde gegevens terug.
 func apply_run_state(data: Dictionary) -> void:
+	# Konvooi terugzetten (een aangepaste save kan van alles bevatten: alles controleren).
+	var saved_convoy: Variant = data.get("convoy", [])
+	if saved_convoy is Array and (saved_convoy as Array).size() == 6:
+		var c: Array = saved_convoy
+		var exit := Vector2(SaveSystem._safe_float(c[2]), SaveSystem._safe_float(c[3]))
+		if str(c[0]).length() <= 40 and str(c[1]) in Convoy.ROLES and exit.is_finite():
+			setup_convoy(str(c[0]), str(c[1]), exit.clamp(Vector2.ZERO, RoomBounds.size()))
+			_convoy_panic_left = clampf(SaveSystem._safe_float(c[4]), 0.0, 60.0)
+			_convoy_hunting = c[5] == true
 	# Eerst factie en type terug, zodat de juiste waarden (max HP, snelheid, kleur) geladen worden.
 	# Het wapen eerst, zodat _load_stats() geen nieuw wapen kiest.
 	rank = clampi(SaveSystem._safe_int(data.get("rank", rank)), -1, EnemyRank.MAX_RANK)
@@ -1045,7 +1059,9 @@ func _physics_process(delta: float) -> void:
 	
 	_ai_state = ""
 	_since_hit += delta
-	if _update_skittish(player, delta):
+	if _update_convoy(fighting_unit, target, distance, delta):
+		facing = velocity
+	elif _update_skittish(player, delta):
 		facing = velocity
 	elif _update_flee(player, target, delta):
 		facing = velocity
@@ -1527,6 +1543,110 @@ func _scavenge(delta: float) -> bool:
 	return true
 
 
+## --- Konvooi (Daan, plan-kamers-vullen 5 dec; gebouwd ronde 28) ---
+## Gezet door Convoy.place via setup_convoy. Vracht (cargo) vliegt naar de uitgang en verdwijnt daar;
+## escorte volgt de vracht en schiet alleen op andere facties; de commando valt de speler aan zodra die
+## het konvooi aanvalt (dan gewone AI). Elke treffer op een lid: convoy_alarm voor de hele groep
+## "convoy_<id>" (vracht versnelt). Zie Systems/convoy.gd voor de instellingen.
+const CONVOY_EXIT_REACH := 90.0
+const CONVOY_LEADER_CHECK := 1.0
+var convoy_id: String = ""
+var convoy_role: String = ""
+var convoy_exit: Vector2 = Vector2.INF
+var _convoy_panic_left: float = 0.0
+var _convoy_hunting: bool = false
+var _convoy_leader: Node2D = null
+var _convoy_check_left: float = 0.0
+
+
+func setup_convoy(id: String, role: String, exit: Vector2) -> void:
+	if not role in Convoy.ROLES or id == "" or not exit.is_finite():
+		return
+	if convoy_id != "" and convoy_id != id:
+		remove_from_group("convoy_" + convoy_id)
+	convoy_id = id
+	convoy_role = role
+	convoy_exit = exit
+	add_to_group("convoy_" + id)
+
+
+func _update_convoy(fighting_unit: bool, target: Node2D, distance: float, delta: float) -> bool:
+	if convoy_role == "" or _charmed:
+		return false
+	if convoy_role == "commando" and _convoy_hunting:
+		return false  # verdedigt het konvooi: gewone aanval
+	_convoy_panic_left = maxf(0.0, _convoy_panic_left - delta)
+	var speed: float = movement_speed * (Convoy.setting("panic_speed") if _convoy_panic_left > 0.0 else 1.0)
+	if convoy_role == "cargo":
+		var to_exit: Vector2 = convoy_exit - global_position
+		if to_exit.length() <= CONVOY_EXIT_REACH:
+			_leave_room()
+			return true
+		_ai_state = "konvooi: vlucht" if _convoy_panic_left > 0.0 else "konvooi"
+		_steer(to_exit.normalized() * speed, 1.0, delta)
+		return true
+	# Escorte en commando: bij de vracht blijven (naast en iets achter het dichtste vrachtschip).
+	_convoy_check_left -= delta
+	if _convoy_check_left <= 0.0 or not is_instance_valid(_convoy_leader):
+		_convoy_check_left = CONVOY_LEADER_CHECK
+		_convoy_leader = _nearest_cargo()
+	var want: Vector2
+	if is_instance_valid(_convoy_leader):
+		var lead_vel: Vector2 = _convoy_leader.velocity if "velocity" in _convoy_leader else Vector2.ZERO
+		var heading: Vector2 = lead_vel.normalized() if lead_vel.length_squared() > 1.0 else (convoy_exit - _convoy_leader.global_position).normalized()
+		var spacing: float = Convoy.setting("spacing")
+		var spot: Vector2 = _convoy_leader.global_position + heading * -0.4 * spacing + heading.orthogonal() * _formation_side * spacing
+		want = lead_vel + (spot - global_position).limit_length(speed)
+		_ai_state = "escorte"
+	else:
+		# Geen vracht meer (weg of kapot): ook de kamer uit.
+		var to_exit: Vector2 = convoy_exit - global_position
+		if to_exit.length() <= CONVOY_EXIT_REACH:
+			_leave_room()
+			return true
+		want = to_exit.normalized() * speed
+		_ai_state = "escorte: vertrekt"
+	_steer(want.limit_length(speed * 1.5), 1.0, delta)
+	# Schieten alleen op andere facties (de escorte laat de speler met rust).
+	if fighting_unit and is_instance_valid(target) and target != Game.active_player:
+		_try_shoot(target, distance, delta)
+	return true
+
+
+func _nearest_cargo() -> Node2D:
+	var best: Node2D = null
+	var best_d: float = INF
+	for node in get_tree().get_nodes_in_group("convoy_" + convoy_id):
+		if node != self and is_instance_valid(node) and str(node.get("convoy_role")) == "cargo":
+			var d: float = global_position.distance_squared_to((node as Node2D).global_position)
+			if d < best_d:
+				best_d = d
+				best = node
+	return best
+
+
+## Iemand raakt een lid van het konvooi: vracht versnelt, de commando gaat de speler te lijf.
+func convoy_alarm(by_player: bool) -> void:
+	if current_health <= 0:
+		return
+	if _convoy_panic_left <= 0.0 and convoy_role == "cargo":
+		Sfx.play("convoy_horn", global_position)
+	_convoy_panic_left = Convoy.setting("panic_seconds")
+	if by_player and convoy_role == "commando" and not _convoy_hunting:
+		_convoy_hunting = true
+		if not alerted:
+			on_alarm()
+
+
+## De kamer uit: weg, en komt niet terug (ook niet uit de save).
+func _leave_room() -> void:
+	RunState.mark_dead(LevelManager.current_layer, LevelManager.current_room_index, name)
+	for group in ["targets", "enemies", "saveable", "convoy_" + convoy_id]:
+		if is_in_group(group):
+			remove_from_group(group)
+	queue_free()
+
+
 ## --- Wild Aliens en asteroïden (Daan 13 dec) ---
 ## - Niet bang en geen wrak: sommige aliens (ROCK_EATER_SHARE, vast per unit) gaan op een asteroïde zitten
 ##   en eten hem langzaam op (halve scavenge_dps).
@@ -1773,6 +1893,8 @@ func _apply_unit_sprite() -> void:
 	# Nog geen sprite van Maik in de sheet: de placeholder voor deze factie en dit type (Claude, 5 dec).
 	if path == "":
 		path = PlaceholderArt.placeholder_path("Units", faction.to_lower() + "_" + unit_type.to_lower())
+		if path == "":
+			path = PlaceholderArt.placeholder_path("Units", unit_type.to_lower())  # één plaatje voor alle facties (konvooi)
 		if path == "":
 			return  # geen placeholder: het plaatje uit de scene blijft staan
 	var texture: Texture2D = PlaceholderArt.load_texture(path)
@@ -2111,6 +2233,8 @@ func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZER
 	var hit_by_faction: String = DamageCalc.take_hit_by(self)
 	_last_hit_by = hit_by_faction
 	_since_hit = 0.0
+	if convoy_id != "" and is_inside_tree():
+		get_tree().call_group("convoy_" + convoy_id, "convoy_alarm", hit_by_faction == DamageCalc.PLAYER_SIDE)
 	if hit_by_faction == DamageCalc.PLAYER_SIDE and not passive and scan_radius > 0.0 and not alerted and not _exploding and _hit_alarm_timer < 0.0:
 		_hit_alarm_timer = hit_alarm_delay
 	

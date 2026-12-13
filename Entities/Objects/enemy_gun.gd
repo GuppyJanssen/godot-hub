@@ -53,6 +53,28 @@ static func faction_factor(faction: String, column: String) -> float:
 	return clampf(Ssot.get_number(row, column, 1.0), 0.05, 20.0)
 
 
+## Factiefactoren op schade, bereik en knockback (ronde 28, kolommen op tabblad Units, groep Wapen):
+##   weapon_damage_factor, weapon_range_factor, weapon_knockback_factor (leeg = 1, begrensd 0.05..20).
+## Zet ze op een nieuw geladen wapen van een vijand (test_body._load_weapon); het wapen is een eigen kopie.
+const FACTION_WEAPON_FACTORS := ["weapon_damage_factor", "weapon_range_factor", "weapon_knockback_factor"]
+
+
+static func apply_faction_factors(weapon: SsotWeapon, faction: String, unit_type: String) -> void:
+	if weapon == null:
+		return
+	var f: Dictionary = {}
+	for column in FACTION_WEAPON_FACTORS:
+		f[column] = clampf(EnemyStats.value(faction, unit_type, column, 1.0), 0.05, 20.0) * faction_factor(faction, column)
+	var dmg: float = f["weapon_damage_factor"]
+	weapon.damage *= dmg
+	weapon.damage_min *= dmg
+	weapon.damage_max *= dmg
+	weapon.explosion_damage *= dmg
+	weapon.cluster_damage *= dmg
+	weapon.weapon_range *= f["weapon_range_factor"]
+	weapon.knockback_force *= f["weapon_knockback_factor"]
+
+
 ## Seconden tussen twee schoten van deze vijand met dit wapen.
 static func fire_interval(weapon: SsotWeapon, faction: String, unit_type: String) -> float:
 	var own: float = EnemyStats.value(faction, unit_type, "weapon_fire_interval", 0.0)
