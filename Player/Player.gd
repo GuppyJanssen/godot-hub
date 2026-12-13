@@ -319,15 +319,31 @@ func is_hidden_from(from: Vector2) -> bool:
 	return global_position.distance_to(from) > reveal
 
 
+## Doorzichtig als je verstopt bent (Daan 13 dec, ronde 31): Sluier zoals altijd (0,35; net geschoten 0,6);
+## in een stofwolk of verstopt bij een wrak (Infiltrator) half doorzichtig (HIDDEN_ALPHA). Alleen de alpha
+## wordt gezet, zodat de regenboog van onkwetsbaar (_update_invulnerable, eerder in de frame) blijft.
+const HIDDEN_ALPHA := 0.5
+var _alpha_set: bool = false
+
+
 func _update_hidden(delta: float) -> void:
-	if _hidden_left <= 0.0:
-		return
-	_hidden_left = maxf(0.0, _hidden_left - delta)
-	_reveal_left = maxf(0.0, _reveal_left - delta)
+	if _hidden_left > 0.0:
+		_hidden_left = maxf(0.0, _hidden_left - delta)
+		_reveal_left = maxf(0.0, _reveal_left - delta)
 	var vis: CanvasItem = _visual as CanvasItem
-	if vis != null:
+	if vis == null:
+		return
+	if _hidden_left > 0.0:
 		# Net geschoten: iets minder doorzichtig, zodat je ziet dat je even te spotten bent.
-		vis.modulate.a = 1.0 if _hidden_left <= 0.0 else (0.6 if _reveal_left > 0.0 else 0.35)
+		vis.modulate.a = 0.6 if _reveal_left > 0.0 else 0.35
+		_alpha_set = true
+	elif SpaceZone.player_dust_left > 0.0 or InfiltratorOverlay.stealth_active():
+		vis.modulate.a = HIDDEN_ALPHA
+		_alpha_set = true
+	elif _alpha_set:
+		# Alleen terugzetten als wij hem veranderd hadden (andere effecten mogen de alpha ook gebruiken).
+		vis.modulate.a = 1.0
+		_alpha_set = false
 
 
 func make_invulnerable(seconds: float) -> void:

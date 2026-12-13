@@ -51,6 +51,13 @@ static func note_shot() -> void:
 	_shot_ms = Time.get_ticks_msec()
 
 
+## Is de speler nu verstopt bij een wrak (skill gekocht, bij een wrak, niet net geschoten)?
+static func stealth_active() -> bool:
+	if Mods.flat_total(STEALTH_STAT) <= 0.0 or not near_wreck:
+		return false
+	return Time.get_ticks_msec() - _shot_ms >= roundi(clampf(Mods.flat_total(BREAK_STAT), 0.0, 30.0) * 1000.0)
+
+
 ## Ziet een vijand op 'from' de speler niet, omdat die zich bij een wrak verstopt? (Infiltrator 100+.)
 static func wreck_hidden(player: Node2D, from: Vector2) -> bool:
 	var reveal: float = Mods.flat_total(STEALTH_STAT)
