@@ -864,3 +864,4 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - F1: knoppen Monoliet, Event x2, Easter egg, HQ hacken, Thuisterminal, Credits kort/lang (`_r34`).
 - Sheet: 24 nieuwe rijen (Wereld, Wapens, Skills tab + SSoT), GEEN nieuwe kolommen (nog 415). Nieuwe data_types:
   monolith, event, safe_room, settings. Apps Script main() = ronde 34 (main33 = vorige).
+- CSV-code na ronde 34: 2e39b8108e00271e (390 regels, 415 kolommen). Rooktests: Tools/headless/ (alles zonder fouten op 13 dec).
