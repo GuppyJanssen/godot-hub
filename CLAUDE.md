@@ -880,3 +880,27 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   per_ring, max_scale, intro. Tekst = description met {enemy} {ally} {ring} {count} {seconds}. Gewicht =
   neutral_room_chance. Niet twee keer dezelfde (RunState.extra last_event). `Systems/event_mark.gd` (EventMark).
 - CSV-code na ronde 35: 1cdc2bc7ef6316cc (395 regels, 415 kolommen). Rooktest: Tools/headless/r35_test.gd.
+
+## Toegevoegd op 14 december 2026 (36) (testrun Daan + Brainstorm/Feedback)
+- **Warnings weg**: shadowing (row_settings, controls_diagram, credits_screen, final_boss) en ongebruikte delta.
+- **Terminal op de winkelplaneet** (Daan: niets op de thuisplaneet): `Systems/shop_terminal.gd` (ShopTerminal, was
+  HomeTerminal) via ShopRoom.build, OFFSET onder het midden. Ruilbeurs (run-loot) + items vrijspelen. ExchangeMoon weg.
+- **Controller**: glitch = rondje (JOY_BUTTON_B), herladen = kruisje (A), skill token = driehoekje (Y). Rondje opent
+  in het spel geen pauzemenu meer (pause_menu negeert B als het spel loopt). start_text bijgewerkt.
+- **Zonnewind**: speler via `external_push(push, wind_max)` (Player: cap langs de duwrichting), bereik = hele kamer.
+- **Vanguard scout** (enemy_a_heavy hunt/chase): `_count_escort` telt alle levende spores van de factie in de kamer;
+  terugtrekken pas bij 0.
+- **Wild Aliens schrikken**: `_scare` + scare_calm/scare_flee/fight_watch (enemy_behavior_settings). Na gevaar echt weg
+  tot het rustig is; geen wrak kiezen waar facties zijn (`_wreck_is_quiet`, SpatialGrid).
+- **Fabriekverhouding**: `EnemySpawner._balanced_type` met world.factory_mix (grunts_per_heavy, slack). Nieuwe kolom.
+  factory_commando_chance 0.05. **CommandoMark** (`Entities/Objects/commando_mark.gd`): ring om elke "medium".
+- **Torens**: unit_tower base_size 1.5 (ongeveer een heavy).
+- **Easter eggs**: achtergrondstijl (klein, donker, wazig, parallax 0.3); portal_ship blijft voorgrond.
+- **Transmissie**: RoomEvents._point_at = EventMark (kleur, naam, straal) + HazardPointer-pijltjes; weg bij _end.
+- **Bestiary**: `Systems/bestiary_preview.gd` (BestiaryPreview): plaatje per vak, bij wapens salvo-animatie uit SSoT.
+- **Maser** (idee Daan): weapon_maser + skill_weapon_maser; `WeaponOutput.target_factor` leest vs_neutral/vs_building
+  uit special_settings (werkt voor elk wapen). Placeholders Weapons/weapon_maser.png, Bullets/maser.png, geluid shoot_maser.
+- CSV-code na ronde 36: 7888bb327314a579 (397 regels, 416 kolommen; nieuw: world.factory_mix). Let op: setSmart_ herkent
+  de Units-formules =IF(ISBLANK(Units!X),"",Units!X) niet; Units-waarden zijn met fixUnits36 op Units gezet.
+- **Prestaties**: TargetPicker.pick en aoe_ok via SpatialGrid; schuwe aliens zoeken rivaal elke SIGHT_CHECK_SECONDS.
+  Bench `Tools/headless/r36_bench.gd`: 60 units 6.4 -> 5.1 ms physics. Rooktest `r36_test.gd` (bestiary, maser).
