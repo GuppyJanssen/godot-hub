@@ -714,6 +714,18 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - **Factiekolommen**: Units H `max_shield_modifier`, AZ `behavior_scan_radius_modifier` (procent op de factie-rij; EnemyStats.value gebruikt ze vanzelf). SSoT JO en DV.
 - CSV-hash na ronde 25: 26ef9a3c (407 kolommen).
 
+## Toegevoegd op 13 december 2026 (26) (ronde 26, feedback-tabblad 13 dec)
+- Gevarenzones weer in elke driehoek (alleen SpecialRooms wacht op `element_ready`). Speciale kamers 1,5-2% per soort.
+- Pulsar/zonnevlam/supernova raken de groep "targets" (units en gebouwen), met flits (supernova zonder).
+- **HazardPointer** (`Systems/hazard_pointer.gd`): CanvasLayer met pijltjes aan de schermrand naar pulsar/magnetar/rode reus buiten beeld (SpecialRooms.POINTER_LABELS). Plaatje Placeholders/UI/hazard_arrow.png.
+- **TargetPicker**: Wild Aliens (factie x) alleen als er geen ander doel is; in een frontkamer (`in_front_room`, pop_second) helemaal niet.
+- **Aaseters**: `test_body._scavenge` – zonder gevaar naar het dichtste wrak (scavenge_radius) en knagen (scavenge_dps) in enemy_behavior_settings.
+- **Kou-units**: `_combat_target`/`_combat_left` (gezet in `_try_shoot` binnen bereik); alleen dan cirkelen (cold_orbit_radius, cold_speed) en ijs leggen; zijwaarts schieten mag. IceBlock zet collision-exceptions voor units van de eigen factie (`_let_owners_pass`).
+- **Ring-asteroïden** krijgen een cirkelbaan (orbit-dict zoals een komeet, ring_speed); NeutralBody volgt die en bewaart hem.
+- Restore-fout: `_apply_unit_sprite()` na het laden van een andere factie/type (spore-plaatje bij aliens).
+- Visueel: nevel alpha 0.78, zonnewind band + meer streepjes, ionenwolk LINEAR-filter. Nieuwe placeholders (hippie, auto zonder bestuurder als wrak, snoepje, koningin, planeet).
+- CSV-hash na ronde 26: 5464a343.
+
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).
 - Claude gebruikt de sheet zelf (alle tabbladen) in de ingebouwde browser; Godot kan hij niet starten, Daan test.
