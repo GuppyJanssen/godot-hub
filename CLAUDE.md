@@ -726,6 +726,17 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - Visueel: nevel alpha 0.78, zonnewind band + meer streepjes, ionenwolk LINEAR-filter. Nieuwe placeholders (hippie, auto zonder bestuurder als wrak, snoepje, koningin, planeet).
 - CSV-hash na ronde 26: 5464a343.
 
+## Toegevoegd op 13 december 2026 (27) (ronde 27)
+- **F1-zoom**: `Debug_Overlay._toggle_classic_room` bewaart eerst de kamer en laadt dan met coming_from "stay" + meta wormhole_pos; game_room behandelt "stay" zoals "wormhole" (zelfde plek, kamer uit RunState).
+- **Eigen element immuun**: `SpecialRooms.unit_immune(node, element)` (factie-rij base_damage_type). Gebruikt in pulsar, supernova_remnant en solar_flare.
+- **Winkel**: weapon_pickup `_layout_labels` – in de winkel icoon ×1.6, tekst ×1.4, donkergrijs StyleBoxFlat-vlak (SHOP_*-constanten = opmaak, mag in code).
+- **Wild Aliens en asteroïden** (test_body): `_eat_rock` (40% van de aliens eet een rots zonder wrak), `_try_hide` (op de vlucht en verder dan min(hide_distance, 0.6×scan) → in NeutralBody.nest, mark_dead), `_start_frenzy`/`join_frenzy` (in het nauw: hele factie binnen frenzy_radius valt samen aan, max 25 s). NeutralBody.nest wordt bewaard (get/apply_run_state, max 20) en `_release_nest` laat ze eruit bij `_break_apart`. NeutralPopulator: nest_chance per asteroïde (1-3 light). Instellingen in world/enemy_behavior_settings. Geluiden alien_hide, alien_nest_burst, alien_swarm (placeholders).
+- `NeutralPopulator._spawn_body` geeft nu de NeutralBody terug.
+- **Zones**: SpaceZone tekent Placeholders/Neutral/zone_<soort>.png op de BlobShape (UV's, TEXTURE_ALPHA); zonder plaatje de oude kleur. Gemaakt met $HOME/gen/clouds.py (fbm-ruis).
+- **Sheet**: piloot-eigenschappen staan nu op Player rij 27-40 (pilot_<naam>_<kolom>); SSoT character-rijen lezen ze met dezelfde formule als de max-waarden. Schadeformule in één regel op Player rij 107-118 (C108 rekent na). Gecontroleerd: alle 87 Units-kolommen gaan via formules naar de SSoT; Units rij 6 (Convoy) heeft nog geen SSoT-rij (niet gebruikt in code).
+- SSoT-kolommen herordenen: wacht op Daan (vraag in Open punten 9; met Apps Script `moveColumns` gaat het in één keer, alle verwijzingen gaan op kolomnaam dus breken niet).
+- CSV-hash na ronde 27: 1343bc58.
+
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).
 - Claude gebruikt de sheet zelf (alle tabbladen) in de ingebouwde browser; Godot kan hij niet starten, Daan test.

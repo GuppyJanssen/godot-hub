@@ -1473,7 +1473,7 @@ func _update_skittish(player: Node2D, delta: float) -> bool:
 	if ahead.y < margin or ahead.y > room.y - margin:
 		escape.y = 0.0
 	# Uit het zicht van het gevaar en tegen een asteroïde aan: erin kruipen (Daan 13 dec).
-	if faction == TargetPicker.WILD_FACTION and best > EnemyGun.behavior("hide_distance") and _try_hide():
+	if faction == TargetPicker.WILD_FACTION and best > minf(EnemyGun.behavior("hide_distance"), reach * 0.6) and _try_hide():
 		return true
 	if escape.length() < 0.35 and best < _cornered_distance:
 		# In het nauw: aanvallen. Bijten = contactschade (de speler krijgt die bij een botsing).
