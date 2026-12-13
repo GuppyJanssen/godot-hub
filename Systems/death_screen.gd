@@ -81,7 +81,7 @@ func _label(text: String, font_size: int, color: Color) -> Label:
 	lbl.text = text
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.add_theme_font_size_override("font_size", font_size)
+	lbl.add_theme_font_size_override("font_size", GameSettings.font_px(font_size))
 	lbl.add_theme_color_override("font_color", color)
 	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	lbl.add_theme_constant_override("outline_size", 6)
@@ -93,7 +93,7 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 	btn.text = text
 	btn.custom_minimum_size = Vector2(320, 56)  # groot genoeg voor touch
 	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	btn.add_theme_font_size_override("font_size", 24)
+	btn.add_theme_font_size_override("font_size", GameSettings.font_px(24))
 	btn.pressed.connect(action)
 	parent.add_child(btn)
 	return btn

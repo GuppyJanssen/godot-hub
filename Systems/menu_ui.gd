@@ -36,7 +36,7 @@ static func label(text: String, font_size: int = FONT_SIZE, color: Color = DIM_C
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_font_size_override("font_size", GameSettings.font_px(font_size))
 	l.add_theme_color_override("font_color", color)
 	return l
 
@@ -45,7 +45,7 @@ static func button(text: String, on_press: Callable, min_size: Vector2 = BUTTON_
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = min_size
-	b.add_theme_font_size_override("font_size", FONT_SIZE)
+	b.add_theme_font_size_override("font_size", GameSettings.font_px(FONT_SIZE))
 	b.pressed.connect(on_press)
 	return b
 

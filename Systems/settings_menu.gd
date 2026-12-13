@@ -104,7 +104,7 @@ func _build() -> void:
 	_row("Max FPS", _fps_picker())
 	if _confirm_left > 0.0:
 		_confirm_label = Label.new()
-		_confirm_label.add_theme_font_size_override("font_size", MenuUi.FONT_SIZE)
+		_confirm_label.add_theme_font_size_override("font_size", GameSettings.font_px(MenuUi.FONT_SIZE))
 		_box.add_child(_confirm_label)
 		_update_confirm_text()
 		var keep_row := HBoxContainer.new()
@@ -116,6 +116,9 @@ func _build() -> void:
 	_row("Muziek", _slider("music_volume"))
 	_row("Effecten", _slider("sfx_volume"))
 	_row("Schermschudden", _slider("screen_shake"))
+	_row("Flitsen", _slider("flash_strength"))
+	_row("Tekstgrootte (100-200%)", _slider("text_scale"))
+	_row("Letters bij facties en elementen", _check("colorblind_marks"))
 	_row("FPS tonen", _check("show_fps"))
 	_row("Tekstvakken op planeten", _check("show_planet_texts"))
 	_box.add_child(MenuUi.button("Besturing", func() -> void: _show_page("keys")))
@@ -278,7 +281,7 @@ func _build_controls() -> void:
 		var l := Label.new()
 		l.text = str(KeyBindings.REBINDABLE[action])
 		l.custom_minimum_size = Vector2(300, 0)
-		l.add_theme_font_size_override("font_size", MenuUi.FONT_SIZE)
+		l.add_theme_font_size_override("font_size", GameSettings.font_px(MenuUi.FONT_SIZE))
 		row.add_child(l)
 		row.add_child(b)
 		grid.add_child(row)
@@ -368,7 +371,7 @@ func _row(text: String, control: Control) -> void:
 	var l := Label.new()
 	l.text = text
 	l.custom_minimum_size = Vector2(240, 0)
-	l.add_theme_font_size_override("font_size", MenuUi.FONT_SIZE)
+	l.add_theme_font_size_override("font_size", GameSettings.font_px(MenuUi.FONT_SIZE))
 	row.add_child(l)
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(control)

@@ -39,7 +39,7 @@ func _ready() -> void:
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.size = Vector2(BAR_SIZE.x, 16.0)
 	_label.position = Vector2(0.0, BAR_SIZE.y + 2.0)
-	_label.add_theme_font_size_override("font_size", 12)
+	_label.add_theme_font_size_override("font_size", GameSettings.font_px(12))
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_label)
 	visible = false

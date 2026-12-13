@@ -238,6 +238,7 @@ func _ready() -> void:
 	# schoten (Daan, 26 nov). Zo is er geen boven/onder meer.
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	_formation_side = randf_range(-1.0, 1.0)
+	AccessMarks.attach(self)  # factieletters bij kleurenblind-stand (ronde 32; tekent niets als die uit staat)
 	collision_mask |= 2  # ook tegen asteroïden en kometen (laag 2) botsen
 	add_to_group("targets")
 	add_to_group("enemies")
@@ -400,7 +401,7 @@ func _load_weapon() -> void:
 		_weapon_label.position = Vector2(-60, -body_radius - 30)
 		_weapon_label.size = Vector2(120, 20)
 		_weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_weapon_label.add_theme_font_size_override("font_size", 12)
+		_weapon_label.add_theme_font_size_override("font_size", GameSettings.font_px(12))
 		# Los van de draaiing van de vijand (anders draait de tekst mee); positie in _process.
 		_weapon_label.top_level = true
 		add_child(_weapon_label)
@@ -924,7 +925,7 @@ func _update_ai_label() -> void:
 		_ai_label.z_index = 100
 		_ai_label.size = Vector2(220, 20)
 		_ai_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_ai_label.add_theme_font_size_override("font_size", 12)
+		_ai_label.add_theme_font_size_override("font_size", GameSettings.font_px(12))
 		add_child(_ai_label)
 		GameCamera.fit_world_label(_ai_label)
 	_ai_label.text = "%s %s | %s | v %d" % [faction, unit_type, _ai_state, roundi(velocity.length())]

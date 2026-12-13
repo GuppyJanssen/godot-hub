@@ -40,7 +40,7 @@ static func build(parent: Node, ring: int, room_index: int) -> void:
 	var board := Label.new()
 	board.text = TranslationServer.translate("ENGELENPLANEET")
 	board.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	board.add_theme_font_size_override("font_size", 48)
+	board.add_theme_font_size_override("font_size", GameSettings.font_px(48))
 	board.size = Vector2(700, 70)
 	board.position = RoomBounds.size() / 2.0 + Vector2(-350, -330)
 	parent.add_child(board)

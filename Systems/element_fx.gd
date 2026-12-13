@@ -111,7 +111,7 @@ func _draw() -> void:
 			"laser":
 				draw_arc(Vector2.ZERO, _radius * 1.05, 0.0, TAU, 32, Color(color, 0.9 * fade), 3.0)
 			"light":
-				draw_circle(Vector2.ZERO, _radius * 1.2, Color(color, 0.35 * fade))
+				draw_circle(Vector2.ZERO, _radius * 1.2, Color(color, 0.35 * fade * GameSettings.flash()))
 			"gravity":
 				for i in 3:
 					var a: float = TAU * i / 3.0 - t * 4.0
@@ -128,6 +128,16 @@ func _draw() -> void:
 			"magnetic":
 				draw_arc(Vector2.ZERO, _radius * 1.15, PI * 0.15, PI * 0.85, 12, Color(1.0, 0.3, 0.3, 0.8 * fade), 3.0)
 				draw_arc(Vector2.ZERO, _radius * 1.15, PI * 1.15, PI * 1.85, 12, Color(0.35, 0.5, 1.0, 0.8 * fade), 3.0)
+	# Toegankelijkheid (ronde 32): letters naast de kleur, voor wie kleuren slecht ziet.
+	if GameSettings.colorblind():
+		var font: Font = ThemeDB.fallback_font
+		var x: float = -_radius
+		for element in _until:
+			if int(_until[element]) <= now:
+				continue
+			var mark: String = AccessMarks.element_letter(str(element))
+			AccessMarks.draw_tag(self, font, Vector2(x, -_radius * 1.35), mark, COLORS.get(element, Color.WHITE))
+			x += 18.0
 
 
 func _draw_cold(color: Color, t: float) -> void:

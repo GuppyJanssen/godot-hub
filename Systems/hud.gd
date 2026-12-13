@@ -112,7 +112,7 @@ func _build_ammo_row() -> void:
 			_ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_ammo_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			_ammo_label.add_theme_color_override("font_color", Color.BLACK)
-			_ammo_label.add_theme_font_size_override("font_size", 18)
+			_ammo_label.add_theme_font_size_override("font_size", GameSettings.font_px(18))
 			_ammo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_ammo_bar.add_child(_ammo_label)
 		elif child is Label:
@@ -263,7 +263,7 @@ func _build_resource_rows() -> void:
 		hbox.add_child(spacer)
 
 		var lbl = Label.new()
-		lbl.add_theme_font_size_override("font_size", 17)  # 12+ regels: iets kleiner dan eerst (20)
+		lbl.add_theme_font_size_override("font_size", GameSettings.font_px(17))  # 12+ regels: iets kleiner dan eerst (20)
 		lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 		lbl.add_theme_constant_override("outline_size", 4)
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE

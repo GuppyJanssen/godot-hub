@@ -172,7 +172,7 @@ func show_info(data: Dictionary, meta: MetaProgress) -> void:
 	toggle.flat = true
 	toggle.focus_mode = Control.FOCUS_NONE
 	toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	toggle.add_theme_font_size_override("font_size", 12)
+	toggle.add_theme_font_size_override("font_size", GameSettings.font_px(12))
 	toggle.add_theme_color_override("font_color", MUTED)
 	toggle.add_theme_color_override("font_hover_color", TEXT)
 	toggle.mouse_filter = Control.MOUSE_FILTER_STOP if pinned else Control.MOUSE_FILTER_IGNORE
@@ -412,7 +412,7 @@ func _label(text: String, font_size: int, color: Color, wrap_width: float = 0.0)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap_width > 0.0 else TextServer.AUTOWRAP_OFF
 	# Eerst de lettergrootte, dan pas de breedte: de hoogte wordt met de juiste letter uitgerekend.
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", GameSettings.font_px(font_size))
 	label.add_theme_color_override("font_color", color)
 	if wrap_width > 0.0:
 		# Meteen de echte breedte geven: dan rekent Godot de hoogte van de afgebroken tekst direct
@@ -518,7 +518,7 @@ func _step_button(step: int) -> Button:
 	button.text = "Koopstap ×%d  ▸" % step
 	button.focus_mode = Control.FOCUS_NONE
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.add_theme_font_size_override("font_size", 13)
+	button.add_theme_font_size_override("font_size", GameSettings.font_px(13))
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	button.tooltip_text = tr("Volgende koopstap (×1, ×10, ×25, ×50). Ook Q / E of L1 / R1.")
 	button.mouse_filter = Control.MOUSE_FILTER_STOP if _pinned else Control.MOUSE_FILTER_IGNORE

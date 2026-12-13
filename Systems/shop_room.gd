@@ -105,7 +105,7 @@ static func _add_sign(parent: Node) -> void:
 	var board := Label.new()
 	board.text = "WINKEL"
 	board.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	board.add_theme_font_size_override("font_size", 48)
+	board.add_theme_font_size_override("font_size", GameSettings.font_px(48))
 	board.size = Vector2(600, 70)
 	# Daan 7 dec: iets hoger op de planeet (was -RING_RADIUS - 110). Alleen indeling, geen balans.
 	board.position = RoomBounds.size() / 2.0 + Vector2(-300, -RING_RADIUS - SIGN_LIFT)

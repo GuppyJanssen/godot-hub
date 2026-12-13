@@ -68,7 +68,7 @@ func _ready() -> void:
 	_label = Label.new()
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.custom_minimum_size = Vector2(640, 0)
-	_label.add_theme_font_size_override("font_size", 22)
+	_label.add_theme_font_size_override("font_size", GameSettings.font_px(22))
 	box.add_child(_label)
 	_button = Button.new()
 	_button.focus_mode = Control.FOCUS_ALL

@@ -216,7 +216,7 @@ func _say(text: String) -> void:
 		return
 	var label := Label.new()
 	label.text = tr(text)
-	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_font_size_override("font_size", GameSettings.font_px(22))
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 6)
 	label.z_index = 80

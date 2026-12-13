@@ -1267,11 +1267,11 @@ func _build_loadout_panel() -> void:
 	_loadout_panel.add_child(box)
 	var title := Label.new()
 	title.text = tr("Loadout volgende run")
-	title.add_theme_font_size_override("font_size", 16)
+	title.add_theme_font_size_override("font_size", GameSettings.font_px(16))
 	box.add_child(title)
 	var help := Label.new()
 	help.text = tr("Klik = volgend wapen, rechtsklik = vorig. Leeg mag.")
-	help.add_theme_font_size_override("font_size", 12)
+	help.add_theme_font_size_override("font_size", GameSettings.font_px(12))
 	help.modulate = Color(1, 1, 1, 0.6)
 	box.add_child(help)
 	for slot in WeaponUnlocks.SLOT_COUNT:

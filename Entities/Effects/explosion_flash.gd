@@ -27,5 +27,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var k: float = _time / DURATION
 	var r: float = radius * (0.4 + 0.6 * k)
-	draw_circle(Vector2.ZERO, r, Color(1.0, 0.75, 0.3, 0.55 * (1.0 - k)))
-	draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(1.0, 0.9, 0.6, 1.0 - k), 3.0)
+	# Toegankelijkheid: de speler kan flitsen zachter zetten (GameSettings.flash). De rand blijft
+	# minstens half zichtbaar, zodat je nog ziet hoe groot de ontploffing is.
+	var f: float = GameSettings.flash()
+	draw_circle(Vector2.ZERO, r, Color(1.0, 0.75, 0.3, 0.55 * (1.0 - k) * f))
+	draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(1.0, 0.9, 0.6, (1.0 - k) * maxf(0.5, f)), 3.0)

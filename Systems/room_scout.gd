@@ -38,7 +38,7 @@ func _ready() -> void:
 	layer = 5
 	for side in SIDES:
 		var label := Label.new()
-		label.add_theme_font_size_override("font_size", FONT_SIZE)
+		label.add_theme_font_size_override("font_size", GameSettings.font_px(FONT_SIZE))
 		label.add_theme_color_override("font_outline_color", Color.BLACK)
 		label.add_theme_constant_override("outline_size", 6)
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE

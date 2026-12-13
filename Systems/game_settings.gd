@@ -38,6 +38,10 @@ const DEFAULTS := {
 	"music_volume": 0.8,
 	"sfx_volume": 0.8,
 	"screen_shake": 1.0,
+	# Toegankelijkheid (ronde 32, Daan 13 dec):
+	"flash_strength": 1.0,      # 0..1: hoe fel flitsen van ontploffingen en elementen zijn
+	"text_scale": 0.0,          # 0..1: extra tekstgrootte, 0 = 100%, 1 = 200% (font_px)
+	"colorblind_marks": false,  # letters bij facties en elementen, naast de kleur
 	"show_fps": false,
 	"show_planet_texts": true,
 	"resolution": "",
@@ -70,6 +74,21 @@ static func load_settings() -> void:
 	_data["bindings"] = SaveSystem.dict_or_empty(saved.get("bindings"))
 	_data["pad_bindings"] = SaveSystem.dict_or_empty(saved.get("pad_bindings"))
 	_loaded = true
+
+
+## Lettergrootte met de tekstgrootte-instelling erbij. Gebruik dit overal waar een font_size wordt gezet:
+##   label.add_theme_font_size_override("font_size", GameSettings.font_px(18))
+static func font_px(size: int) -> int:
+	return clampi(roundi(size * (1.0 + clampf(float(get_value("text_scale")), 0.0, 1.0))), 6, 200)
+
+
+## 0..1: hoe fel een flits mag zijn (ExplosionFlash, ElementFx).
+static func flash() -> float:
+	return clampf(float(get_value("flash_strength")), 0.0, 1.0)
+
+
+static func colorblind() -> bool:
+	return get_value("colorblind_marks") == true
 
 
 static func get_value(key: String) -> Variant:
@@ -148,6 +167,7 @@ static func apply() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if bool(get_value("vsync")) else DisplayServer.VSYNC_DISABLED)
 		if not fullscreen:
 			_apply_resolution(str(get_value("resolution")))
+	ThemeDB.fallback_font_size = font_px(16)  # labels zonder eigen grootte volgen de tekstgrootte
 	var fps: int = int(get_value("max_fps"))
 	Engine.max_fps = fps if FPS_CHOICES.has(fps) else int(DEFAULTS["max_fps"])
 	KeyBindings.apply()
