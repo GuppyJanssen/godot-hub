@@ -100,6 +100,7 @@ const LOW_HEALTH_FRACTION := 0.25
 func _ready() -> void:
 	# Skills Infiltrator (levensbalken in een cirkel) en Glitch drive (sprong naar een andere kamer), ronde 29.
 	InfiltratorOverlay.attach(self)
+	ReloadBar.attach(self)  # herlaadbalkje onder het schip (ronde 30)
 	GlitchDrive.attach(self)
 	# Uitgerekende schaduw onder het schip (DropShadow, world/shadow_*). Uitgesteld: de sprite moet er zijn.
 	(func() -> void: DropShadow.attach(self, 1.2)).call_deferred()

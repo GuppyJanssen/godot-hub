@@ -121,10 +121,9 @@ func _build_ammo_row() -> void:
 
 
 ## Magazijn (Daan, 12 dec): "kogels / magazijn  ×N" (N = zo vaak kun je nog herladen) of "∞" voor
-## wapens met oneindige reserve. Tijdens het herladen wordt de balk een herlaadbalk met een geel
-## stukje (sweet spot): druk dan precies op R / driehoekje. Geen magazijn = rij weg.
+## wapens met oneindige reserve. Tijdens het herladen staat hier "Herladen…"; het herlaadbalkje met het
+## gele stukje (sweet spot) staat sinds ronde 30 onder het schip (ReloadBar). Geen magazijn = rij weg.
 var _reload_mark: ColorRect = null
-const RELOAD_COLOR := Color(0.55, 0.75, 1.0)
 const SWEET_COLOR := Color(1.0, 0.85, 0.2, 0.85)
 
 
@@ -151,14 +150,10 @@ func _update_ammo_row() -> void:
 		_ammo_bar.add_child(_reload_mark)
 		_ammo_bar.move_child(_reload_mark, 0)
 	if progress >= 0.0:
+		# Het balkje zelf staat onder het schip (ReloadBar); hier alleen de tekst.
+		_reload_mark.visible = false
 		_ammo_bar.max_value = 1.0
-		_ammo_bar.value = progress
-		if fill:
-			fill.bg_color = RELOAD_COLOR
-		var sweet: Vector2 = player.reload_sweet_spot()
-		_reload_mark.visible = sweet.y > 0.0
-		_reload_mark.position = Vector2(_ammo_bar.size.x * sweet.x, 0)
-		_reload_mark.size = Vector2(_ammo_bar.size.x * sweet.y, _ammo_bar.size.y)
+		_ammo_bar.value = 0.0
 		if is_instance_valid(_ammo_label):
 			_ammo_label.text = tr("Herladen") + "…"
 		return
