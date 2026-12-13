@@ -2,11 +2,13 @@ extends StaticBody2D
 class_name EventBeacon
 ## EventBeacon – baken voor de klus "zoek en vernietig" (RoomEvents, ronde 34). Botst op laag 2 (zoals
 ## asteroïden), zit in groep "neutrals" zodat kogels hem raken. Kapot = weg (de klus telt mee).
-## Placeholder-plaatje: Sprites Models/Placeholders/Neutral/event_beacon.png.
+## Placeholder-plaatje: Sprites Models/Placeholders/Neutral/event_beacon.png (ingekleurd met de factiekleur).
 
 const RADIUS := 34.0
 
 var health: float = 120.0
+## Factiekleur (de factie van de kamer); de vorm en ring blijven hetzelfde.
+var tint: Color = Color.WHITE
 var _max: float = 120.0
 var _flash: float = 0.0
 
@@ -25,6 +27,7 @@ func _ready() -> void:
 	if path != "":
 		var s := Sprite2D.new()
 		s.texture = load(path) as Texture2D
+		s.modulate = tint
 		add_child(s)
 
 

@@ -2,8 +2,10 @@ class_name Outposts
 ## Outposts – hoofdkwartieren (HQ) en outposts in het gebied van een factie (plan 25 nov, archief;
 ## ronde 34, voorstel Claude, nog bekijken).
 ##
-## - HQ: per basisfactie één, in de BOVENSTE ring van haar driehoek, op haar startplek uit de
-##   factie-oorlog (FactionWar.start_offsets). Alleen zolang de factie die kamer nog bezit. Rond het HQ
+## - HQ: elke factie haar eigen HQ (Daan 14 dec), in de BOVENSTE ring van haar driehoek. Basisfactie:
+##   op haar startplek uit de factie-oorlog (FactionWar.start_offsets), dus 3 per driehoek. Hybride:
+##   midden tussen haar twee ouders; zodra hybrides ontstaan zijn er dus even 6, tot de hybrides de
+##   ouders hebben uitgeroeid (een HQ staat er alleen zolang zijn factie die kamer bezit). Rond het HQ
 ##   staan hq_towers torens. Het HQ maakt zelf geen units.
 ## - Outposts: in elke ring van de driehoek, één per 'every' kamers vanaf de startplek (3 = kamer 3, 6, 9
 ##   ... van de startplek af), alleen in kamers die de factie nu bezit. Een outpost maakt units (zoals een
@@ -19,7 +21,7 @@ class_name Outposts
 ## - Alles is af te leiden uit de oorlog (seed en start_offsets) en de kamer: niets extra te bewaren.
 ##   Een kapot gebouw onthoudt zichzelf (RunState.mark_dead op zijn run-id, zoals elke fabriek).
 ## - Oude saves zonder start_offsets: geen HQ's en outposts (geen fout).
-## - Hybrides en Wild Aliens krijgen (nog) geen outposts.
+## - Hybrides krijgen HQ en outposts rond hun eigen plek (tussen de ouders). Wild Aliens krijgen niets.
 
 const ROW := "outposts"
 const FACTORY_SCENE := "res://Entities/Spawners/factory.tscn"
@@ -44,11 +46,10 @@ static func kind_at(ring: int, room_index: int) -> Dictionary:
 	var triangles: Array = (war.get_script() as Script).get_script_constant_map().get("TRIANGLES", []) if war.get_script() != null else []
 	if t >= triangles.size():
 		return none
-	var trio: Array = triangles[t]
-	var k: int = trio.find(owner)
-	if k < 0 or width <= 0:
+	var home: float = home_angle(triangles[t], owner)
+	if home < 0.0 or width <= 0:
 		return none
-	var start_angle: float = fmod(float(offsets[t]) + k * 120.0, 360.0)
+	var start_angle: float = fmod(float(offsets[t]) + home, 360.0)
 	var start_index: int = int(floor(start_angle / 360.0 * width)) % width
 	var steps: int = absi(room_index - start_index)
 	steps = mini(steps, width - steps)  # rond de ring: de kortste kant
@@ -66,6 +67,20 @@ static func kind_at(ring: int, room_index: int) -> Dictionary:
 	if steps > 0 and steps % every == 0:
 		return {"kind": "outpost", "faction": owner, "near": near}
 	return none
+
+
+## Waar het HQ van deze factie ligt, in graden vanaf de draaiing van de driehoek. Basisfactie k: k × 120
+## (zijn startplek). Hybride (Daan 14 dec: elke factie zijn eigen HQ, dus met hybrides even 6 per driehoek):
+## precies tussen zijn twee ouders, k × 120 + 60 (daar ontstaat hij, aan het front). -1 = geen factie
+## van deze driehoek.
+static func home_angle(trio: Array, faction: String) -> float:
+	var k: int = trio.find(faction)
+	if k >= 0:
+		return k * 120.0
+	for i in trio.size():
+		if str(trio[i]) + str(trio[(i + 1) % trio.size()]) == faction:
+			return i * 120.0 + 60.0
+	return -1.0
 
 
 ## Vanuit RoomPopulator.populate (na de fabrieken): HQ of outpost met torens neerzetten, of de hackzone.

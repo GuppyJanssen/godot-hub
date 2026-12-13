@@ -865,3 +865,18 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - Sheet: 24 nieuwe rijen (Wereld, Wapens, Skills tab + SSoT), GEEN nieuwe kolommen (nog 415). Nieuwe data_types:
   monolith, event, safe_room, settings. Apps Script main() = ronde 34 (main33 = vorige).
 - CSV-code na ronde 34: 2e39b8108e00271e (390 regels, 415 kolommen). Rooktests: Tools/headless/ (alles zonder fouten op 13 dec).
+
+## Toegevoegd op 14 december 2026 (35) (feedback Daan op ronde 34)
+- **HQ per factie** (Daan): ook hybrides. `Outposts.home_angle(trio, factie)`: basis k×120, hybride k×120+60 (tussen
+  de ouders). HQ staat er zolang de factie die kamer in de bovenste ring bezit -> bij hybrides even 6 per driehoek.
+  Outposts van hybrides rond dezelfde plek. Placeholders `Buildings/<factie>_hq.png` en `_outpost.png` (18 facties).
+- **Monoliet gratis** (Daan): rijen monolith_* alleen nog "gain:..." (code leest "cost:" nog als het er staat).
+- **Ruilbeurs op de ruilmaan** (Daan: niet op de thuisplaneet): `Systems/exchange_moon.gd` (ExchangeMoon, kans
+  exchange.moon_chance per winkel, kamer + 1 in dezelfde ring). HomeTerminal heeft nu MODE_HOME (items vrijspelen,
+  kluis) en MODE_EXCHANGE (ruilen met RUN-loot). CandyRoom, QueenRoom, SafeRoomThemes vermijden de ruilmaan;
+  NeutralPopulator.is_safe_room en game_room kennen hem. F1-knop Ruilbeurs.
+- **Events** (Daan: meerdere soorten, passend bij de ring): RoomEvents herschreven. Soorten via special_settings kind:
+  protect, escort, pod (mayday) en beacons, commando, factories (zoek en vernietig). Rij events = kans, min_ring,
+  per_ring, max_scale, intro. Tekst = description met {enemy} {ally} {ring} {count} {seconds}. Gewicht =
+  neutral_room_chance. Niet twee keer dezelfde (RunState.extra last_event). `Systems/event_mark.gd` (EventMark).
+- CSV-code na ronde 35: 1cdc2bc7ef6316cc (395 regels, 415 kolommen). Rooktest: Tools/headless/r35_test.gd.

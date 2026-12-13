@@ -1,7 +1,8 @@
 extends Node2D
 class_name Monolith
-## Monolith – zeldzame ontmoeting: een zwarte monoliet die je één van drie run-boosts laat kiezen, elk
-## met een prijs (archief: "sphinx-gevoel"). Ronde 34, voorstel Claude, nog bekijken.
+## Monolith – zeldzame ontmoeting: een zwarte monoliet die je één van drie run-boosts laat kiezen
+## (archief: "sphinx-gevoel"). Daan 14 dec: de gaven zijn gratis, maar je kunt er maar één van de drie
+## kiezen. Ronde 34-35.
 ##
 ## - Kans per kamer (één worp per kamer per run): neutral_monolith neutral_room_chance (0,5%), vanaf
 ##   neutral_min_ring (ring 2). Niet in veilige kamers.
@@ -13,7 +14,8 @@ class_name Monolith
 ##   rij neutral_monolith (data_type neutral): neutral_room_chance, neutral_min_ring,
 ##       special_settings "choices:3/radius:150"
 ##   rijen monolith_* (data_type monolith): ingame_name, description (wat de speler leest),
-##       special_settings "gain:damage=0.3/cost:max_health=-0.2"  (stat=procent, meerdere met komma's)
+##       special_settings "gain:damage=0.3"  (stat=procent, meerdere met komma's). Een "cost:"-deel
+##       (min-kant) wordt nog steeds gelezen als het er staat, maar staat sinds Daan 14 dec niet meer in de sheet.
 ##   Stats zijn dezelfde namen als in Mods/StatCalc: damage, max_health, max_shield, speed, fire_rate
 ##   (tijd tussen schoten: min = sneller), health_regen, shield_regen_amount, max_energy, ...
 ##
@@ -111,7 +113,7 @@ func _ask() -> void:
 		})
 	if options.is_empty():
 		return
-	ChoicePanel.open(self, tr("De monoliet"), tr("Kies één gave voor de rest van deze run. Elke gave heeft een prijs."), options, tr("Nee, dank je"))
+	ChoicePanel.open(self, tr("De monoliet"), tr("Kies één gave voor de rest van deze run. Gratis, maar je mag er maar één van de drie nemen."), options, tr("Nee, dank je"))
 
 
 ## De boosts die deze monoliet aanbiedt (vast per kamer en run).

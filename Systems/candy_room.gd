@@ -53,7 +53,7 @@ static func _rooms() -> Dictionary:
 	var last_ring: int = LevelManager.LAYER_WIDTHS.size() - 1
 	if last_ring < 2:
 		return _cache
-	var taken: Array = ShopRoom.list() + SanctuaryRoom.list()
+	var taken: Array = ShopRoom.list() + SanctuaryRoom.list() + ExchangeMoon.list()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([RunState.run_seed, "candy"])
 	for n in per_run:
