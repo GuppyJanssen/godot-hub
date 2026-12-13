@@ -986,5 +986,37 @@
  "Knop": {
   "nl": "Knop",
   "en": "Button"
+ },
+ "Glitch drive (sprong)": {
+  "nl": "Glitch drive (sprong)",
+  "en": "Glitch drive (jump)"
+ },
+ "Glitch drive werkt hier niet": {
+  "nl": "Glitch drive werkt hier niet",
+  "en": "Glitch drive doesn't work here"
+ },
+ "Glitch drive laadt op: %d s": {
+  "nl": "Glitch drive laadt op: %d s",
+  "en": "Glitch drive charging: %d s"
+ },
+ "Glitch drive: eerst de vijanden weg": {
+  "nl": "Glitch drive: eerst de vijanden weg",
+  "en": "Glitch drive: clear the enemies first"
+ },
+ "Glitch! De sprong mislukt": {
+  "nl": "Glitch! De sprong mislukt",
+  "en": "Glitch! The jump failed"
+ },
+ "Glitch! Daar is geen kamer": {
+  "nl": "Glitch! Daar is geen kamer",
+  "en": "Glitch! There is no room there"
+ },
+ "zwak": {
+  "nl": "zwak",
+  "en": "weak"
+ },
+ "sterk": {
+  "nl": "sterk",
+  "en": "strong"
  }
 }

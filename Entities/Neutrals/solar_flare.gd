@@ -49,6 +49,23 @@ func _ready() -> void:
 	_texture = PlaceholderArt.load_texture(PlaceholderArt.placeholder_path("Neutral", "red_giant"))
 	z_index = -10
 	_clock = _s("period", 18.0, 6.0, 300.0) * 0.5  # eerste golf niet meteen bij binnenkomen
+	# Momentopname (ronde 29): kom je terug in de kamer, dan loopt de klok verder waar hij was. Een golf die
+	# onderweg was begint opnieuw bij de rand (die stand bewaren is het niet waard: hij duurt een paar s).
+	_ring = LevelManager.current_layer  # onthouden: bij een kamerwissel staat LevelManager al op de nieuwe kamer
+	_room = LevelManager.current_room_index
+	var saved: Variant = RunState.get_room_change(_ring, _room, CLOCK_KEY, -1.0)
+	if (saved is float or saved is int) and float(saved) >= 0.0:
+		_clock = clampf(float(saved), 0.0, 300.0)
+
+
+const CLOCK_KEY := "solar_flare_clock"
+var _ring: int = -1
+var _room: int = -1
+
+
+func _exit_tree() -> void:
+	if _front < 0.0 and _ring >= 0:
+		RunState.set_room_change(_ring, _room, CLOCK_KEY, _clock)
 
 
 ## Afstand van een punt vanaf de rand waar de ster staat (0 = die rand).

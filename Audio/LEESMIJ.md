@@ -109,6 +109,9 @@ Status: **P** = placeholder van Claude, **→ x** = nog geen bestand, gebruikt x
 | alien_swarm | Wild Aliens vallen samen aan | P | ja (13 dec (27)) |
 | convoy_arrive | Konvooi komt de kamer in | P | ja (13 dec (28)) |
 | convoy_horn | Konvooi aangevallen: claxon, versnelt | P | ja (13 dec (28)) |
+| glitch_jump | Glitch drive: sprong naar een andere kamer | P | ja (13 dec (29)) |
+| glitch_fail | Glitch drive: sprong mislukt | P | ja (13 dec (29)) |
+| glitch_shock | Glitch drive level 125: aankomstschok | P | ja (13 dec (29)) |
 | victory (muziek) | Eindbaas verslagen (kort, geen loop); nu terugval op run_start | - | nee |
 
 Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.

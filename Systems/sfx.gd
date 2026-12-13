@@ -196,6 +196,10 @@ const CATALOG := {
 	# Konvooien (ronde 28): aankomst in de kamer, claxon als het konvooi wordt aangevallen.
 	"convoy_arrive": {"vol": -8.0, "voices": 1, "gap": 2.0},
 	"convoy_horn": {"vol": -6.0, "voices": 2, "gap": 1.5},
+	# Glitch drive (ronde 29): sprong, mislukte sprong, aankomstschok (level 125).
+	"glitch_jump": {"vol": -4.0, "voices": 1, "gap": 0.5},
+	"glitch_fail": {"vol": -6.0, "voices": 1, "gap": 0.3},
+	"glitch_shock": {"vol": -4.0, "voices": 1, "gap": 0.5},
 }
 ## Muziek: vol = dB-correctie, fallback = andere track als er (nog) geen bestand is, loop = herhalen.
 const MUSIC := {
