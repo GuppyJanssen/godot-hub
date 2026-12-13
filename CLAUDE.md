@@ -746,6 +746,15 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - Geluiden convoy_arrive, convoy_horn (placeholders). Momentopname van ijsblokken bewust overgeslagen: IceBlock is een script zonder scene en leeft maar 12 s.
 - CSV-hash na ronde 28: c051a87b.
 
+## Toegevoegd op 13 december 2026 (29) (ronde 29)
+- **Instellingen > Besturing** (settings_menu.gd, pagina's "keys" en "pad", kolom 1100 breed): tabbladen Toetsenbord en muis / Controller, plaatje `Systems/controls_diagram.gd` (ControlsDiagram: toetsenbord en muis in code getekend, controller = placeholder UI/controls_pad.png met lijntjes naar PAD_ANCHORS), daaronder de lijst om te kiezen (gekleurd vakje = kleur op het plaatje).
+- **Controllerknoppen kiezen**: KeyBindings.PAD_ORDER, rebind_pad, reset_pad, pad_text, pad_name, actions_on_pad_button; opgeslagen in GameSettings "pad_bindings". Vast: sticks, R2/L2, Options, ○, PS. □ mag zowel oppakken als module droppen (PAD_SHARED). PAD_TEXT bestaat niet meer: hint() leest de echte knop.
+- **Infiltrator** (`Systems/infiltrator_overlay.gd`, kind van de speler, top_level): levensbalken (+schild) van enemies en factories binnen infiltrator_range; infiltrator_info (zwak/sterk), infiltrator_sight (zichtcirkel), factory_units_visible. Stats uit skill_milestones van skill_infiltrator.
+- **Glitch drive** (`Systems/glitch_drive.gd`, kind van de speler): actie glitch_jump (V / touchpad, in Besturing te wijzigen). Stats glitch_rooms/chance/aim/rare/shock/enemies uit skill_milestones van skill_glitch_drive; special_settings cooldown/shock_radius/shock_force/invulnerable. Reist zoals de wormhole (coming_from "wormhole", zelfde plek); meta glitch_arrive = schok.
+- **Zonnevlam** onthoudt zijn klok per kamer (RunState room change solar_flare_clock; ring/kamer vastgelegd in _ready).
+- Geluiden glitch_jump, glitch_fail, glitch_shock (placeholders). Vertalingen in Data/translations.json.
+- SSoT: rijen skill_infiltrator en skill_glitch_drive na skill_radar (rij 108-109). CSV-hash na ronde 29: 2a28edf3.
+
 ## Werkafspraken (7 dec)
 - Uitleg sheet → CSV → Godot voor Daan en Maik: tabblad **Handleiding SSoT** (gid 2118434341).
 - Claude gebruikt de sheet zelf (alle tabbladen) in de ingebouwde browser; Godot kan hij niet starten, Daan test.
