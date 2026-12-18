@@ -107,6 +107,7 @@ func _finish() -> void:
 		for i in clampi(roundi(RowSettings.number(ROW, "loot_factor", 2.0, 0.0, 10.0)), 0, 10):
 			LootDrops.spawn_faction_loot(scene, global_position, Vector2.from_angle(randf() * TAU), faction, "hq", settings)
 	var tween: Tween = create_tween()
+	tween.tween_interval(GameSettings.text_seconds(1.0))  # ronde 37: tekst langer in beeld
 	tween.tween_property(self, "modulate:a", 0.0, 0.6)
 	tween.tween_callback(queue_free)
 

@@ -82,6 +82,12 @@ static func font_px(size: int) -> int:
 	return clampi(roundi(size * (1.0 + clampf(float(get_value("text_scale")), 0.0, 1.0))), 6, 200)
 
 
+## Ronde 37 (Daan): tekstmeldingen tijdens een run blijven langer staan. Elke vaste "zo lang in beeld"-tijd
+## gaat hierdoorheen: × world/text_time_factor (SSoT; leeg = 2.0, keuze Claude, nog bekijken).
+static func text_seconds(seconds: float) -> float:
+	return maxf(0.0, seconds) * clampf(Ssot.get_number("world", "text_time_factor", 2.0), 0.5, 10.0)
+
+
 ## 0..1: hoe fel een flits mag zijn (ExplosionFlash, ElementFx).
 static func flash() -> float:
 	return clampf(float(get_value("flash_strength")), 0.0, 1.0)

@@ -86,7 +86,7 @@ func _physics_process(delta: float) -> void:
 		if Discovery.scan_faction(faction):
 			Sfx.play("wreck_scan", _wreck.global_position)
 			_done_text = tr("Gescand: %s (zie bestiary)") % tr(Discovery.display_name("faction", faction))
-			_done_left = DONE_SECONDS
+			_done_left = GameSettings.text_seconds(DONE_SECONDS)
 		_wreck = null
 		_progress = 0.0
 	queue_redraw()

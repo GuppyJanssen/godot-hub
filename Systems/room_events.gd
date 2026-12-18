@@ -378,7 +378,7 @@ func _end(success: bool, silent: bool = false) -> void:
 		if is_instance_valid(b) and b is EventBeacon:
 			b.queue_free()
 	var tween: Tween = create_tween()
-	tween.tween_interval(3.0)
+	tween.tween_interval(GameSettings.text_seconds(3.0))
 	tween.tween_property(_label, "modulate:a", 0.0, 0.8)
 	if is_instance_valid(_ship):
 		tween.parallel().tween_property(_ship, "modulate:a", 0.0, 0.8)

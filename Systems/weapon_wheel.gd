@@ -50,7 +50,7 @@ func show_wheel(modules: bool = false) -> void:
 	_show_modules = modules
 	refresh()
 	_root.visible = true
-	_timer = SHOW_SECONDS
+	_timer = GameSettings.text_seconds(SHOW_SECONDS)
 
 
 ## Plek van het wiel (Daan, 6 dec): nooit meer over het schip heen. Wapens linksonder, modules
