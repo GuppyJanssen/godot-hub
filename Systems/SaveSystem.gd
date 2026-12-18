@@ -164,7 +164,10 @@ func get_loaded_meta_progress() -> MetaProgress:
 	meta_res.start_text_seen = save_dict.get("start_text_seen", false) == true
 	# Alleen bekende planeetnamen (een aangepaste save kan niets anders binnensmokkelen).
 	for planet in array_or_empty(save_dict.get("planet_texts_seen")):
-		if planet is String and StartMessage.PLANET_COLUMNS.has(planet) and not meta_res.planet_texts_seen.has(planet):
+		# Ronde 37: ook de uitleg van de skill tree ("skilltree"). Die sleutel werd hier weggegooid, dus kwam
+		# de uitleg elke keer terug (Daan en Maik).
+		if planet is String and (StartMessage.PLANET_COLUMNS.has(planet) or planet == SkillTreeTutorial.SEEN_KEY) \
+				and not meta_res.planet_texts_seen.has(planet):
 			meta_res.planet_texts_seen.append(planet)
 	# Moeilijkheid (Daan, 5 dec): gekozen bij een nieuw spel, daarna vast. Oude saves: Normal.
 	meta_res.difficulty = clampi(_safe_int(save_dict.get("difficulty", 1)), 0, 2)
