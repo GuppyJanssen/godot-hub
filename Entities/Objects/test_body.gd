@@ -1873,7 +1873,7 @@ func _leader_near() -> bool:
 ## Formatie-regel 1: richting weg van factiegenoten die te dichtbij zijn (lengte 0..1 per buur, max 1).
 func _compute_separation() -> Vector2:
 	# Mijnen tellen sterker mee (tot MINE_AVOID_STRENGTH) dan factiegenoten (tot 1).
-	var mine_push: Vector2 = _mine_avoidance().limit_length(MINE_AVOID_STRENGTH)
+	var mine_push: Vector2 = _mine_avoidance().limit_length(MINE_AVOID_STRENGTH) + _rock_avoidance()
 	if faction == "" or behavior_agro == "kamikaze":
 		return mine_push  # spores mogen zwermen, maar ontwijken wel mijnen
 	var spacing: float = clampf(Ssot.get_number("world", "formation_spacing", DEFAULT_FORMATION_SPACING), 0.0, 600.0)
@@ -1890,6 +1890,37 @@ func _compute_separation() -> Vector2:
 			continue
 		push += away / d * (1.0 - d / reach)
 	return push.limit_length(1.0) + mine_push
+
+
+## Ronde 38 (Daan): factie-units vliegen een beetje om asteroïden heen. Alleen rotsen VOOR de unit
+## (in de vliegrichting) tellen; die duwen opzij en weg. Sterkte en marge: enemy_behavior_settings
+## rock_avoid (1.5) en rock_margin (140), keuze Claude. Wilde aliens (eten rotsen) en spores niet.
+func _rock_avoidance() -> Vector2:
+	if faction == "" or faction == TargetPicker.WILD_FACTION or behavior_agro == "kamikaze":
+		return Vector2.ZERO
+	var strength: float = clampf(EnemyGun.behavior("rock_avoid"), 0.0, 10.0)
+	if strength <= 0.0:
+		return Vector2.ZERO
+	var margin: float = clampf(EnemyGun.behavior("rock_margin"), 0.0, 1000.0)
+	var heading: Vector2 = velocity.normalized() if velocity.length() > 5.0 else Vector2.ZERO
+	var push := Vector2.ZERO
+	for rock in SpatialGrid.near(get_tree(), &"neutrals", global_position, margin + body_radius + 300.0):
+		if not is_instance_valid(rock) or not rock is NeutralBody or (rock as NeutralBody).kind == "comet":
+			continue
+		var away: Vector2 = global_position - (rock as Node2D).global_position
+		var d: float = away.length()
+		var reach: float = (rock as NeutralBody).radius() + body_radius + margin
+		if d < 0.01 or d > reach:
+			continue
+		var dir_away: Vector2 = away / d
+		if heading != Vector2.ZERO and heading.dot(-dir_away) < 0.0:
+			continue  # de rots ligt achter de unit
+		# Opzij (de kant waar de unit al heen staat) plus een beetje weg.
+		var side: Vector2 = dir_away.orthogonal()
+		if heading != Vector2.ZERO and side.dot(heading) < 0.0:
+			side = -side
+		push += (dir_away * 0.6 + side * 0.4) * (1.0 - d / reach)
+	return push.limit_length(1.0) * strength
 
 
 ## Mijnen ontwijken (Daan, 6 dec (11)): vijanden weten dat een mijn pijn doet. Binnen de afstand waarop
