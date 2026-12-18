@@ -282,6 +282,7 @@ func add_weapon(weapon_id: String) -> int:
 			weapon_slots[slot] = weapon_id
 			weapon_selected = slot
 			weapons_changed.emit()
+			Achievements.on_weapons_changed()
 			return slot
 	return -1
 
@@ -375,6 +376,8 @@ func level_up_weapon(weapon_id: String) -> bool:
 		table = {}
 		extra[LEVEL_KEY] = table
 	table[weapon_id] = now + 1
+	if now + 1 >= top:
+		Achievements.unlock("weapon_max")
 	return true
 
 

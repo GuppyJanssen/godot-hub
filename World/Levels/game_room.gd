@@ -71,6 +71,7 @@ func _ready() -> void:
 	_apply_room_size()
 	var active_layer = LevelManager.current_layer
 	my_layer = active_layer
+	Achievements.on_room_entered(my_layer)  # ronde 37
 	my_room = LevelManager.current_room_index
 	var max_layer_index = LevelManager.LAYER_WIDTHS.size() - 1
 	
@@ -328,6 +329,8 @@ func _process(_delta: float) -> void:
 	_check_software_transitions()
 
 
+var _clear_noted: bool = false
+
 func _check_barriers() -> void:
 	var current_layer = LevelManager.current_layer
 	var max_layer_index = LevelManager.LAYER_WIDTHS.size() - 1
@@ -342,6 +345,9 @@ func _check_barriers() -> void:
 	_had_enemies = 1 if enemies_alive else 0
 	# Ronde 37 (Daan): de HUD toont bij de locatie of de kamer vrij is (RoomClearMark).
 	RoomClearMark.room_clear = not enemies_alive
+	if _had_enemies == 0 and _clear_noted == false and not LevelManager.in_test_room:
+		_clear_noted = true
+		Achievements.on_room_cleared()
 	
 	if LevelManager.in_test_room:
 		# Testkamer: boven open (terug naar de zuidpool), de rest dicht. Onder de testkamer ligt de

@@ -40,6 +40,8 @@ class_name MetaProgress
 @export var start_text_seen: bool = false
 ## Planeten waarvan de tekst al eens is doorgeklikt (Daan, 6 dec): "shop", "boss". Alleen de eerste keer.
 @export var planet_texts_seen: Array = []
+## Behaalde achievements (ronde 37, Achievements): lijst met id's.
+@export var achievements: Array = []
 ## Loadout: de vier wapenvakken voor de volgende run (boven, rechts, onder, links; "" = leeg).
 ## Alleen gebruikt bij meer dan 4 vrijgespeelde wapens; zie WeaponUnlocks.start_slots.
 @export var loadout: Array = ["weapon_pistol", "", "", ""]

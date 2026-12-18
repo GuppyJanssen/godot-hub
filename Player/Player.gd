@@ -1154,6 +1154,8 @@ func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2
 	var incoming_damage: int = maxi(0, roundi(amount))
 	if incoming_damage == 0:
 		return false
+	if LevelManager.current_layer == LevelManager.LAYER_WIDTHS.size() - 1:
+		RunState.extra["boss_room_hp_lost"] = true  # ronde 37: achievement "Onaantastbaar"
 	# Zware treffer (schild meegeteld): beeld schudt (GameCamera.shake_for_player_damage).
 	GameCamera.shake_for_player_damage(float(incoming_damage), float(stats.max_health))
 
@@ -1250,6 +1252,7 @@ func win_run() -> void:
 func complete_win() -> void:
 	if _dead:
 		return
+	Achievements.on_boss_won(BossOrder.final_boss())
 	_dead = true  # niets meer raken of geraakt worden
 	# Credits (ronde 34): na eindbaas 4 helemaal, anders kort ("De wereld groeit...").
 	Game.set_meta("credits_full", BossOrder.is_last(BossOrder.final_boss()))

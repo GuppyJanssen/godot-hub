@@ -41,6 +41,7 @@ func _process(delta: float) -> void:
 
 func _hatch() -> void:
 	RunState.mark_dead(ring, room, name)
+	RunState.extra["egg_hatched"] = true  # achievement "Op eieren lopen"
 	Sfx.play("egg_hatch", global_position)
 	QueenBrain.spawn_alien(get_parent(), position, name + "_alien")
 	queue_free()

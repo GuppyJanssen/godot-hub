@@ -105,6 +105,7 @@ func _ready() -> void:
 	_add_background_dim()
 	_replace_popup()
 	_build_loadout_panel()
+	_build_achievements_button()
 	_build_tree()
 	update_skill_tree_visuals()
 	SkillTreeTutorial.show_once(self)
@@ -1261,6 +1262,14 @@ func _pad_camera(delta: float) -> void:
 const LOADOUT_ARROWS: Array[String] = ["▲", "▶", "▼", "◀"]
 var _loadout_panel: PanelContainer = null
 var _loadout_buttons: Array[Button] = []
+
+
+## Ronde 37: knop met de lijst achievements (AchievementsPanel), in dezelfde HUD-laag als het loadout.
+func _build_achievements_button() -> void:
+	var holder: Node = skill_popup.get_parent() if is_instance_valid(skill_popup) else self
+	var panel := AchievementsPanel.new()
+	panel.name = "AchievementsPanel"
+	holder.add_child(panel)
 
 
 func _build_loadout_panel() -> void:

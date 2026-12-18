@@ -169,6 +169,10 @@ func get_loaded_meta_progress() -> MetaProgress:
 		if planet is String and (StartMessage.PLANET_COLUMNS.has(planet) or planet == SkillTreeTutorial.SEEN_KEY) \
 				and not meta_res.planet_texts_seen.has(planet):
 			meta_res.planet_texts_seen.append(planet)
+	# Achievements (ronde 37): alleen korte teksten, hooguit 200 (een aangepaste save kan niets geks doen).
+	for id in array_or_empty(save_dict.get("achievements")):
+		if id is String and id.length() <= 64 and meta_res.achievements.size() < 200 and not meta_res.achievements.has(id):
+			meta_res.achievements.append(id)
 	# Moeilijkheid (Daan, 5 dec): gekozen bij een nieuw spel, daarna vast. Oude saves: Normal.
 	meta_res.difficulty = clampi(_safe_int(save_dict.get("difficulty", 1)), 0, 2)
 	meta_res.character = str(save_dict.get("character", "")).left(64)
@@ -202,6 +206,7 @@ func save_meta_progress(meta_resource: MetaProgress) -> void:
 		"skill_info_expanded": meta_resource.skill_info_expanded,
 		"start_text_seen": meta_resource.start_text_seen,
 		"planet_texts_seen": meta_resource.planet_texts_seen,
+		"achievements": meta_resource.achievements,
 		"loadout": meta_resource.loadout,
 		"difficulty": clampi(meta_resource.difficulty, 0, 2),
 		"character": meta_resource.character.left(64),

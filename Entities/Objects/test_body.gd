@@ -2123,6 +2123,8 @@ func _raise_alarm() -> void:
 	if faction == "":
 		return
 	if not passive:
+		Achievements.on_spotted()  # ronde 37: achievement "Schim"
+	if not passive:
 		Sfx.play("scout_alarm", global_position)  # max 1x per 0,5 s (gap), ook als er meer tegelijk alarm slaan
 	# Onthouden voor deze kamer, ook voor vijanden die de fabriek hierna nog maakt.
 	RunState.set_room_change(LevelManager.current_layer, LevelManager.current_room_index, "alarm_" + faction, true)
@@ -2407,6 +2409,10 @@ func _deferred_death(hit_dir: Vector2) -> void:
 	
 	# Onthoud in RunState dat deze vijand dood is. RunState bewaart dat voor de hele run.
 	RunState.mark_dead(LevelManager.current_layer, LevelManager.current_room_index, name)
+	if name == QueenRoom.QUEEN_NAME and not has_meta("final_boss"):
+		Achievements.unlock("queen_slayer")  # mini-baas; als eindbaas telt Player.complete_win
+		if not RunState.extra.get("egg_hatched", false):
+			Achievements.unlock("egg_free")
 	# Eindbaas (alien-koningin in de boss room, BossOrder): verslaan = run gewonnen.
 	if has_meta("final_boss"):
 		Discovery.note("boss", QueenRoom.ID)
