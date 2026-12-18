@@ -118,6 +118,19 @@ static func behavior(key: String) -> float:
 
 ## Ronde 37 (Maik): units met een wapen komen tot dit deel van hun wapenbereik (0.9 = 90%), zodat je
 ## hun schoten niet net aan de rand ontwijkt.
+## Ronde 38: een toren (TowerTurret) markeert de speler voor zijn factie, net als een scout die je ziet.
+static var _tower_marks: Dictionary = {}
+
+static func mark(faction: String) -> void:
+	_tower_marks[faction] = Time.get_ticks_msec()
+
+
+static func tower_marked(faction: String) -> bool:
+	if not _tower_marks.has(faction):
+		return false
+	return Time.get_ticks_msec() - int(_tower_marks[faction]) <= clampf(behavior("mark_forget"), 0.5, 60.0) * 1000.0
+
+
 static func approach_share() -> float:
 	return clampf(behavior("approach_share"), 0.3, 1.0)
 

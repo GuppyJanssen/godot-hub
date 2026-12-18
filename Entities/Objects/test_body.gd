@@ -435,6 +435,8 @@ static var _marks: Dictionary = {}
 
 
 static func is_marked(for_faction: String) -> bool:
+	if EnemyGun.tower_marked(for_faction):
+		return true  # ronde 38: een Vanguard-toren ziet je
 	if not _marks.has(for_faction):
 		return false
 	var forget_ms: float = clampf(EnemyGun.behavior("mark_forget"), 0.5, 60.0) * 1000.0

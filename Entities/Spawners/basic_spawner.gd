@@ -87,6 +87,7 @@ func _ready() -> void:
 	(func() -> void: DropShadow.attach(self, 0.4)).call_deferred()
 	# 1. DOELWIT REGISTRATIE
 	add_to_group("targets")
+	_add_turret.call_deferred()  # ronde 38: toren met draaiende loop
 	if not passive:
 		add_to_group("saveable")  # deze fabriek wil onthouden worden (zie game_room.gd)
 		add_to_group("factories")  # game_room.gd telt hiermee welke fabrieken de uitgang dicht houden
@@ -674,6 +675,21 @@ const WATCH_SECONDS := 0.5
 const DEFAULT_TWIN_CHANCE := 0.015
 var _watch_left: float = 0.0
 var _tower_alarmed: bool = false
+var _turret: TowerTurret = null
+
+
+## Ronde 38: torens krijgen een draaiende loop (TowerTurret). Aangeroepen vanuit _ready.
+func _add_turret() -> void:
+	if building_type != "tower" or passive or _turret != null:
+		return
+	_turret = TowerTurret.new()
+	_turret.name = "Turret"
+	_turret.tower = self
+	var r: float = 40.0
+	if is_instance_valid(sprite) and sprite.texture != null:
+		r = sprite.texture.get_size().x * absf(sprite.global_scale.x) * 0.5
+	_turret.radius = maxf(10.0, r)
+	add_child(_turret)
 
 
 func _watch(delta: float) -> void:
@@ -685,9 +701,11 @@ func _watch(delta: float) -> void:
 	if radius <= 0.0 or faction == "":
 		return
 	var player: Node2D = Game.active_player
+	var aim: Node2D = null
 	if is_instance_valid(player) and not Game.debug_is_invincible \
 			and not (player.has_method("is_hidden_from") and player.is_hidden_from(global_position)) \
 			and global_position.distance_to(player.global_position) <= radius and _sees(player.global_position):
+		aim = player
 		if not _tower_alarmed:
 			_tower_alarmed = true
 			Sfx.play("scout_alarm", global_position)
@@ -697,6 +715,11 @@ func _watch(delta: float) -> void:
 	var rival: Node2D = TargetPicker.pick(self, faction, "", radius)
 	if rival != null and _sees(rival.global_position):
 		_tell_faction(rival, false)
+		if aim == null:
+			aim = rival
+	# Ronde 38: de loop van de toren draait naar dit doel en schiet (of markeert).
+	if _turret != null:
+		_turret.aim_at(aim)
 
 
 ## Het gebouw wordt door de speler geraakt: één keer alarm voor de factie in deze kamer (zelfde
