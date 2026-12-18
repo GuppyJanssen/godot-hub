@@ -8,8 +8,9 @@ static func spawn(parent: Node, at: Vector2, message: String) -> void:
 		return
 	var note := FloatNote.new()
 	note.text = message
+	var local: Vector2 = (parent as Node2D).to_local(at) if parent is Node2D else at
+	note.position = local + Vector2(-150, -60)  # vóór add_child, zodat de tween vanaf de goede plek start
 	parent.add_child(note)
-	note.global_position = at + Vector2(-150, -60)
 
 
 func _ready() -> void:
