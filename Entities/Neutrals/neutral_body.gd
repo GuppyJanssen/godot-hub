@@ -181,6 +181,7 @@ func _ready() -> void:
 	var shape := CollisionShape2D.new()
 	shape.shape = circle
 	add_child(shape)
+	_build_art()
 	_build_outline()
 	_cohesion_left = randf() * COHESION_INTERVAL
 	z_index = -5
@@ -234,7 +235,14 @@ func _physics_process(delta: float) -> void:
 		modulate = Color(2.5, 2.5, 2.5) if _flash > 0.0 else Color.WHITE
 	if _spin != 0.0:
 		_angle = wrapf(_angle + _spin * delta, -PI, PI)
-		queue_redraw()
+		if _art != null:
+			# Ronde 40 (prestaties): de plaatjes draaien als node; niet opnieuw tekenen.
+			_art.rotation = _angle
+			_shadow_art.rotation = _angle
+		else:
+			queue_redraw()
+	if _art != null:
+		_update_shadow(delta)
 	if kind == "comet":
 		_trail.append(global_position)
 		if _trail.size() > TRAIL_POINTS:
@@ -736,7 +744,7 @@ func _build_outline() -> void:
 	for i in points:
 		var r: float = radius() * rng.randf_range(0.78, 1.08)
 		_outline.append(Vector2.RIGHT.rotated(TAU * i / points) * r)
-	queue_redraw()
+	_redraw_art()
 
 
 ## Wrakstuk: een onregelmatige scherf binnen het stuk van het plaatje (geen nette rechthoek).
@@ -782,63 +790,124 @@ func _draw_tail() -> void:
 
 
 func _draw() -> void:
+	if kind != "comet":
+		return  # ronde 40: stenen en wrakstukken tekenen in _art / _shadow_art (zie _build_art)
+	if _outline.size() < 3:
+		return
+	_draw_tail()
+	if _draw_comet_sprite():
+		return
+	if _sprite != null:
+		var k: float = radius() * 2.0 / maxf(1.0, maxf(_sprite_used.size.x, _sprite_used.size.y))
+		draw_set_transform(Vector2.ZERO, _angle, Vector2(k, k))
+		draw_texture(_sprite, -(_sprite_used.position + _sprite_used.size * 0.5), COMET_TINT)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	draw_colored_polygon(_outline, Color(0.78, 0.88, 0.95))
+	draw_polyline(_outline + PackedVector2Array([_outline[0]]), Color(0.45, 0.6, 0.75), 2.0)
+
+
+# --- TEKENEN ALS NODES (ronde 40, haperingen Maik) ---
+# Elke draaiende steen en elk wrakstuk tekende zichzelf elke frame opnieuw (een wrakstuk zelfs 10 keer:
+# 8 keer de rode rand, schaduw en het stuk zelf). Nu tekent elk ding zich één keer op twee kind-nodes:
+# _art (het ding) en _shadow_art (de schaduw, zwart; hoe donker = modulate). Draaien = rotation van die
+# nodes, de schaduwplek = position van _shadow_art (in wereldrichting, dus niet mee met de draaiing).
+# Opnieuw tekenen alleen als de vorm verandert (_redraw_art). Kometen houden de oude manier (staart).
+var _art: Node2D = null
+var _shadow_art: Node2D = null
+var _shadow_left: float = 0.0
+const SHADOW_CHECK := 0.25
+
+func _build_art() -> void:
+	if kind == "comet" or _art != null:
+		return
+	_shadow_art = Node2D.new()
+	_shadow_art.name = "ShadowArt"
+	_shadow_art.visible = false
+	_shadow_art.draw.connect(_draw_art.bind(true))
+	add_child(_shadow_art)
+	_art = Node2D.new()
+	_art.name = "Art"
+	_art.draw.connect(_draw_art.bind(false))
+	add_child(_art)
+	_art.rotation = _angle
+	_shadow_art.rotation = _angle
+	_shadow_left = 0.0
+
+
+func _redraw_art() -> void:
+	if _art == null:
+		queue_redraw()
+		return
+	_art.rotation = _angle
+	_shadow_art.rotation = _angle
+	_art.queue_redraw()
+	_shadow_art.queue_redraw()
+
+
+## Schaduw: plek en donkerte maar 4x per seconde bijwerken (een steen beweegt langzaam).
+func _update_shadow(delta: float) -> void:
+	_shadow_left -= delta
+	if _shadow_left > 0.0:
+		return
+	_shadow_left = SHADOW_CHECK
+	var offset: Vector2 = _shadow_offset()
+	_shadow_art.visible = offset != Vector2.ZERO
+	if _shadow_art.visible:
+		_shadow_art.position = offset
+		_shadow_art.modulate = _shadow_color()
+
+
+## Tekent het ding (of de schaduw, in zwart) zonder draaiing: die doet de node.
+func _draw_art(shadow: bool) -> void:
+	var ci: Node2D = _shadow_art if shadow else _art
+	if ci == null:
+		return
 	if kind == "wreck":
-		_draw_wreck()
+		_draw_wreck_on(ci, shadow)
 		return
 	if _outline.size() < 3:
 		return
-	if kind == "comet":
-		_draw_tail()
-		if _draw_comet_sprite():
-			return
 	if _sprite != null:
 		# Het zichtbare deel van het plaatje precies zo groot als de botsing (doorsnede = 2 x straal).
 		var k: float = radius() * 2.0 / maxf(1.0, maxf(_sprite_used.size.x, _sprite_used.size.y))
-		draw_set_transform(Vector2.ZERO, _angle, Vector2(k, k))
-		var offset: Vector2 = -(_sprite_used.position + _sprite_used.size * 0.5)
-		# Uitgerekende schaduw (zelfde instellingen als DropShadow), vóór de steen zelf.
-		var shadow: Vector2 = _shadow_offset()
-		if shadow != Vector2.ZERO:
-			draw_set_transform(shadow, _angle, Vector2(k, k))
-			draw_texture(_sprite, offset, _shadow_color())
-			draw_set_transform(Vector2.ZERO, _angle, Vector2(k, k))
-		draw_texture(_sprite, offset, COMET_TINT if kind == "comet" else Color.WHITE)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
+		ci.draw_texture(_sprite, -(_sprite_used.position + _sprite_used.size * 0.5), Color(0, 0, 0.02, 1) if shadow else Color.WHITE)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
-	if kind == "comet":
-		draw_colored_polygon(_outline, Color(0.78, 0.88, 0.95))
-		draw_polyline(_outline + PackedVector2Array([_outline[0]]), Color(0.45, 0.6, 0.75), 2.0)
-	else:
-		draw_colored_polygon(_outline, Color(0.36, 0.34, 0.33))
-		draw_polyline(_outline + PackedVector2Array([_outline[0]]), Color(0.2, 0.19, 0.18), 2.0)
+	if shadow:
+		ci.draw_colored_polygon(_outline, Color(0, 0, 0.02, 1))
+		return
+	ci.draw_colored_polygon(_outline, Color(0.36, 0.34, 0.33))
+	ci.draw_polyline(_outline + PackedVector2Array([_outline[0]]), Color(0.2, 0.19, 0.18), 2.0)
 
 
-func _draw_wreck() -> void:
+## Ronde 40: wrakstuk getekend op _art (of _shadow_art in zwart), één keer; draaien doet de node.
+func _draw_wreck_on(ci: Node2D, shadow: bool) -> void:
 	if _wreck_texture == null or _wreck_shape.size() < 3:
 		if _outline.size() >= 3:
-			draw_colored_polygon(_outline, Color(0.4, 0.42, 0.45))
+			ci.draw_colored_polygon(_outline, Color(0, 0, 0.02, 1) if shadow else Color(0.4, 0.42, 0.45))
 		return
 	var colors := PackedColorArray()
 	colors.resize(_wreck_shape.size())
-	var shadow: Vector2 = _shadow_offset()
-	if shadow != Vector2.ZERO:
-		draw_set_transform(shadow, _angle, Vector2(wreck_scale, wreck_scale))
-		colors.fill(_shadow_color())
-		draw_polygon(_wreck_shape, colors, _wreck_uvs, _wreck_texture)
-	# Rode rand (Daan, 6 dec): meteen duidelijk dat het een wrakstuk is en geen loot. Tweede versie:
-	# de rand volgt de pixels van het plaatje zelf (en niet de hoekige scherf-vorm, die ook over lege
-	# stukken liep). Het stuk wordt eerst 8 keer een beetje verschoven in fel rood getekend, daarna het
-	# stuk zelf eroverheen: wat rood uitsteekt is de rand. Alleen uiterlijk (WRECK_OUTLINE_*).
+	if shadow:
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2(wreck_scale, wreck_scale))
+		colors.fill(Color(0, 0, 0.02, 1))
+		ci.draw_polygon(_wreck_shape, colors, _wreck_uvs, _wreck_texture)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	# Rode rand (Daan, 6 dec): het stuk eerst 8 keer een beetje verschoven in fel rood, daarna het stuk
+	# zelf eroverheen: wat rood uitsteekt is de rand. Alleen uiterlijk (WRECK_OUTLINE_*).
 	var step: float = WRECK_OUTLINE_WIDTH / maxf(wreck_scale, 0.01)
 	colors.fill(WRECK_OUTLINE_GLOW)
 	for i in 8:
 		var offset: Vector2 = Vector2.from_angle(TAU * i / 8.0) * step
-		draw_set_transform(offset.rotated(_angle) * wreck_scale, _angle, Vector2(wreck_scale, wreck_scale))
-		draw_polygon(_wreck_shape, colors, _wreck_uvs, _wreck_texture)
-	draw_set_transform(Vector2.ZERO, _angle, Vector2(wreck_scale, wreck_scale))
+		ci.draw_set_transform(offset * wreck_scale, 0.0, Vector2(wreck_scale, wreck_scale))
+		ci.draw_polygon(_wreck_shape, colors, _wreck_uvs, _wreck_texture)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2(wreck_scale, wreck_scale))
 	colors.fill(wreck_tint)
-	draw_polygon(_wreck_shape, colors, _wreck_uvs, _wreck_texture)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	ci.draw_polygon(_wreck_shape, colors, _wreck_uvs, _wreck_texture)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Schaduw van stenen en wrakstukken: ze zweven laag (hoogte 0,6). Komeet: geen (hij gloeit).

@@ -1604,24 +1604,35 @@ func _wreck_is_quiet(wreck: Node2D) -> bool:
 ## zoeken), scavenge_dps (schade per seconde aan het wrak). Zoeken elke SIGHT_CHECK_SECONDS (prestaties).
 var _wreck: Node2D = null
 var _wreck_check_left: float = 0.0
+## Ronde 40: hooguit zoveel dichtstbijzijnde wrakken controleren op rust (layout/prestaties, geen spelwaarde).
+const WRECK_CHECKS := 4
 
 func _scavenge(delta: float) -> bool:
 	_wreck_check_left -= delta
-	if _wreck_check_left <= 0.0 or not is_instance_valid(_wreck):
-		_wreck_check_left = SIGHT_CHECK_SECONDS * 3.0
+	# Ronde 40 (haperingen Maik): alleen zoeken als de klok om is. Vroeger zocht een alien ZONDER wrak elke
+	# frame opnieuw (de klok werd dan overgeslagen), en keek hij bij elk wrak of het rustig was. Nu: de
+	# wrakken op afstand sorteren en alleen de dichtstbijzijnde controleren tot er een rustig is.
+	if _wreck_check_left <= 0.0 or (_wreck != null and not is_instance_valid(_wreck)):
+		_wreck_check_left = SIGHT_CHECK_SECONDS * 3.0 * randf_range(0.8, 1.2)  # gespreid over de frames
 		# Begint er bij ons wrak een gevecht: schrikken en weg (terug na scare_calm seconden rust).
 		if is_instance_valid(_wreck) and not _wreck_is_quiet(_wreck):
 			_scare(_wreck.global_position)
 			_wreck = null
 			return false
 		_wreck = null
-		var best: float = clampf(EnemyGun.behavior("scavenge_radius"), 0.0, 10000.0)
-		for node in get_tree().get_nodes_in_group("neutrals"):
-			if is_instance_valid(node) and node is NeutralBody and (node as NeutralBody).kind == "wreck":
-				var d: float = global_position.distance_to((node as Node2D).global_position)
-				if d < best and _wreck_is_quiet(node):
-					best = d
-					_wreck = node
+		var reach: float = clampf(EnemyGun.behavior("scavenge_radius"), 0.0, 10000.0)
+		var found: Array = []
+		for node in SpatialGrid.near(get_tree(), &"neutrals", global_position, reach):
+			if is_instance_valid(node) and node is NeutralBody and (node as NeutralBody).kind == "wreck" \
+					and not node.is_queued_for_deletion():
+				var d: float = global_position.distance_squared_to((node as Node2D).global_position)
+				if d < reach * reach:
+					found.append([d, node])
+		found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+		for i in mini(found.size(), WRECK_CHECKS):
+			if _wreck_is_quiet(found[i][1]):
+				_wreck = found[i][1]
+				break
 	if not is_instance_valid(_wreck):
 		return _eat_rock(delta)
 	var to_wreck: Vector2 = _wreck.global_position - global_position
