@@ -340,6 +340,8 @@ func _check_barriers() -> void:
 		Sfx.play_ui("room_cleared")
 		FloorManager.on_room_cleared()
 	_had_enemies = 1 if enemies_alive else 0
+	# Ronde 37 (Daan): de HUD toont bij de locatie of de kamer vrij is (RoomClearMark).
+	RoomClearMark.room_clear = not enemies_alive
 	
 	if LevelManager.in_test_room:
 		# Testkamer: boven open (terug naar de zuidpool), de rest dicht. Onder de testkamer ligt de

@@ -63,6 +63,12 @@ func _ready() -> void:
 	alarm_bar.follow = location_label
 	add_child(alarm_bar)
 
+	# Ronde 37 (Daan): icoontje bij de locatie bovenin: is deze kamer al vrij van vijanden?
+	var clear_mark := RoomClearMark.new()
+	clear_mark.name = "RoomClearMark"
+	clear_mark.follow = location_label
+	add_child(clear_mark)
+
 	_build_ammo_row()
 	_build_resource_rows()
 	_vault_timer = 0.0
