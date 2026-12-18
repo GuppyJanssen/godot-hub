@@ -1226,7 +1226,18 @@ func _on_back_to_main_menu_pressed() -> void:
 
 
 func _pad_camera(delta: float) -> void:
-	if not is_instance_valid(tree_camera) or not InputDevice.using_pad():
+	if not is_instance_valid(tree_camera):
+		return
+	# Ronde 37 (Daan): de boom verschuiven met WASD (en de pijltjes), net als slepen met rechts.
+	# Niet zolang een tekstvak of keuzevenster de toetsen nodig heeft (dan heeft iets de focus).
+	var focus: Control = get_viewport().gui_get_focus_owner()
+	if not (focus is LineEdit or focus is TextEdit) and get_node_or_null("SkillTreeTutorial") == null:
+		var keys := Vector2(
+			float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
+			float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
+		if keys != Vector2.ZERO:
+			tree_camera.global_position += keys.normalized() * PAD_PAN_SPEED * delta / tree_camera.zoom.x
+	if not InputDevice.using_pad():
 		return
 	var zoom_in: float = Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT)
 	var zoom_out: float = Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT)
@@ -1306,9 +1317,9 @@ func _on_loadout_input(event: InputEvent, slot: int, button: Button) -> void:
 func _refresh_loadout() -> void:
 	if _loadout_panel == null:
 		return
-	_loadout_panel.visible = WeaponUnlocks.needs_choice(current_meta)
-	if not _loadout_panel.visible:
-		return
+	# Ronde 37 (Daan: "ik kan het loadout-schermpje niet meer zien"): altijd tonen. Met vier of minder
+	# wapens staan ze er vanzelf in; klikken doet dan niets nieuws, maar je ziet wat je meeneemt.
+	_loadout_panel.visible = true
 	var slots: Array = WeaponUnlocks.start_slots(current_meta)
 	for slot in _loadout_buttons.size():
 		var weapon_id: String = str(slots[slot])

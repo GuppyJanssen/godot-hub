@@ -24,6 +24,7 @@ var _pages: PackedStringArray = []
 var _page: int = 0
 var _label: Label = null
 var _button: Button = null
+var _never: CheckBox = null
 
 
 ## Laat de uitleg zien als dat in deze save nog niet gebeurd is.
@@ -70,6 +71,13 @@ func _ready() -> void:
 	_label.custom_minimum_size = Vector2(640, 0)
 	_label.add_theme_font_size_override("font_size", GameSettings.font_px(22))
 	box.add_child(_label)
+	# Ronde 37 (Daan en Maik): vinkje om de uitleg niet meer te tonen (staat standaard aan).
+	_never = CheckBox.new()
+	_never.text = tr("Niet meer tonen")
+	_never.button_pressed = true
+	_never.focus_mode = Control.FOCUS_ALL
+	_never.add_theme_font_size_override("font_size", GameSettings.font_px(18))
+	box.add_child(_never)
 	_button = Button.new()
 	_button.focus_mode = Control.FOCUS_ALL
 	_button.pressed.connect(_next)
@@ -89,11 +97,19 @@ func _next() -> void:
 	if _page < _pages.size() - 1:
 		_show(_page + 1)
 		return
-	var meta: MetaProgress = StartMessage._load_meta()
-	if not meta.planet_texts_seen.has(SEEN_KEY):
-		meta.planet_texts_seen.append(SEEN_KEY)
-		var save_system = load("res://Systems/SaveSystem.gd").new()
-		save_system.save_meta_progress(meta)
+	if _never == null or _never.button_pressed:
+		var meta: MetaProgress = StartMessage._load_meta()
+		if not meta.planet_texts_seen.has(SEEN_KEY):
+			meta.planet_texts_seen.append(SEEN_KEY)
+			var save_system = load("res://Systems/SaveSystem.gd").new()
+			save_system.save_meta_progress(meta)
+		# Ronde 37 (de echte oorzaak van "komt elke keer terug"): de skill tree heeft zijn eigen kopie van
+		# de save (current_meta) en schreef die bij de eerste aankoop terug, zonder deze sleutel. Dus ook
+		# daar bijschrijven.
+		var host: Node = get_parent()
+		if host != null and "current_meta" in host and host.current_meta is MetaProgress \
+				and not host.current_meta.planet_texts_seen.has(SEEN_KEY):
+			host.current_meta.planet_texts_seen.append(SEEN_KEY)
 	queue_free()
 
 
@@ -103,6 +119,8 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton):
 		return
 	if event is InputEventMouseButton and _button != null and _button.get_global_rect().has_point(event.position):
+		return
+	if event is InputEventMouseButton and _never != null and _never.get_global_rect().has_point(event.position):
 		return
 	if event.is_pressed() and not event.is_echo() and event.is_action("ui_accept"):
 		_next()
