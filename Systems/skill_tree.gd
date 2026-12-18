@@ -218,7 +218,17 @@ func update_skill_tree_visuals() -> void:
 		# met punten (en het midden). Een skill die je ooit kocht maar die door verval buiten je zicht
 		# valt, wordt weer een donker vakje met "?" tot je hem weer kunt zien.
 		var in_view: bool = in_view_of.has(skill_id)
-		_in_view[skill_id] = in_view
+		# Ronde 38 (Daan en Maik): een skill die je al eens vrijspeelde, springt niet meer op slot als de
+		# skill ervoor terugloopt naar 0. Easy/Normal: je onthoudt hem (zichtbaar en vrij). Hard: hij blijft
+		# vrij, maar je vergeet wat het was (vakje met "?", wel te kopen).
+		var remembered: bool = not is_root and (current_meta.unlocked_skills.has(skill_id) or _is_discovered(skill_id))
+		var forgotten: bool = false
+		if remembered and not in_view:
+			if current_meta.difficulty >= 2:
+				forgotten = true
+			else:
+				in_view = true
+		_in_view[skill_id] = in_view or forgotten
 		var discovered: bool = (is_root or _is_discovered(skill_id)) and in_view
 		# Eén stap voorbij je zicht (Daan, 6 dec (11)): kinderen van een skill die je ziet staan er als
 		# donker vakje met "?", zodat je ziet dat een tak verder gaat. Wat erachter zit blijft geheim.
@@ -226,10 +236,10 @@ func update_skill_tree_visuals() -> void:
 		# Fog of war (Daan, 12 dec): rond ontdekte skills (en wat je nu ziet) is de mist weg; daar zie je
 		# ook onbekende skills als donker vakje. Gaat de boom op de schop (Chaos), dan schuift de mist mee,
 		# want hij hangt aan de skills zelf, niet aan een plek.
-		var visible_now: bool = in_view or hint_ahead or on_path.has(skill_id) or fog_clear.has(skill_id)
+		var visible_now: bool = in_view or forgotten or hint_ahead or on_path.has(skill_id) or fog_clear.has(skill_id)
 		# Daan (7 dec (19)): kopen en vrijspelen kan als je de skill ziet en de skill ervoor vrijgespeeld
 		# is; punten in de skill ervoor zijn niet meer nodig. Deuren en tegenpolen blijven gelden.
-		var reachable: bool = in_view and _parent_unlocked(skill_id) and _door_open(skill_id) \
+		var reachable: bool = (in_view or forgotten) and _parent_unlocked(skill_id) and _door_open(skill_id) \
 				and _exclusive_rival(skill_id) == ""
 		var buyable: bool = reachable and _is_unlocked(skill_id)
 		node.visible = visible_now
