@@ -101,7 +101,7 @@ void fragment() {
 	//    Wit gat: andersom, de slierten lopen naar buiten.
 	float dir_sign = white_hole ? -1.0 : 1.0;
 	float spiral = sin(atan(p.y, p.x) * 3.0 + log(max(r, 0.001)) * 6.0 + dir_sign * TIME * swirl_speed);
-	float swirl = smoothstep(0.75, 1.0, spiral) * smoothstep(2.0, 3.5, r) * (1.0 - smoothstep(swirl_reach * 0.6, swirl_reach, r)) * swirl_strength;
+	float swirl = smoothstep(0.75, 1.0, spiral) * smoothstep(2.0, 3.5, r) * (1.0 - smoothstep(swirl_reach * 0.8, swirl_reach, r))  // ronde 38: verder zichtbaar * swirl_strength;
 
 	float glow = lens + photon + disk_i;
 	// Kleurtreden met dithering: pixel-art in plaats van een vloeiende gloed.

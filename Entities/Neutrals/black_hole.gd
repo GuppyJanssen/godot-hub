@@ -41,10 +41,12 @@ const SHADER_PATH := "res://Entities/Neutrals/black_hole.gdshader"
 const VISUAL_REACH := 9.0
 ## Kolk-slierten tot dit deel van de trekafstand zichtbaar (Daan, 7 dec: het gat is sterker, dus de
 ## krachtlijnen moeten al van verder weg te zien zijn). Alleen uiterlijk.
-const VISUAL_PULL_SHARE := 0.85
+## Ronde 38 (Maik): de slierten lopen nu tot de rand van de trekafstand, zodat je het gat eerder ziet.
+const VISUAL_PULL_SHARE := 1.0
 ## Snelheid van de schijf en de kolk-slierten in beeld (alleen uiterlijk).
 const SPIN_SPEED := 1.2
-const SWIRL_SPEED := 4.5
+## Ronde 38 (Daan en Maik): de slierten draaien de andere kant op (nu naar binnen stromend). Alleen uiterlijk.
+const SWIRL_SPEED := -4.5
 
 var size: float = 1.0
 var ghost: bool = false
@@ -129,7 +131,7 @@ func _build_visual() -> void:
 
 ## Hoe ver (in kernstralen) het beeld loopt: minstens VISUAL_REACH, en tot ~85% van de trekafstand.
 func _visual_reach() -> float:
-	return clampf(maxf(VISUAL_REACH, _pull_radius / maxf(1.0, _core) * VISUAL_PULL_SHARE), VISUAL_REACH, 60.0)
+	return clampf(maxf(VISUAL_REACH, _pull_radius / maxf(1.0, _core) * VISUAL_PULL_SHARE), VISUAL_REACH, 80.0)
 
 
 func _physics_process(delta: float) -> void:
