@@ -19,8 +19,8 @@ static var _room_key: String = ""
 static var _used: int = 0
 
 
-static func stat(name: String) -> float:
-	return CombatSkills.stat(name)
+static func stat(key: String) -> float:
+	return CombatSkills.stat(key)
 
 
 static func screen_lights(viewport: Viewport, player: Node2D) -> Array:

@@ -21,6 +21,7 @@ class_name CaveLayout
 ## - free_spots() geeft open plekken (voor eieren en aliens), nest_center() het midden van het nest.
 ## - Placeholder-uiterlijk door de code (donkere rots met lichtere rand). Sprite voor Maik: cave_wall.
 
+@warning_ignore_start("integer_division")  # rooster-rekenwerk: hele vakjes zijn bedoeld
 const WALL_LAYER := 2
 const ROCK := Color(0.22, 0.19, 0.17)
 const EDGE := Color(0.42, 0.36, 0.30)
@@ -162,7 +163,7 @@ func _random_open(rng: RandomNumberGenerator) -> Vector2i:
 
 
 ## Vind alle losse holtes (flood fill) en verbind elke holte met de holte van het nest.
-func _connect_all(rng: RandomNumberGenerator) -> void:
+func _connect_all(_rng: RandomNumberGenerator) -> void:
 	var region := PackedInt32Array()
 	region.resize(_w * _h)
 	region.fill(-1)

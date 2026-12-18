@@ -10,6 +10,7 @@ class_name ZonePath
 ##   allow_cross = 0: alleen een helemaal vrije weg telt.
 ## - Deuren: midden van elke rand (zoals de kamers in game_room). Het rooster is maximaal ~32×18.
 
+@warning_ignore_start("integer_division")  # rooster-rekenwerk: hele vakjes zijn bedoeld
 static func open(zones: Array, allow_cross: float) -> bool:
 	var size: Vector2 = RoomBounds.size()
 	var cell: float = clampf(SpaceZone.setting("path_cell"), 30.0, 200.0)

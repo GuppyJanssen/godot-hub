@@ -26,9 +26,6 @@ const DEFAULTS := {
 	"untouched_boss": ["Onaantastbaar", "Versla een baas zonder levens te verliezen in de boss room."],
 }
 
-static var _shown_this_session: Dictionary = {}
-
-
 static func ids() -> Array:
 	var from_sheet: Array = Ssot.get_ids("achievement")
 	return from_sheet if not from_sheet.is_empty() else DEFAULTS.keys()
