@@ -617,6 +617,13 @@ static func _place_zones(parent: Node, ring: int, room: int, forced: bool = fals
 	var low: int = clampi(roundi(Ssot.get_number(ZONE_ROW, "neutral_count_min", 1.0)), 1, MAX_ZONES)
 	var high: int = clampi(roundi(Ssot.get_number(ZONE_ROW, "neutral_count_max", 1.0)), low, MAX_ZONES)
 	var area: Rect2 = _area().grow(-300.0)
+	# Ronde 37 (Maik): vanaf de onderkant moet je minstens één andere deur halen zonder door een vlek te
+	# vliegen. Heel soms (block_chance) mag het pad kort door een vlek (hooguit short_cross pixels), zodat
+	# je met weinig schade toch verder kunt. Lukt het niet, dan krijgt de laatste vlek een nieuwe plek
+	# (hooguit path_tries keer); daarna valt die vlek weg. Zo voelt het natuurlijk: de vlekken staan nog
+	# willekeurig, alleen nooit als een dichte muur.
+	var allow_cross: float = SpaceZone.setting("short_cross") if rng.randf() < SpaceZone.setting("block_chance") else 0.0
+	var placed: Array = []  # [{kind, pos, radius, waves}]
 	for i in rng.randi_range(low, high):
 		var roll: float = rng.randf() * total
 		var kind: String = "dust"
@@ -632,6 +639,20 @@ static func _place_zones(parent: Node, ring: int, room: int, forced: bool = fals
 		zone.shape_seed = rng.randi()
 		zone.direction = Vector2.from_angle(rng.randf() * TAU)
 		zone.position = Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+		if kind != "wind":
+			var entry := {"pos": zone.position, "radius": SpaceZone.radius_for(zone.size_factor), "waves": BlobShape.make(zone.shape_seed)}
+			var ok: bool = false
+			for attempt in int(SpaceZone.setting("path_tries")):
+				placed.append(entry)
+				if ZonePath.open(placed, allow_cross):
+					ok = true
+					break
+				placed.pop_back()
+				zone.position = Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+				entry["pos"] = zone.position
+			if not ok:
+				zone.free()
+				continue
 		parent.add_child(zone)
 
 

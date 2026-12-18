@@ -27,7 +27,7 @@ const ROW := "neutral_zones"
 const KINDS := ["wind", "dust", "nebula", "radiation", "heat", "cold"]
 const DEFAULTS := {"wind_force": 380.0, "wind_max": 300.0, "wind_width": 520.0, "dust_radius": 600.0, "nebula_radius": 650.0,
 	"nebula_drag": 900.0, "hazard_radius": 520.0, "hazard_dps": 6.0, "dust_reveal": 220.0,
-	"size_min": 0.333, "size_max": 1.0, "shot_reveal": 1.0, "dust_tick": 0.1, "hazard_drag": 300.0}
+	"size_min": 0.333, "size_max": 1.0, "shot_reveal": 1.0, "path_cell": 60.0, "path_tries": 8, "block_chance": 0.05, "short_cross": 140.0, "dust_tick": 0.1, "hazard_drag": 300.0}
 const COLORS := {"dust": Color(0.6, 0.5, 0.4, 0.55), "nebula": Color(0.5, 0.32, 0.72, 0.78),
 	"radiation": Color(0.6, 1.0, 0.3, 0.25), "heat": Color(1.0, 0.45, 0.2, 0.25), "cold": Color(0.4, 0.75, 1.0, 0.25),
 	"wind": Color(1.0, 0.95, 0.7, 0.7)}
@@ -70,9 +70,7 @@ func _ready() -> void:
 		"wind": radius = setting("wind_width") / 2.0
 		_: radius = setting("hazard_radius")
 	if kind != "wind" and size_factor >= 0.0:
-		var lo: float = clampf(setting("size_min"), 0.05, 3.0)
-		var hi: float = clampf(setting("size_max"), lo, 3.0)
-		radius = IonCloud.max_radius() * lerpf(lo, hi, clampf(size_factor, 0.0, 1.0))
+		radius = radius_for(size_factor)
 	_waves = BlobShape.make(shape_seed)
 	if kind != "wind":
 		var path: String = PlaceholderArt.placeholder_path("Neutral", "zone_" + kind)
@@ -85,6 +83,13 @@ func _exit_tree() -> void:
 	for node in _hidden:
 		if is_instance_valid(node):
 			(node as CanvasItem).modulate.a = 1.0
+
+
+## Straal van een vlek bij deze size_factor (ook gebruikt door NeutralPopulator voor de vrije route).
+static func radius_for(factor: float) -> float:
+	var lo: float = clampf(setting("size_min"), 0.05, 3.0)
+	var hi: float = clampf(setting("size_max"), lo, 3.0)
+	return IonCloud.max_radius() * lerpf(lo, hi, clampf(factor, 0.0, 1.0))
 
 
 ## Ligt 'p' in het gebied? Wind: een baan door het midden in de windrichting, over de hele kamer.
