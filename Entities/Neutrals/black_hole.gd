@@ -25,6 +25,15 @@ extends Node2D
 ## - 'ghost' = het zwarte gat van een kamer ernaast: geen beeld en geen schade, alleen een zwakke trek.
 ## - Loot, kogels en asteroïden in het midden zijn meteen weg (zonder loot). Kogels buigen af.
 ## - Prestaties: één lus per frame over de groepen; geen eigen physics-objecten.
+## - Ronde 37 (freeze Maik, ring 3): de groepen komen uit SpatialGrid (gedeeld rooster, niet elk frame
+##   vijf keer get_nodes_in_group). Rond het midden ligt een HORIZON (horizon × kernstraal): alles behalve
+##   de speler en bazen verdwijnt daar meteen (loot, wapen-pickups, kogels, rotsen, vijanden zonder loot).
+##   Loot die gevangen is (vanaf capture_start) botst en smelt niet meer (LootDrop.black_hole_capture):
+##   anders duwen honderd stukjes elkaar weg van het midden en rekent elk stukje tegen alle andere.
+##   Dichter bij het midden trekt hij steeds rechter naar binnen (draaikolk 0 vanaf capture_start) en
+##   remt zijwaartse vaart af (tangent_damp), zodat er bijna niets meer omheen slingert.
+##   Instellingen (special_settings van neutral_black_hole, keuze Claude, nog bekijken):
+##   horizon:1.6 / capture_start:0.55 / tangent_damp:3
 
 const ROW := "neutral_black_hole"
 const SHADER_PATH := "res://Entities/Neutrals/black_hole.gdshader"
@@ -61,6 +70,10 @@ var _core: float = 60.0
 var _core_dps: float = 40.0
 var _swirl: float = 0.8
 var _damage_left: Dictionary = {}
+var _horizon: float = 96.0
+var _capture_start: float = CAPTURE_START
+var _tangent_damp: float = 3.0
+const PULL_GROUPS: Array[StringName] = [&"enemies", &"targets", &"neutrals", &"loot", &"projectiles", &"weapon_pickups"]
 
 
 func setup(new_size: float, is_ghost: bool, factor: float) -> void:
@@ -78,6 +91,9 @@ func _ready() -> void:
 	_swirl = clampf(Ssot.get_number(ROW, "neutral_swirl", 0.8), 0.0, 3.0)
 	_core_boost = clampf(Ssot.get_number(ROW, "neutral_core_boost", DEFAULT_CORE_BOOST), 0.0, 100.0)
 	_capture = clampf(Ssot.get_number(ROW, "neutral_capture", DEFAULT_CAPTURE), 0.0, 50.0)
+	_horizon = _core * RowSettings.number(ROW, "horizon", 1.6, 1.0, 10.0)
+	_capture_start = RowSettings.number(ROW, "capture_start", CAPTURE_START, 0.05, 0.95)
+	_tangent_damp = RowSettings.number(ROW, "tangent_damp", 3.0, 0.0, 50.0)
 	DropShadow.add_dark_zone(self, _core * VISUAL_REACH * 0.5)  # geen schaduwen boven het gat
 	visible = not ghost
 	if not ghost:
@@ -127,10 +143,16 @@ func _physics_process(delta: float) -> void:
 	var player: Node2D = Game.active_player
 	if is_instance_valid(player):
 		_pull(player, delta)
-	for group in ["enemies", "targets", "neutrals", "loot", "projectiles"]:
-		for node in get_tree().get_nodes_in_group(group):
-			if node is Node2D and node != player:
-				_pull(node, delta)
+	var seen: Dictionary = {}
+	for group in PULL_GROUPS:
+		for node in SpatialGrid.near(get_tree(), group, global_position, _pull_radius):
+			if not is_instance_valid(node) or node.is_queued_for_deletion() or not node is Node2D or node == player:
+				continue
+			var id: int = node.get_instance_id()
+			if seen.has(id):
+				continue  # zit in twee groepen (enemies + targets): één keer trekken
+			seen[id] = true
+			_pull(node, delta)
 
 
 func _pull(node: Node2D, delta: float) -> void:
@@ -147,10 +169,17 @@ func _pull(node: Node2D, delta: float) -> void:
 	var inside: bool = dist < _core and not ghost
 	# Draaikolk: naar binnen plus rond (tegen de klok in, zoals de schijf draait). Dichtbij het midden
 	# bijna niet meer rond, alleen naar binnen: zo slinger je er niet meer vanzelf omheen en eruit.
-	var swirl: float = _swirl * pow(1.0 - closeness, 2.0)
+	# Ronde 37: vanaf capture_start helemaal geen draaikolk meer, alleen recht naar binnen.
+	var swirl: float = _swirl * pow(clampf(1.0 - closeness / _capture_start, 0.0, 1.0), 2.0)
 	var push: Vector2 = (dir + dir.orthogonal() * swirl) * accel * delta
-	if inside and (node.is_in_group("projectiles") or node.is_in_group("loot")):
-		node.queue_free()  # in het putje: weg
+	var captured: bool = closeness > _capture_start and not ghost
+	# Horizon (ronde 37, Maik): alles behalve de speler en bazen verdwijnt hier al, niet pas in het midden.
+	if not ghost and dist < _horizon and _swallow(node):
+		return
+	if captured and node.is_in_group("loot") and node.has_method("black_hole_capture"):
+		node.black_hole_capture()
+	if node.is_in_group("weapon_pickups"):
+		_drift(node, push, dir, captured, delta)  # pickups hebben geen eigen beweging
 		return
 	if node.is_in_group("projectiles"):
 		# Kogels buigen af: draaien naar het gat, sterker als ze dichterbij en trager zijn.
@@ -160,6 +189,8 @@ func _pull(node: Node2D, delta: float) -> void:
 	if node.is_in_group("loot"):
 		if node.has_method("external_push"):
 			node.external_push(push)
+		if captured and "velocity" in node:
+			node.velocity = _damp_sideways(node.velocity, dir, closeness, delta)
 		return
 	if node is NeutralBody:
 		if node.kind == "comet":
@@ -168,6 +199,8 @@ func _pull(node: Node2D, delta: float) -> void:
 			node.swallow()  # asteroïde in het putje: weg, zonder loot
 			return
 		node.velocity += push
+		if captured:
+			node.velocity = _damp_sideways(node.velocity, dir, closeness, delta)
 	elif node.has_method("external_push"):
 		# De speler: een duw die blijft hangen bovenop de besturing. Zwaartekracht-immuniteit (7 dec,
 		# CombatSkills.gravity_factor) maakt de duw kleiner, op level 100 helemaal weg.
@@ -177,13 +210,15 @@ func _pull(node: Node2D, delta: float) -> void:
 		# Vangen (7 dec): dicht bij het midden remt alle snelheid die NIET naar binnen wijst af, zodat je
 		# niet door het midden heen schiet en er aan de andere kant weer uit vliegt. Wie zelf vol gas
 		# naar buiten vliegt kan op de rand nog ontsnappen; dieper niet meer.
-		if closeness > CAPTURE_START and node.has_method("damp_drift"):
-			var depth: float = (closeness - CAPTURE_START) / (1.0 - CAPTURE_START)
+		if closeness > _capture_start and node.has_method("damp_drift"):
+			var depth: float = (closeness - _capture_start) / (1.0 - _capture_start)
 			node.damp_drift(dir, clampf(_capture * depth * gravity * delta, 0.0, 0.9))
 		if player_side and inside and CombatSkills.core_immune():
 			return  # mijlpaal 150: de kern doet je niets
 	elif "velocity" in node:
 		node.velocity += push
+		if captured:
+			node.velocity = _damp_sideways(node.velocity, dir, closeness, delta)
 	# Schade: in het midden de volle base_damage, en tot DAMAGE_EDGE × de kernstraal aflopend (7 dec: het
 	# midden deed te weinig).
 	if not ghost and _core_dps > 0.0 and dist < _core * DAMAGE_EDGE and node.has_method("take_damage"):
@@ -203,3 +238,39 @@ func _hurt(node: Node, delta: float) -> void:
 	_damage_left[id] = stored
 	if _damage_left.size() > 64:
 		_damage_left.clear()
+
+
+## Ronde 37: zijwaartse vaart afremmen (alles behalve de speler; die heeft damp_drift). Hoe dieper, hoe harder.
+func _damp_sideways(vel: Vector2, dir: Vector2, closeness: float, delta: float) -> Vector2:
+	var depth: float = clampf((closeness - _capture_start) / maxf(0.01, 1.0 - _capture_start), 0.0, 1.0)
+	var inward: Vector2 = dir * vel.dot(dir)
+	var side: Vector2 = vel - inward
+	return inward + side * (1.0 - clampf(_tangent_damp * depth * delta, 0.0, 0.95))
+
+
+## Ronde 37: wapen- en item-pickups liggen stil; het gat schuift ze zelf naar binnen.
+func _drift(node: Node2D, push: Vector2, dir: Vector2, captured: bool, delta: float) -> void:
+	var vel: Vector2 = node.get_meta("bh_velocity", Vector2.ZERO) + push
+	if captured:
+		vel = dir * maxf(0.0, vel.dot(dir))
+	node.set_meta("bh_velocity", vel)
+	node.global_position += vel * delta
+
+
+## Ronde 37: in de horizon verdwijnen. Niet: de speler, bazen, gebouwen (staan vast) en kometen.
+## Geeft true als het ding weg is.
+func _swallow(node: Node2D) -> bool:
+	if node == Game.active_player or node.has_meta("final_boss") or node.is_in_group("bosses"):
+		return false
+	if node.is_in_group("projectiles") or node.is_in_group("loot") or node.is_in_group("weapon_pickups"):
+		node.remove_from_group("saveable")
+		node.queue_free()
+		return true
+	if node is NeutralBody:
+		if node.kind == "comet":
+			return false
+		node.swallow()
+		return true
+	if node.has_method("swallow"):
+		return bool(node.call("swallow"))
+	return false

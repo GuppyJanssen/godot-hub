@@ -208,6 +208,9 @@ func apply_run_state(data: Dictionary) -> void:
 	loot_friction = float(data.get("friction", loot_friction))
 
 
+var _captured: bool = false
+
+
 func _physics_process(delta: float) -> void:
 	if not is_inside_tree() or get_tree() == null:
 		return
@@ -228,6 +231,11 @@ func _physics_process(delta: float) -> void:
 			velocity = (player.global_position - global_position).normalized() * magnet_speed
 			global_position += velocity * delta
 			return
+
+	# Gevangen door een zwart gat (ronde 37): alleen bewegen, geen botsingen of samensmelten.
+	if _captured:
+		global_position += velocity * delta
+		return
 
 	# Net samengesmolten: rustig groeien tot de echte grootte.
 	if scale.x < _target_scale:
@@ -313,6 +321,16 @@ func _poke() -> void:
 	_resting = false
 	_gather_time = 0.0
 	_sleep_check_timer = randf() * SLEEP_CHECK
+
+
+## Ronde 37 (freeze Maik): gevangen door een zwart gat. Vanaf nu niet meer botsen, samensmelten of
+## slapen; alleen nog meebewegen naar het midden (BlackHole haalt hem weg in de horizon).
+func black_hole_capture() -> void:
+	if _captured or _merging:
+		return
+	_captured = true
+	_wake()
+	_settled = false
 
 
 ## Een duw van buitenaf (bijvoorbeeld een zwart gat): wakker worden en meebewegen.
@@ -585,7 +603,7 @@ func _gather_direction() -> Vector2:
 func _resolve_collisions() -> void:
 	# Alleen de vakjes er direct omheen: verder weg kan niets dit stukje raken.
 	for other in _nearby(radius + BASE_RADIUS * _setting("loot_stone_scale")):
-		if not is_instance_valid(other) or other.is_queued_for_deletion() or other._merging:
+		if not is_instance_valid(other) or other.is_queued_for_deletion() or other._merging or other._captured:
 			continue
 		var offset: Vector2 = global_position - other.global_position
 		var distance: float = offset.length()

@@ -93,7 +93,9 @@ func _ready() -> void:
 	circle.radius = RADIUS
 	var shape := CollisionShape2D.new()
 	shape.shape = circle
-	add_child(shape)
+	# Ronde 37 (error Daan, decoy.gd:97): het lokaas wordt soms gemaakt tijdens een botsing (physics-
+	# callback). Dan mag er geen botsvorm bij komen; daarom uitgesteld tot na de physics-stap.
+	add_child.call_deferred(shape)
 	z_index = 5
 	if mode >= 2:
 		_weapon = SsotWeapon.from_ssot(Game.active_weapon_key, true)

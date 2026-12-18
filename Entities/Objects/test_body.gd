@@ -2374,6 +2374,25 @@ func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZER
 		call_deferred("_deferred_death", hit_dir)
 
 
+## Ronde 37 (Maik): in de horizon van een zwart gat verdwijnen, zonder loot en zonder wrakstukken.
+## Telt wel als dood (kamer en oorlog), anders blijft de kamer dicht. Gebouwen (torens, HQ, fabrieken)
+## staan vast en worden niet opgezogen. Geeft true als de unit weg is.
+func swallow() -> bool:
+	if current_health <= 0 or TestEnemyRespawner.is_building_type(unit_type) or has_meta("final_boss") or not is_inside_tree():
+		return false
+	current_health = 0
+	if is_in_group("targets"): remove_from_group("targets")
+	if is_in_group("enemies"): remove_from_group("enemies")
+	remove_from_group("saveable")
+	if not passive:
+		RunState.mark_dead(LevelManager.current_layer, LevelManager.current_room_index, name)
+		var war: Node = get_node_or_null("/root/FactionWar")
+		if war != null:
+			war.on_enemy_killed(LevelManager.current_layer, LevelManager.current_room_index)
+	queue_free()
+	return true
+
+
 # GECORRIGEERD: Smijt de grunt direct uit de groepen zodat de deuren per direct openvliegen!
 func _deferred_death(hit_dir: Vector2) -> void:
 	# Uitgestelde dood terwijl de kamer al weg is (bijvoorbeeld: de speler gaat dood door een zwerm
