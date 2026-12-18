@@ -90,6 +90,49 @@ func free_spots(rng: RandomNumberGenerator, count: int, outside_nest: bool) -> A
 	return out
 
 
+## Ronde 38 (Daan: "ik spawnde in een muur"): zit de speler in rots (bijvoorbeeld binnenkomen via een
+## deur op een andere plek, of Mirror Spawn), dan zet hij hem in de dichtstbijzijnde opening. Elke
+## CHECK seconden, geen werk per frame.
+const CHECK := 0.2
+var _check_left: float = 0.0
+
+func _physics_process(delta: float) -> void:
+	_check_left -= delta
+	if _check_left > 0.0 or _w == 0:
+		return
+	_check_left = CHECK
+	var player: Node2D = Game.active_player
+	if not is_instance_valid(player) or not is_rock_at(player.global_position - global_position):
+		return
+	var spot: Vector2 = nearest_open(player.global_position - global_position)
+	player.global_position = global_position + spot
+	if "velocity" in player:
+		player.velocity = Vector2.ZERO
+
+
+## Midden van het dichtstbijzijnde open vakje dat niet tegen rots aan ligt (breedte-eerst zoeken).
+func nearest_open(p: Vector2) -> Vector2:
+	var start := Vector2i(clampi(floori(p.x / cell), 0, _w - 1), clampi(floori(p.y / cell), 0, _h - 1))
+	var seen: Dictionary = {start: true}
+	var queue: Array = [start]
+	var fallback: Vector2i = Vector2i(-1, -1)
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_front()
+		if not _is_rock(c.x, c.y):
+			if _rock_around(c.x, c.y) == 0:
+				return Vector2((c.x + 0.5) * cell, (c.y + 0.5) * cell)
+			if fallback.x < 0:
+				fallback = c
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if n.x >= 0 and n.y >= 0 and n.x < _w and n.y < _h and not seen.has(n):
+				seen[n] = true
+				queue.append(n)
+	if fallback.x >= 0:
+		return Vector2((fallback.x + 0.5) * cell, (fallback.y + 0.5) * cell)
+	return _nest
+
+
 ## Ligt 'p' in rots? (bijvoorbeeld om iets niet in een wand neer te zetten)
 func is_rock_at(p: Vector2) -> bool:
 	return _is_rock(floori(p.x / cell), floori(p.y / cell))
