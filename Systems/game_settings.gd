@@ -83,9 +83,9 @@ static func font_px(size: int) -> int:
 
 
 ## Ronde 37 (Daan): tekstmeldingen tijdens een run blijven langer staan. Elke vaste "zo lang in beeld"-tijd
-## gaat hierdoorheen: × world/text_time_factor (SSoT; leeg = 2.0, keuze Claude, nog bekijken).
+## gaat hierdoorheen: × world/special_settings text_time_factor (leeg = 2.0, keuze Claude, nog bekijken).
 static func text_seconds(seconds: float) -> float:
-	return maxf(0.0, seconds) * clampf(Ssot.get_number("world", "text_time_factor", 2.0), 0.5, 10.0)
+	return maxf(0.0, seconds) * RowSettings.number("world", "text_time_factor", 2.0, 0.5, 10.0)
 
 
 ## 0..1: hoe fel een flits mag zijn (ExplosionFlash, ElementFx).
