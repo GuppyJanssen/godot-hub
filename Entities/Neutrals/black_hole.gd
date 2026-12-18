@@ -145,6 +145,7 @@ func _physics_process(delta: float) -> void:
 	var player: Node2D = Game.active_player
 	if is_instance_valid(player):
 		_pull(player, delta)
+		_outer_pull(player, delta)
 	var seen: Dictionary = {}
 	for group in PULL_GROUPS:
 		for node in SpatialGrid.near(get_tree(), group, global_position, _pull_radius):
@@ -240,6 +241,22 @@ func _hurt(node: Node, delta: float) -> void:
 	_damage_left[id] = stored
 	if _damage_left.size() > 64:
 		_damage_left.clear()
+
+
+## Ronde 39 (Daan): van verder weg (tot outer_reach × de trekafstand) al een lichte, gelijke trek op de
+## speler, zodat je merkt dat er een gat is voordat je het ziet. outer_pull = deel van de trekkracht
+## (special_settings, keuze Claude: outer_reach 1.8 / outer_pull 0.06). Alleen de speler (goedkoop).
+func _outer_pull(player: Node2D, delta: float) -> void:
+	if ghost or not player.has_method("external_push"):
+		return
+	var to_hole: Vector2 = global_position - player.global_position
+	var dist: float = to_hole.length()
+	var outer: float = _pull_radius * RowSettings.number(ROW, "outer_reach", 1.8, 1.0, 5.0)
+	if dist <= _pull_radius or dist > outer:
+		return
+	var share: float = RowSettings.number(ROW, "outer_pull", 0.06, 0.0, 1.0)
+	var gravity: float = CombatSkills.gravity_factor()
+	player.external_push(to_hole / dist * _strength * share * gravity * delta)
 
 
 ## Ronde 37: zijwaartse vaart afremmen (alles behalve de speler; die heeft damp_drift). Hoe dieper, hoe harder.
