@@ -344,6 +344,10 @@ func _load_behavior() -> void:
 	if agro in ["chase", "kamikaze", "keep_distance", "orbit", "skittish"]:
 		behavior_agro = agro
 	scan_radius = maxf(0.0, EnemyStats.value(faction, unit_type, "behavior_scan_radius", 0.0))
+	# Ronde 39 (Daan: railgun-units schoten over de halve kamer): factie-units zien minder ver
+	# (enemy_behavior_settings sight_factor, keuze Claude 0.75). Wilde aliens niet.
+	if faction != "" and faction != TargetPicker.WILD_FACTION:
+		scan_radius *= clampf(EnemyGun.behavior("sight_factor"), 0.1, 2.0)
 	explosion_damage = EnemyStats.value(faction, unit_type, "explosion_damage", explosion_damage)
 	explosion_radius = EnemyStats.value(faction, unit_type, "explosion_radius", explosion_radius)
 	# Gedrag-getallen uit de SSOT (type-rij, met _modifier van type en factie). Leeg = de Inspector-waarde.
@@ -463,6 +467,9 @@ func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 		_combat_target = target  # kou-units cirkelen hierom en bouwen ijs (Daan 13 dec)
 		_combat_left = COMBAT_MEMORY
 	if _fire_cooldown > 0.0 or distance > gun.weapon_range * EnemyGun.fire_reach() or not _can_shoot_at(target):
+		return
+	# Ronde 39: niet verder schieten dan je kunt zien (shoot_sight × kijkafstand). Blinde units (0) niet beperkt.
+	if scan_radius > 0.0 and distance > scan_radius * clampf(EnemyGun.behavior("shoot_sight"), 0.1, 5.0):
 		return
 	# Front-regel (Daan 12 dec): een vijandelijke fabriek kennen ze wel (ze vliegen erheen), maar ze
 	# vallen hem pas aan als ze hem zelf zien (binnen hun kijkafstand).
@@ -958,6 +965,7 @@ func _physics_process(delta: float) -> void:
 	# IJs (ElementStatus, 7 dec (16)): ook trager in alles, net als de tijdveld-factor.
 	_time_factor = TimeField.factor_at(global_position) * ElementStatus.slow_factor(self)
 	delta *= _time_factor
+	_hit_react_left = maxf(0.0, _hit_react_left - delta)
 	# Stroom: even "onreactief". Niet sturen, niet schieten, niet draaien; alleen uitglijden.
 	if ElementStatus.is_stunned(self) and not passive:
 		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
@@ -1873,7 +1881,7 @@ func _leader_near() -> bool:
 ## Formatie-regel 1: richting weg van factiegenoten die te dichtbij zijn (lengte 0..1 per buur, max 1).
 func _compute_separation() -> Vector2:
 	# Mijnen tellen sterker mee (tot MINE_AVOID_STRENGTH) dan factiegenoten (tot 1).
-	var mine_push: Vector2 = _mine_avoidance().limit_length(MINE_AVOID_STRENGTH) + _rock_avoidance()
+	var mine_push: Vector2 = _mine_avoidance().limit_length(MINE_AVOID_STRENGTH) + _rock_avoidance() + _bullet_dodge()
 	if faction == "" or behavior_agro == "kamikaze":
 		return mine_push  # spores mogen zwermen, maar ontwijken wel mijnen
 	var spacing: float = clampf(Ssot.get_number("world", "formation_spacing", DEFAULT_FORMATION_SPACING), 0.0, 600.0)
@@ -1890,6 +1898,32 @@ func _compute_separation() -> Vector2:
 			continue
 		push += away / d * (1.0 - d / reach)
 	return push.limit_length(1.0) + mine_push
+
+
+## Ronde 39 (Daan): net geraakt (hit_react seconden)? Dan kogels ontwijken die op de unit afkomen:
+## dwars op de vliegrichting van de kogel wegduwen. Alleen vijandige kogels binnen dodge_radius.
+var _hit_react_left: float = 0.0
+
+func _bullet_dodge() -> Vector2:
+	if _hit_react_left <= 0.0 or faction == "" or behavior_agro == "kamikaze":
+		return Vector2.ZERO
+	var reach: float = clampf(EnemyGun.behavior("dodge_radius"), 0.0, 1000.0)
+	var push := Vector2.ZERO
+	for b in SpatialGrid.near(get_tree(), &"projectiles", global_position, reach):
+		if not is_instance_valid(b) or not b is Node2D or b.is_queued_for_deletion():
+			continue
+		var own: bool = b.get("from_enemy") == true and str(b.get("shooter_faction")) == faction
+		if own:
+			continue
+		var to_me: Vector2 = global_position - (b as Node2D).global_position
+		var d: float = to_me.length()
+		var dir: Vector2 = (b as Node2D).global_transform.x.normalized()
+		if d < 0.01 or d > reach or dir.dot(to_me) <= 0.0:
+			continue  # vliegt van de unit weg
+		var side: Vector2 = to_me - dir * to_me.dot(dir)
+		side = side.normalized() if side.length() > 0.5 else dir.orthogonal()
+		push += side * (1.0 - d / reach)
+	return push.limit_length(1.0) * clampf(EnemyGun.behavior("dodge_strength"), 0.0, 10.0)
 
 
 ## Ronde 38 (Daan): factie-units vliegen een beetje om asteroïden heen. Alleen rotsen VOOR de unit
@@ -2013,12 +2047,18 @@ func _wander(delta: float) -> void:
 			_patrol_angle += PATROL_STEP
 			_wander_target = _reachable(home_position + Vector2.from_angle(_patrol_angle) * patrol_radius)
 		# Bewaker: blijf bij de eigen fabriek, zolang die er nog is (hersenloze units zwerven gewoon).
-		elif _guards_home():
+		elif _guards_home() and randf() >= _explore_chance():
 			var guard: float = maxf(40.0, Ssot.get_number("world", "factory_guard_radius", 300.0))
 			_wander_target = _reachable(home_position + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(guard * 0.3, guard))
-		_wander_timer = randf_range(3.0, 6.0)
+			_exploring = false
+		else:
+			# Ronde 39 (Daan): factie-units verkennen meer als ze niets te doen hebben: soms een verre plek
+			# in de kamer, en sneller (explore_chance / explore_speed, keuze Claude).
+			_exploring = faction != "" and faction != TargetPicker.WILD_FACTION
+		_wander_timer = randf_range(3.0, 6.0) * (1.6 if _exploring else 1.0)
 	var to_target: Vector2 = (_wander_target - global_position).normalized()
-	_steer(to_target * movement_speed * wander_speed_factor, 1.0, delta)
+	var speed_factor: float = wander_speed_factor * (clampf(EnemyGun.behavior("explore_speed"), 0.1, 5.0) if _exploring else 1.0)
+	_steer(to_target * movement_speed * minf(speed_factor, 1.0), 1.0, delta)
 
 
 # Sprite uit de SSOT (kolom animation_idle: pad naar het plaatje, bijv. res://Sprites Models/Enemies/
@@ -2393,6 +2433,14 @@ func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZER
 	elif flash:
 		_flash_white()
 	
+	# Ronde 39 (Daan): geraakt = zelfbescherming. Kogels ontwijken (hit_react seconden, zie _bullet_dodge)
+	# en, als hij niets anders te doen heeft, gaan kijken waar het schot vandaan kwam (hit_seek pixels terug).
+	if hit_dir != Vector2.ZERO and current_health > 0 and faction != "" and not passive:
+		_hit_react_left = clampf(EnemyGun.behavior("hit_react"), 0.0, 30.0)
+		if not alerted and not _chases_player():
+			_investigate_target = global_position - hit_dir.normalized() * clampf(EnemyGun.behavior("hit_seek"), 0.0, 3000.0)
+			_investigating = true
+
 	if current_health <= 0:
 		call_deferred("_deferred_death", hit_dir)
 
@@ -2521,6 +2569,14 @@ func _flash_white() -> void:
 
 
 ## De kamer (RoomBounds.size), met een rand van WANDER_MARGIN.
+var _exploring: bool = false
+
+func _explore_chance() -> float:
+	if faction == "" or faction == TargetPicker.WILD_FACTION:
+		return 0.0
+	return clampf(EnemyGun.behavior("explore_chance"), 0.0, 1.0)
+
+
 static func _wander_area() -> Rect2:
 	var room: Vector2 = RoomBounds.size()
 	return Rect2(WANDER_MARGIN, WANDER_MARGIN, room.x - 2.0 * WANDER_MARGIN, room.y - 2.0 * WANDER_MARGIN)
