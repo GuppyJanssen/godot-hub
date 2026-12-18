@@ -1212,6 +1212,10 @@ func _death_cause() -> String:
 
 
 func _die() -> void:
+	# Ronde 37: baas al verslagen en daarna toch dood (bij het buit oppakken)? Dan telt de run als gewonnen.
+	if boss_beaten and not _dead:
+		complete_win()
+		return
 	_dead = true
 	Sfx.play("player_death", global_position)
 	_finish_run(false)
@@ -1223,7 +1227,19 @@ func _die() -> void:
 const WIN_DELAY := 3.0
 
 
+## Ronde 37 (Daan): na de baas niet meteen weg, want dan kun je de buit niet oppakken. Er komt een knop
+## "Run afsluiten" (RunExitPrompt); pas daarmee eindigt de run als gewonnen (complete_win).
+var boss_beaten: bool = false
+
 func win_run() -> void:
+	if _dead or boss_beaten:
+		return
+	boss_beaten = true
+	Sfx.play_music("victory", 0.3)
+	RunExitPrompt.show_for(self)
+
+
+func complete_win() -> void:
 	if _dead:
 		return
 	_dead = true  # niets meer raken of geraakt worden
@@ -1233,7 +1249,6 @@ func win_run() -> void:
 	var meta: MetaProgress = save_system.get_loaded_meta_progress()
 	meta.boss_wins = clampi(meta.boss_wins + 1, 0, SaveSystem.MAX_BOSS_WINS)
 	save_system.save_meta_progress(meta)
-	Sfx.play_music("victory", 0.3)
 	_finish_run(true)
 	if is_inside_tree():
 		await get_tree().create_timer(WIN_DELAY, false).timeout

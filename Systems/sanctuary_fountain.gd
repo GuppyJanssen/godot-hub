@@ -8,6 +8,7 @@ class_name SanctuaryFountain
 const RADIUS := 90.0
 var _time: float = 0.0
 var _burst: float = 0.0
+static var _healed_seed: int = -1
 
 
 func _ready() -> void:
@@ -27,7 +28,17 @@ func _ready() -> void:
 func _on_area_entered(other: Node) -> void:
 	if other == null or not (other.is_in_group("player") or other == Game.active_player):
 		return
-	if CurseTeleport.clear_all():
+	var cleansed: bool = CurseTeleport.clear_all()
+	# Ronde 37 (Daan): de Engelenplaneet herstelt ook alles (levens, schild, energie). Eén keer per run
+	# (keuze Claude, nog bekijken), anders is heen en weer vliegen gratis genezen.
+	var healed: bool = false
+	if _healed_seed != RunState.run_seed and other == Game.active_player or (other.is_in_group("player") and _healed_seed != RunState.run_seed):
+		var ship: Node = Game.active_player
+		if is_instance_valid(ship) and ship.has_method("full_repair"):
+			ship.full_repair()
+			_healed_seed = RunState.run_seed
+			healed = true
+	if cleansed or healed:
 		Sfx.play_ui("cleanse")
 		_burst = 1.0
 
