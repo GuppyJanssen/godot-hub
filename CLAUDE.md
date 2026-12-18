@@ -940,3 +940,18 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - Sheet: alle nieuwe getallen in special_settings (world, neutral_black_hole, credits) en zone_settings /
   enemy_behavior_settings; geen nieuwe kolommen. Toren 0.75, bal-wapens half. CSV-code na ronde 37: **b087bede2a1f46d5**
   (397 regels, 416 kolommen).
+
+## Toegevoegd op 18 december 2026 (38) (tweede feedback 18 dec)
+- `RoomClearMark`: rechts van de gecentreerde locatie-tekst (label is schermbreed; meet de tekstbreedte).
+- `CaveLayout._physics_process` (elke 0,2 s): speler in rots → `nearest_open` (BFS naar een vrij vakje).
+- `test_body._rock_avoidance`: factie-units (niet X, niet kamikaze) duwen opzij van rotsen vóór hen;
+  enemy_behavior_settings rock_avoid / rock_margin. Telt mee in `_compute_separation`.
+- **Torens**: `TowerTurret` (Entities/Spawners/tower_turret.gd), door `EnemySpawner._add_turret` (deferred) op
+  building_type "tower". `_watch` geeft het doel door (aim_at). Schiet met EnemyGun (weapon_pool van de factie,
+  fire_cone, fire_interval); factions in unit_tower/special_settings mark_factions (a) markeren alleen:
+  `EnemyGun.mark` / `tower_marked`, gelezen in test_body.is_marked. Sprite optioneel Buildings/tower_turret.png.
+- Zwart gat: VISUAL_PULL_SHARE 1.0, SWIRL_SPEED -4.5, shader-vervaging vanaf 0,8 × swirl_reach (kracht gelijk).
+- Apex Frame armor_ricochet_chance 0.75 (Units).
+- Skill tree: `remembered` (unlocked of ontdekt) blijft in zicht op Easy/Normal; op Hard `forgotten` = "?" maar
+  wel bereikbaar/koopbaar (current_meta.difficulty).
+- CSV-code na ronde 38: **2eb212e6d0ccfde7**.
