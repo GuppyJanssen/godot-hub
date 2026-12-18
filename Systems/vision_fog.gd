@@ -54,6 +54,9 @@ static func create(parent: Node) -> VisionFog:
 	fog._rect.material = fog._material
 	fog.add_child(fog._rect)
 	# Radar (skill_radar): stipjes in het donker, boven het zwart.
+	var flares := VisionLights.new()
+	flares.name = "VisionLights"
+	fog.add_child(flares)
 	var radar := RadarBlips.new()
 	radar.name = "RadarBlips"
 	fog.add_child(radar)
@@ -111,3 +114,12 @@ func _process(_delta: float) -> void:
 	_material.set_shader_parameter("radius", radius_at(player.global_position) * zoom)
 	_material.set_shader_parameter("edge", EDGE)
 	_material.set_shader_parameter("rect_size", _rect.size)
+	# Ronde 37: extra lichtjes (VisionLights: cursor-cirkel uit de Zicht-mijlpaal, flares en bakens).
+	var lights: Array = VisionLights.screen_lights(get_viewport(), player)
+	var packed := PackedVector3Array()
+	for l in lights:
+		packed.append(l)
+	while packed.size() < VisionLights.MAX_LIGHTS:
+		packed.append(Vector3.ZERO)
+	_material.set_shader_parameter("light_count", lights.size())
+	_material.set_shader_parameter("lights", packed)

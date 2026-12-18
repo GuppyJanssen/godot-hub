@@ -72,6 +72,8 @@ const USE_ITEM := "use_item"
 ## Herladen (Daan, 12 dec; 14 dec op de controller kruisje): R / kruisje. Tijdens het herladen nog een keer =
 ## de poging op het juiste moment. Kruisje is in menu's ook "kiezen" (ui_accept); in het spel herladen.
 const RELOAD := "reload"
+## Flare / baken neerzetten (ronde 37, Zicht-mijlpaal): C / L3.
+const DROP_FLARE := "drop_flare"
 ## Na een eigen muisbeweging of -klik (PadMenu) zo lang muisinvoer niet als "muis" tellen.
 const SYNTHETIC_MOUSE_MS := 120
 
@@ -128,6 +130,10 @@ static func ensure_bindings() -> void:
 	_add_key(MODULE_MODIFIER, KEY_ALT)
 	_add_button(MODULE_MODIFIER, JOY_BUTTON_LEFT_SHOULDER)
 	_add_key(MODULE_DROP, KEY_G)
+	if not InputMap.has_action(DROP_FLARE):
+		InputMap.add_action(DROP_FLARE)
+	_add_key(DROP_FLARE, KEY_C)
+	_add_button(DROP_FLARE, JOY_BUTTON_LEFT_STICK)
 	_add_button(MODULE_DROP, JOY_BUTTON_X)
 	for action in WEAPON_BINDINGS:
 		var binding: Array = WEAPON_BINDINGS[action]
