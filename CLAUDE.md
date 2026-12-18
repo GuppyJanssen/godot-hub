@@ -955,3 +955,14 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - Skill tree: `remembered` (unlocked of ontdekt) blijft in zicht op Easy/Normal; op Hard `forgotten` = "?" maar
   wel bereikbaar/koopbaar (current_meta.difficulty).
 - CSV-code na ronde 38: **2eb212e6d0ccfde7**.
+
+## Toegevoegd op 18 december 2026 (39) (derde feedback 18 dec)
+- Zwart gat `_outer_pull`: speler tussen pull_radius en outer_reach × pull_radius krijgt outer_pull × kracht.
+- Apex: faction_b armor_ricochet_chance 0.45; enemy_b_factory/tower/outpost/hq 0.3 (Units).
+- Skill tree `_price_for` / `_milestone_factor`: prijs per level × (1 + milestone_cost_step × mijlpalen gehaald),
+  per blok van milestone_every; overcharge daarbovenop. Popup: per_point = prijs van het volgende level,
+  per_point_note "Vanaf level X: ×Y per level". Vergeten skills (Hard) geen slotje.
+- test_body: sight_factor op scan_radius (factie-units), shoot_sight (niet verder schieten dan scan_radius),
+  hit_react/hit_seek (geraakt → `_investigating` naar de bron), `_bullet_dodge` in `_compute_separation`,
+  explore_chance/explore_speed in `_wander` (`_exploring`). Alles in enemy_behavior_settings.
+- CSV-code na ronde 39: **f5bd908b3a27a592**.
