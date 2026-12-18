@@ -705,6 +705,14 @@ func _load_weapon_stats(weapon_key: String) -> void:
 		"projectile_health": w.projectile_health,
 		"sticky": 1.0 if w.sticky else 0.0,
 	}
+	# Ronde 37: wapen-level (dubbel gevonden gekocht wapen): meer schade, sneller vuren, verder.
+	var lvl: int = RunState.weapon_level(weapon_key)
+	if lvl > 0:
+		var dmg: float = 1.0 + lvl * RowSettings.number("world", "weapon_level_damage", 0.15, 0.0, 5.0)
+		for key in ["damage", "damage_min", "damage_max", "explosion_damage", "cluster_damage"]:
+			current_weapon_stats[key] = current_weapon_stats[key] * dmg
+		current_weapon_stats["base_fire_rate"] = current_weapon_stats["base_fire_rate"] / (1.0 + lvl * RowSettings.number("world", "weapon_level_fire_rate", 0.1, 0.0, 5.0))
+		current_weapon_stats["weapon_range"] = current_weapon_stats["weapon_range"] * (1.0 + lvl * RowSettings.number("world", "weapon_level_range", 0.1, 0.0, 5.0))
 	# F1 Weapon Mode: 1 = altijd auto, 2 = altijd semi, 0 = wat het wapen in de SSOT heeft.
 	if Game.debug_weapon_mode == 1:
 		current_weapon_stats["is_full_auto"] = 1.0

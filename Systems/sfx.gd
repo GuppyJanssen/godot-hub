@@ -49,6 +49,10 @@ const DEFAULT := {"vol": 0.0, "voices": 4, "gap": 0.03, "pitch": 0.05, "fallback
 const CATALOG := {
 	# --- UI ---
 	"ui_click": {"vol": -4.0, "voices": 2, "pitch": 0.0},
+	"weapon_level_up": {"vol": -4.0, "voices": 1, "pitch": 0.0},  # ronde 37: dubbel wapen = level omhoog
+	"queen_spit": {"vol": -4.0, "voices": 3, "pitch": 0.1},  # ronde 37: koningin spuugt zuur
+	"queen_roar": {"vol": -2.0, "voices": 1, "pitch": 0.0},  # ronde 37: koningin naar een nieuwe fase
+	"egg_hatch": {"vol": -6.0, "voices": 3, "pitch": 0.15},  # ronde 37: alien-ei komt uit
 	"credits_glitch": {"vol": -6.0, "voices": 1, "pitch": 0.0},  # ronde 37: haperende credits (placeholder)
 	"ui_hover": {"vol": -10.0, "voices": 1, "gap": 0.05, "pitch": 0.0},
 	"ui_back": {"vol": -4.0, "voices": 1, "pitch": 0.0},

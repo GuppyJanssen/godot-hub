@@ -244,6 +244,11 @@ func _try_pickup(swap: bool) -> void:
 		if RunState.ammo_left(weapon_id) >= 0 and _ammo_on_pickup(false) > 0:
 			_add_duplicate_ammo()
 			return
+		# Ronde 37 (Daan): een gekocht wapen (oneindig munitie) gaat een level omhoog. Op het maximum:
+		# zoals vroeger omzetten in energie en metal.
+		if RunState.ammo_left(weapon_id) < 0 and RunState.level_up_weapon(weapon_id):
+			_level_up_done()
+			return
 		_convert_duplicate()
 		return
 	if weapon_id == "" or _already_have():
@@ -346,6 +351,17 @@ func _add_duplicate_ammo() -> void:
 ## Dubbel wapen oprapen: +duplicate_weapon_energy van je max energy (0,5) en
 ## duplicate_weapon_metal × de vrijspeelprijs als metal (0,5; alle grondstoffen van cost_unlock
 ## opgeteld). Beide uit de SSoT, rij world.
+func _level_up_done() -> void:
+	var player: Node = Game.active_player
+	if is_instance_valid(player) and player.has_method("reload_weapon_stats") and Game.active_weapon_key == weapon_id:
+		player.reload_weapon_stats()
+	Sfx.play_ui("weapon_level_up")
+	var name_text: String = Ssot.get_text(weapon_id, "ingame_name", weapon_id)
+	FloatNote.spawn(get_parent(), global_position, tr("%s level %d!") % [name_text, RunState.weapon_level(weapon_id)])
+	_restock()
+	queue_free()
+
+
 func _convert_duplicate() -> void:
 	var player: Node = Game.active_player
 	var energy_part: float = clampf(Ssot.get_number("world", "duplicate_weapon_energy", 0.5), 0.0, 1.0)

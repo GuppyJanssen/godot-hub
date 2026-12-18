@@ -353,6 +353,31 @@ func _load_weapons(data: Dictionary) -> void:
 ##   extra["weapon_ammo"] = {weapon_id: [reserve, max]}   geen regel = oneindig
 ##   extra["weapon_mag"]  = {weapon_id: kogels in het magazijn}   geen regel = vol
 ## HUD: "magazijn / max" met "×N" (zo vaak kun je nog herladen) of "∞".
+## Ronde 37 (Daan): een gekocht wapen (oneindig) dat je tijdens de run nog eens vindt, gaat een level
+## omhoog. extra["weapon_level"] = {weapon_id: level}. Wat een level doet: Player._load_weapon_stats,
+## world/special_settings weapon_level_damage / weapon_level_fire_rate / weapon_level_range / weapon_level_max.
+const LEVEL_KEY := "weapon_level"
+
+
+func weapon_level(weapon_id: String) -> int:
+	var table: Variant = extra.get(LEVEL_KEY)
+	return clampi(int(table.get(weapon_id, 0)), 0, 100) if table is Dictionary else 0
+
+
+## Geeft true als het wapen omhoog ging (false = al op het maximum).
+func level_up_weapon(weapon_id: String) -> bool:
+	var top: int = roundi(RowSettings.number("world", "weapon_level_max", 5.0, 0.0, 100.0))
+	var now: int = weapon_level(weapon_id)
+	if weapon_id == "" or now >= top:
+		return false
+	var table: Variant = extra.get(LEVEL_KEY)
+	if not table is Dictionary:
+		table = {}
+		extra[LEVEL_KEY] = table
+	table[weapon_id] = now + 1
+	return true
+
+
 const AMMO_KEY := "weapon_ammo"
 const MAG_KEY := "weapon_mag"
 const AMMO_LIMIT := 100000  # bescherming tegen een typfout in de sheet of een aangepaste save
