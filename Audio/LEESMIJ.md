@@ -221,3 +221,6 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 | boss | Boss room | P (40 s, zwaar) | ja (7 dec) |
 | game_over | Stinger bij doodgaan | P | ja |
 | run_start | Stinger bij een nieuwe run | P (4 s) | ja (7 dec) |
+
+## Ronde 37 (18 dec 2026), placeholders van Claude
+weapon_level_up, queen_spit, queen_roar, egg_hatch, achievement, flare_drop, credits_glitch (Audio/Placeholders/SFX).

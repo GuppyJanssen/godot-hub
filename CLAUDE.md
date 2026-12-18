@@ -904,3 +904,39 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   de Units-formules =IF(ISBLANK(Units!X),"",Units!X) niet; Units-waarden zijn met fixUnits36 op Units gezet.
 - **Prestaties**: TargetPicker.pick en aoe_ok via SpatialGrid; schuwe aliens zoeken rivaal elke SIGHT_CHECK_SECONDS.
   Bench `Tools/headless/r36_bench.gd`: 60 units 6.4 -> 5.1 ms physics. Rooktest `r36_test.gd` (bestiary, maser).
+
+## Toegevoegd op 18 december 2026 (37) (Brainstorm/Feedback Daan en Maik)
+- **Zwart gat (freeze Maik)**: oorzaak = loot in het midden duwde elkaar weg (_resolve_collisions) en rekende N×N; het
+  gat liep elke frame 5 groepen af. Nu: SpatialGrid, HORIZON (special_settings horizon × kern) waar alles behalve speler
+  en bazen verdwijnt (`BlackHole._swallow`, `test_body.swallow()` telt als dood zonder loot), gevangen loot
+  (`LootDrop.black_hole_capture`) botst/smelt niet meer, vanaf capture_start geen draaikolk en zijwaartse vaart afgeremd
+  (tangent_damp). Wapen-pickups worden ook naar binnen geschoven. Rooktest `Tools/headless/r37_test.gd`: 300 loot weg in < 2 s.
+- **Error decoy.gd:97**: botsvorm via `add_child.call_deferred`.
+- **Commando-ring weg** (CommandoMark verwijderd); RankBadge (top_level) neemt modulate.a en visible van de unit over.
+- **Zones**: alleen de wind tekent elke frame; stof-check elke dust_tick; schieten = shot_reveal s zichtbaar
+  (EnemyGun.fire zet meta last_shot_msec); gevarenzones remmen (hazard_drag); `ZonePath.open` (0-1 BFS) zorgt dat je
+  vanaf onder een andere deur haalt, met kans block_chance op max short_cross px door een vlek.
+- **approach_share** (enemy_behavior_settings, 0.9): keep_distance/orbit nooit verder dan 90% van het bereik.
+- **Skill tree**: WASD/pijltjes schuiven (`_pad_camera`), loadout altijd zichtbaar, `AchievementsPanel`-knop.
+  Uitleg kwam steeds terug: SaveSystem filterde planet_texts_seen op PLANET_COLUMNS en gooide "skilltree" weg (opgelost),
+  plus vinkje "Niet meer tonen" (SkillTreeTutorial).
+- **Engelenplaneet**: fontein = `full_repair`, 1x per run (static _healed_seed). **Na de baas**: `Player.win_run` toont
+  `RunExitPrompt`; `complete_win` doet de oude win (dood na boss_beaten = ook win).
+- **Credits kort**: haperen (glitch_seconds, ruis volgt GameSettings.flash), zwart (black_seconds), "De wereld is gegroeid".
+- **HUD**: `RoomClearMark` naast de locatie (game_room zet `RoomClearMark.room_clear`). **Tekstduur**:
+  `GameSettings.text_seconds()` × world special_settings text_time_factor (2).
+- **F1** in groepen (`_add_header`). **Wapen-level**: `RunState.level_up_weapon` (extra weapon_level), Player
+  `_load_weapon_stats` past schade/vuursnelheid/bereik aan; `FloatNote` voor de melding.
+- **Koningin**: `QueenRoom.build_cave` → `CaveLayout` (cellulaire automaat, nest, deuren vrij, alles verbonden + loops,
+  StaticBody2D-rijen op laag 2, groep cave_walls: kogels stoppen in WeaponOutput), `AlienEgg` (komt uit bij nadering,
+  mark_dead), kleine aanvallende aliens (`QueenBrain.spawn_alien`), `QueenBrain` 3 fasen, `AcidGlob` → CorrosiveCloud.
+  Ook in de boss room als x_queen de baas is.
+- **Zicht (T0,5)**: mijlpalen van skill_sight (sight_cursor, sight_flares, ...); `VisionLights` + `VisionFlare`; shader
+  vision_fog met extra lichtjes (max 9). Actie drop_flare = C / L3.
+- **Achievements**: `Achievements` (DEFAULTS, of rijen data_type achievement), MetaProgress.achievements,
+  `AchievementToast`, `AchievementsPanel`. Haken: test_body._raise_alarm, game_room, Player, RunState, AlienEgg.
+- Nieuwe geluiden (placeholders): weapon_level_up, queen_spit, queen_roar, egg_hatch, achievement, flare_drop,
+  credits_glitch. Nieuwe placeholders: Neutral/cave_wall.png, Neutral/alien_egg.png.
+- Sheet: alle nieuwe getallen in special_settings (world, neutral_black_hole, credits) en zone_settings /
+  enemy_behavior_settings; geen nieuwe kolommen. Toren 0.75, bal-wapens half. CSV-code na ronde 37: **b087bede2a1f46d5**
+  (397 regels, 416 kolommen).
