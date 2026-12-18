@@ -245,7 +245,8 @@ func update_skill_tree_visuals() -> void:
 		node.visible = visible_now
 		node.set_state(_level_of(skill_id), _max_level(skill_id), discovered, buyable)
 		# Slotje: zichtbaar, maar je kunt er nu niets mee (ook niet vrijspelen).
-		node.set_locked(visible_now and not reachable)
+		# Ronde 38 (Daan): een vergeten skill (Hard) krijgt geen slotje; dat is alleen voor echt dichte skills.
+		node.set_locked(visible_now and not reachable and not forgotten)
 		node.set_keepium(_has_keepium(skill_id))
 
 		if _lines.has(skill_id):
@@ -883,18 +884,64 @@ func _buy_plan(skill_id: String) -> Dictionary:
 	var per_point: Dictionary = CostText.per_point(skill_id)
 	if wanted <= 0 or CostText.is_invalid(per_point):
 		return {"qty": 0, "cost": per_point, "missing": ""}
-	var multiplier: float = maxf(1.0, Ssot.get_number(SETTINGS_ROW, "overcharge_cost_multiplier", 2.5))
 	var missing: String = ""
 	# Van groot naar klein: het grootste aantal dat je kunt betalen (hooguit BUY_STEPS max keer rekenen).
 	for qty in range(wanted, 0, -1):
-		# Levels boven 100 (overcharge) kosten meer.
-		var over_levels: int = clampi(current_level + qty - maxi(current_level, NORMAL_MAX), 0, qty)
-		var cost: Dictionary = CostText.scaled(per_point, qty - over_levels, over_levels, multiplier)
+		var cost: Dictionary = _price_for(skill_id, current_level, qty)
 		if CostText.can_afford(current_meta, cost):
 			return {"qty": qty, "cost": cost, "missing": ""}
 		if missing == "":
 			missing = CostText.first_missing(current_meta, cost)
 	return {"qty": 0, "cost": {}, "missing": missing}
+
+
+## Ronde 38 (Daan): na elke mijlpaal (25, 50, 75, 100 ...) kost een level iets meer:
+## × (1 + milestone_cost_step × aantal gehaalde mijlpalen), world/special_settings milestone_cost_step
+## (keuze Claude: 0.1 = +10% per mijlpaal) en milestone_every (25). Levels boven 100 (overcharge) daarbovenop
+## × overcharge_cost_multiplier, zoals vroeger.
+## Tekst voor de popup: hoeveel duurder het na de volgende mijlpaal wordt.
+func _milestone_note(skill_id: String) -> String:
+	var every: int = maxi(1, roundi(RowSettings.number("world", "milestone_every", 25.0, 1.0, 1000.0)))
+	var level: int = _level_of(skill_id)
+	var next_ms: int = (floori(float(level) / every) + 1) * every
+	if next_ms > _max_level(skill_id) or RowSettings.number("world", "milestone_cost_step", 0.1, 0.0, 5.0) <= 0.0:
+		return ""
+	return tr("Vanaf level %d: ×%s per level") % [next_ms, String.num(_milestone_factor(next_ms), 2)]
+
+
+func _milestone_factor(level_index: int) -> float:
+	var every: int = maxi(1, roundi(RowSettings.number("world", "milestone_every", 25.0, 1.0, 1000.0)))
+	var step: float = RowSettings.number("world", "milestone_cost_step", 0.1, 0.0, 5.0)
+	return 1.0 + step * float(floori(float(level_index) / every))
+
+
+## Prijs per level voor het level NA 'level' (wat de popup als "Per level" laat zien).
+func _price_per_level(skill_id: String, level: int) -> Dictionary:
+	return _price_for(skill_id, level, 1)
+
+
+## Totaalprijs van 'qty' levels vanaf 'from_level': per blok tussen twee mijlpalen één keer rekenen.
+func _price_for(skill_id: String, from_level: int, qty: int) -> Dictionary:
+	var per_point: Dictionary = CostText.per_point(skill_id)
+	if CostText.is_invalid(per_point) or qty <= 0:
+		return per_point if qty > 0 else {}
+	var over_mult: float = maxf(1.0, Ssot.get_number(SETTINGS_ROW, "overcharge_cost_multiplier", 2.5))
+	var every: int = maxi(1, roundi(RowSettings.number("world", "milestone_every", 25.0, 1.0, 1000.0)))
+	var total: Dictionary = {}
+	var level: int = from_level
+	var left: int = qty
+	while left > 0:
+		var block_end: int = (floori(float(level) / every) + 1) * every
+		if level < NORMAL_MAX:
+			block_end = mini(block_end, NORMAL_MAX)
+		var n: int = mini(left, block_end - level)
+		var factor: float = _milestone_factor(level) * (over_mult if level >= NORMAL_MAX else 1.0)
+		var part: Dictionary = CostText.scaled(per_point, 0, n, factor) if factor > 1.0 else CostText.scaled(per_point, n)
+		for id in part:
+			total[id] = int(total.get(id, 0)) + int(part[id])
+		level += n
+		left -= n
+	return total
 
 
 ## Volgende of vorige koopstap (×1, ×10, ×25, ×50), en onthouden in de save.
@@ -1117,7 +1164,8 @@ func _update_popup() -> void:
 		"accent": _kind_color(id) if not SkillDecay.is_door(id) else SkillTreeNode.DOOR_RING_COLOR.lightened(0.3),
 		"unlock_cost": _unlock_cost(id),
 		"unlock_needed": not unlocked,
-		"per_point": CostText.per_point(id),
+		"per_point": _price_per_level(id, _level_of(id)),
+		"per_point_note": _milestone_note(id),
 		"room": room,
 		"step": buy_amount,
 		"message": _keepium_message,

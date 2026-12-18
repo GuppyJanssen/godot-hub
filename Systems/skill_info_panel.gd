@@ -220,6 +220,9 @@ func _build_details(data: Dictionary, meta: MetaProgress) -> void:
 	else:
 		_text_row(costs, tr("Vrijspelen (eenmalig)"), tr("betaald") if not unlock_cost.is_empty() else tr("niet nodig"), MUTED)
 	_cost_row(costs, tr("Per level"), data.get("per_point", {}), meta)
+	# Ronde 38: duurder na elke mijlpaal; laat zien wanneer en hoeveel.
+	if str(data.get("per_point_note", "")) != "":
+		_text_row(costs, "", str(data["per_point_note"]), MUTED)
 	var room: int = int(data.get("room", 0))
 	var step: int = int(data.get("step", 1))
 	if room <= 0:
@@ -273,6 +276,8 @@ func _build_compact(data: Dictionary, meta: MetaProgress) -> void:
 	if unlock_needed:
 		_make_clickable(_compact_cost_row(tr("Vrijspelen"), data.get("unlock_cost", {}), meta), "buy", tip)
 	var per_level: HBoxContainer = _compact_cost_row(tr("Per level"), data.get("per_point", {}), meta)
+	if str(data.get("per_point_note", "")) != "":
+		_compact_text_row("", str(data["per_point_note"]), MUTED)
 	if can_click:
 		_make_clickable(per_level, "buy", tip)
 	var step: int = int(data.get("step", 1))
