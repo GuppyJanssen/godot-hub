@@ -467,6 +467,11 @@ static func target_factor(id: String, body: Node) -> float:
 
 func _on_body_entered(body: Node2D) -> void:
 	if not is_instance_valid(body) or _stuck_to != null or _resting: return
+	# Ronde 37: grotwanden (CaveLayout) houden elke kogel tegen. Bommen ontploffen ertegen.
+	if body.is_in_group("cave_walls"):
+		_explode()
+		queue_free()
+		return
 	# Neutrals (asteroïden, kometen) worden door iedereen geraakt; ze vangen dus ook kogels op.
 	var neutral: bool = body.is_in_group("neutrals")
 	if not from_enemy and body.is_in_group("player_allies"):

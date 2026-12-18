@@ -25,7 +25,45 @@ static func list() -> Array:
 
 
 static func build(parent: Node, ring: int, room_index: int) -> void:
-	spawn_queen(parent, ring, room_index, RoomBounds.size() / 2.0, false)
+	var nest: Vector2 = build_cave(parent, ring, room_index)
+	spawn_queen(parent, ring, room_index, nest, false)
+
+
+## Ronde 37 (Daan): de kamer van de koningin is een grot binnen in een asteroïde (CaveLayout), met de
+## koningin in een nest-holte bovenin, eieren in de gangen en veel kleine aliens.
+## Instellingen: world/special_settings cave_eggs:14 / cave_aliens:10 (keuze Claude, nog bekijken).
+## Geeft het midden van het nest terug.
+static func build_cave(parent: Node, ring: int, room_index: int) -> Vector2:
+	var size: Vector2 = RoomBounds.size()
+	var nest := Vector2(size.x / 2.0, size.y * 0.3)
+	var cave := CaveLayout.new()
+	cave.name = "Cave"
+	parent.add_child(cave)
+	cave.build(RunState.room_seed(ring, room_index, 3737), nest)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RunState.room_seed(ring, room_index, 3738)
+	var eggs: int = roundi(RowSettings.number("world", "cave_eggs", 14.0, 0.0, 60.0))
+	var i: int = 0
+	for spot in cave.free_spots(rng, eggs, true):
+		var egg_name: String = "alien_egg_%d" % i
+		i += 1
+		if RunState.is_dead(ring, room_index, egg_name):
+			continue
+		var egg := AlienEgg.new()
+		egg.name = egg_name
+		egg.ring = ring
+		egg.room = room_index
+		egg.position = spot
+		parent.add_child(egg)
+	var aliens: int = roundi(RowSettings.number("world", "cave_aliens", 10.0, 0.0, 60.0))
+	var n: int = 0
+	for spot in cave.free_spots(rng, aliens, false):
+		var alien_name: String = "cave_alien_%d" % n
+		n += 1
+		if RunState.is_dead(ring, room_index, alien_name):
+			continue
+		QueenBrain.spawn_alien(parent, spot, alien_name)
+	return nest
 
 
 ## Zet de koningin neer (ook gebruikt door BossRoom, met final = true: verslaan = run gewonnen).
@@ -46,6 +84,11 @@ static func spawn_queen(parent: Node, ring: int, room_index: int, at: Vector2, f
 	if final:
 		unit.set_meta("final_boss", true)
 	parent.add_child(unit)
+	# Ronde 37: fasen (zelf aanvallen, terugtrekken en oproepen, achtervolgen en zuur spugen).
+	var brain := QueenBrain.new()
+	brain.name = "QueenBrain"
+	brain.nest = at
+	unit.add_child(brain)
 	Discovery.note("boss", ID)
 
 

@@ -8,7 +8,9 @@ static func build(parent: Node, ring: int, room_index: int) -> void:
 	var center: Vector2 = RoomBounds.size() / 2.0
 	match BossOrder.final_boss():
 		"x_queen":
-			QueenRoom.spawn_queen(parent, ring, room_index, center + Vector2(0, -300), true)
+			# Ronde 37: ook als eindbaas in haar grot.
+			var nest: Vector2 = QueenRoom.build_cave(parent, ring, room_index)
+			QueenRoom.spawn_queen(parent, ring, room_index, nest, true)
 		"boss_candy":
 			CandyRoom.build(parent, ring, room_index, true)
 		"boss_final":
