@@ -247,7 +247,11 @@ func _physics_process(delta: float) -> void:
 		_trail.append(global_position)
 		if _trail.size() > TRAIL_POINTS:
 			_trail.remove_at(0)
-		queue_redraw()
+		# Ronde 41 (Daan): een komeet hoeft niet elke frame opnieuw getekend te worden; COMET_REDRAW keer per seconde.
+		_comet_redraw_left -= delta
+		if _comet_redraw_left <= 0.0:
+			_comet_redraw_left = 1.0 / COMET_REDRAW
+			queue_redraw()
 	else:
 		_check_room_exit()
 
@@ -457,7 +461,8 @@ func _break_apart(hit_dir: Vector2) -> void:
 	queue_free()
 
 
-## Aliens uit een kapotgeschoten asteroïde: ze komen eruit (schuw, dus ze vluchten meteen).
+## Aliens uit een kapotgeschoten asteroïde: ze komen eruit en vallen aan (ronde 41, Daan: wie hun
+## steen kapotschiet, krijgt ze op zich af; niet schuw zoals de gewone aaseters).
 func _release_nest(parent: Node) -> void:
 	if nest.is_empty() or parent == null:
 		return
@@ -475,7 +480,16 @@ func _release_nest(parent: Node) -> void:
 		unit.name = "nest_alien_%d_%d" % [get_instance_id(), i]
 		unit.position = global_position + Vector2.from_angle(TAU * i / maxf(1.0, float(nest.size()))) * NeutralBody.BASE_RADIUS * size
 		parent.call_deferred("add_child", unit)
+		_enrage.call_deferred(unit)  # na add_child (dan heeft _ready het gedrag uit de sheet al gezet)
 	nest.clear()
+
+
+static func _enrage(unit: Node) -> void:
+	if not is_instance_valid(unit) or not unit.is_inside_tree():
+		return
+	unit.set("behavior_agro", "chase")
+	if unit.has_method("on_alarm"):
+		unit.on_alarm()
 
 
 ## Groot genoeg? Dan uiteenvallen in kleinere stukken, met de rest van de snelheid.
@@ -815,6 +829,9 @@ func _draw() -> void:
 # Opnieuw tekenen alleen als de vorm verandert (_redraw_art). Kometen houden de oude manier (staart).
 var _art: Node2D = null
 var _shadow_art: Node2D = null
+## Ronde 41: komeet (staart) zoveel keer per seconde opnieuw tekenen (uiterlijk, geen spelwaarde).
+const COMET_REDRAW := 15.0
+var _comet_redraw_left: float = 0.0
 var _shadow_left: float = 0.0
 const SHADOW_CHECK := 0.25
 

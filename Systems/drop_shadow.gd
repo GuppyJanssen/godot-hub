@@ -156,22 +156,51 @@ func _find_source() -> void:
 			return
 
 
-func _process(_delta: float) -> void:
-	if not is_instance_valid(_source) or not _source.is_visible_in_tree():
-		_find_source()
-		if not is_instance_valid(_source):
-			visible = false
+## Ronde 41 (Daan: schaduwen hoeven niet zo vaak): bron zoeken, sterkte (achtergrond eronder), richting
+## en z maar CHECK keer per seconde. Elke frame alleen de plek/draaiing volgen (goedkoop). Opnieuw tekenen
+## alleen als het plaatje van de bron verandert (_look_key); de donkerte zit in self_modulate.
+const CHECK := 0.2
+var _check_left: float = 0.0
+var _offset := Vector2.ZERO
+var _last_key: Array = []
+
+func _process(delta: float) -> void:
+	_check_left -= delta
+	if _check_left <= 0.0:
+		_check_left = CHECK * randf_range(0.8, 1.2)
+		if not is_instance_valid(_source) or not _source.is_visible_in_tree():
+			_find_source()
+			if not is_instance_valid(_source):
+				visible = false
+				return
+		_strength = surface_at(_source.global_position)
+		visible = _strength > 0.01
+		if not visible:
 			return
-	_strength = surface_at(_source.global_position)
-	visible = _strength > 0.01
-	if not visible:
+		var angle: float = deg_to_rad(Ssot.get_number("world", "shadow_angle", DEFAULT_ANGLE))
+		_offset = Vector2.from_angle(angle) * offset_distance() * height
+		self_modulate.a = clampf(Ssot.get_number("world", "shadow_alpha", DEFAULT_ALPHA), 0.0, 1.0) * _strength
+		z_index = clampi(_absolute_z(_source) - 1, RenderingServer.CANVAS_ITEM_Z_MIN, RenderingServer.CANVAS_ITEM_Z_MAX)
+	if not visible or not is_instance_valid(_source):
 		return
-	var angle: float = deg_to_rad(Ssot.get_number("world", "shadow_angle", DEFAULT_ANGLE))
-	global_position = _source.global_position + Vector2.from_angle(angle) * offset_distance() * height
+	global_position = _source.global_position + _offset
 	global_rotation = _source.global_rotation
 	global_scale = _source.global_scale
-	z_index = clampi(_absolute_z(_source) - 1, RenderingServer.CANVAS_ITEM_Z_MIN, RenderingServer.CANVAS_ITEM_Z_MAX)
-	queue_redraw()
+	var key: Array = _look_key()
+	if key != _last_key:
+		_last_key = key
+		queue_redraw()
+
+
+## Wat het plaatje van de bron bepaalt (texture, frame, spiegeling). Verandert dit, dan opnieuw tekenen.
+func _look_key() -> Array:
+	if _source is Sprite2D:
+		var s: Sprite2D = _source
+		return [s.texture, s.frame, s.flip_h, s.flip_v, s.region_rect, s.offset]
+	if _source is AnimatedSprite2D:
+		var a: AnimatedSprite2D = _source
+		return [a.sprite_frames, a.animation, a.frame, a.flip_h, a.flip_v, a.offset]
+	return []
 
 
 ## De echte z van een node (z_index opgeteld zolang z_as_relative aan staat).
@@ -229,5 +258,5 @@ func _draw() -> void:
 	if flip_v:
 		rect.size.y = -rect.size.y
 		rect.position.y += region.size.y
-	var alpha: float = clampf(Ssot.get_number("world", "shadow_alpha", DEFAULT_ALPHA), 0.0, 1.0) * _strength
-	draw_texture_rect_region(tex, rect, region, Color(0.0, 0.0, 0.02, alpha))
+	# Ronde 41: donkerte via self_modulate.a (dan hoeft er niet opnieuw getekend te worden als die verandert).
+	draw_texture_rect_region(tex, rect, region, Color(0.0, 0.0, 0.02, 1.0))

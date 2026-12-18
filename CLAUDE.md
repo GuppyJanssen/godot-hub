@@ -35,6 +35,11 @@ Houd het kort en actueel. Bijgewerkt: 7 december 2026 (ronde 19: skills per tier
   Karel maakt de echte geluiden en muziek. Formaat: SFX = WAV 16-bit 44,1 kHz mono; muziek = Ogg Vorbis 44,1 kHz stereo, naadloze loop.
 - **Werkwijze Daan (13 dec):** eerst zoveel mogelijk ideeën erin en met elkaar verweven, daarna spelenderwijs bijschaven
   en balanceren. Niet voorstellen om te stoppen met nieuwe dingen.
+- **Zo bouwen we alles (Daan, 18 dec, na ronde 40):** iets tekent zich één keer en draait/beweegt als node
+  (rotation/position), niet elke frame `queue_redraw`. Wat niet vaak hoeft (schaduwen, kometen, zoeken,
+  omgeving checken) op een timer van een paar keer per seconde, gespreid (randf). Zoeken alleen als de
+  klok om is, dichtstbijzijnde eerst, met een maximum aantal controles. Voorbeelden: NeutralBody `_art`,
+  DropShadow (`_look_key`, self_modulate), test_body `_scavenge`.
 - **Prestaties en veiligheid hebben altijd voorrang** (Daan, herhaald 13 dec). Nooit elk frame een hele groep aflopen
   (`get_nodes_in_group` in `_process`/`_physics_process`): gebruik `SpatialGrid.near(get_tree(), &"groep", plek, straal)`,
   een timer of Area2D. Niet naar schijf schrijven midden in een gevecht.
@@ -978,3 +983,10 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   de klok om is (gespreid), via SpatialGrid, gesorteerd op afstand en hooguit WRECK_CHECKS (4) rust-controles.
 - Prestatietest `Tools/headless/r40_bench.gd` (40 wrakstukken bij een front, 60 stenen, 12 aaseters, 8
   factie-units): physics gemiddeld ~5-7 ms → ~3,7-4,4 ms. Tekenwerk meet headless niet (dummy-renderer).
+
+## Toegevoegd op 18 december 2026 (41)
+- Werkafspraak "zo bouwen we alles" bovenaan (Werkafspraken).
+- DropShadow: bron/sterkte/richting/z elke CHECK (0,2 s, gespreid); elke frame alleen positie/draaiing;
+  opnieuw tekenen alleen als `_look_key` (texture, frame, flip, region, offset) verandert; donkerte in self_modulate.
+- Komeet: staart/beeld COMET_REDRAW (15) keer per seconde opnieuw tekenen.
+- Aliens uit een kapotgeschoten asteroïde (`NeutralBody._release_nest`): `_enrage` na add_child → chase + on_alarm.
