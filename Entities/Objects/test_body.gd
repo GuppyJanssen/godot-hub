@@ -410,25 +410,8 @@ func _load_weapon() -> void:
 		_weapon_label.text = Ssot.get_text(weapon_id, "ingame_name", weapon_id) + ("" if rank <= 0 else " (" + EnemyRank.label(rank) + ")")
 
 
-# Commando-ring (ronde 36): elke "medium" krijgt een CommandoMark, los van zijn rang.
-var _commando_mark: CommandoMark = null
-
-func _update_commando_mark() -> void:
-	if unit_type != "medium" or passive:
-		if _commando_mark != null:
-			_commando_mark.queue_free()
-			_commando_mark = null
-		return
-	if _commando_mark == null:
-		_commando_mark = CommandoMark.new()
-		add_child(_commando_mark)
-	_commando_mark.radius = body_radius
-	_commando_mark.color = EnemyStats.color(faction)
-
-
 # Chevrons boven een commando met een rang (weg als hij geen wapen of rang heeft).
 func _update_rank_badge() -> void:
-	_update_commando_mark()
 	var has_rank: bool = weapon_id != "" and rank > 0
 	if not has_rank:
 		if _rank_badge != null:
@@ -1101,7 +1084,7 @@ func _physics_process(delta: float) -> void:
 				var side: Vector2 = direction.orthogonal() * _orbit_side
 				var orbit_velocity: Vector2
 				if _weapon != null:
-					var ring: float = _weapon.weapon_range * keep_distance_factor
+					var ring: float = _weapon.weapon_range * minf(keep_distance_factor, EnemyGun.approach_share())
 					var radial: float = clampf((distance - ring) / 80.0, -1.0, 1.0)
 					orbit_velocity = (direction * radial + side).normalized() * movement_speed
 				else:
@@ -1115,8 +1098,12 @@ func _physics_process(delta: float) -> void:
 					keep = minf(keep, _weapon.weapon_range * 0.85)
 				elif _weapon != null:
 					keep = minf(keep, _weapon.weapon_range * 0.6)
+				# Ronde 37 (Maik): de bovenkant van de marge mag niet boven approach_share × bereik komen.
+				var band: float = 40.0
+				if _weapon != null:
+					band = clampf(_weapon.weapon_range * EnemyGun.approach_share() - keep, 0.0, 40.0)
 				var target_velocity: Vector2 = Vector2.ZERO
-				if distance > keep + 40.0 or not _can_shoot_at(target):
+				if distance > keep + band or not _can_shoot_at(target):
 					target_velocity = direction * movement_speed       # dichterbij, of terug in zicht
 				elif distance < keep - 40.0:
 					target_velocity = -direction * movement_speed      # te dichtbij: afstand nemen

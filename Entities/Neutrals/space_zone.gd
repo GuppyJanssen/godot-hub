@@ -27,7 +27,7 @@ const ROW := "neutral_zones"
 const KINDS := ["wind", "dust", "nebula", "radiation", "heat", "cold"]
 const DEFAULTS := {"wind_force": 380.0, "wind_max": 300.0, "wind_width": 520.0, "dust_radius": 600.0, "nebula_radius": 650.0,
 	"nebula_drag": 900.0, "hazard_radius": 520.0, "hazard_dps": 6.0, "dust_reveal": 220.0,
-	"size_min": 0.333, "size_max": 1.0}
+	"size_min": 0.333, "size_max": 1.0, "shot_reveal": 1.0, "dust_tick": 0.1, "hazard_drag": 300.0}
 const COLORS := {"dust": Color(0.6, 0.5, 0.4, 0.55), "nebula": Color(0.5, 0.32, 0.72, 0.78),
 	"radiation": Color(0.6, 1.0, 0.3, 0.25), "heat": Color(1.0, 0.45, 0.2, 0.25), "cold": Color(0.4, 0.75, 1.0, 0.25),
 	"wind": Color(1.0, 0.95, 0.7, 0.7)}
@@ -132,20 +132,43 @@ func _physics_process(delta: float) -> void:
 		"dust":
 			_update_dust(player, targets, delta)
 		_:
+			# Ronde 37 (Daan): gevarenzones remmen ook af (hazard_drag), naast de schade.
+			var hdrag: float = setting("hazard_drag") * delta
+			if hdrag > 0.0:
+				if is_instance_valid(player) and contains(player.global_position) and "velocity" in player and not _player_protected():
+					player.velocity = player.velocity.move_toward(Vector2.ZERO, hdrag)
 			_tick_left -= delta
 			if _tick_left <= 0.0:
 				_tick_left = TICK
 				_hurt(player, targets)
-	queue_redraw()
+	# Prestaties (ronde 37, haperingen Maik): alleen de wind beweegt in beeld; de vlekken liggen stil en
+	# hoeven niet elke frame opnieuw getekend te worden (het plaatje is groot).
+	if kind == "wind":
+		queue_redraw()
 
+
+var _dust_left: float = 0.0
 
 func _update_dust(player: Node2D, targets: Array, delta: float) -> void:
 	player_dust_left = maxf(0.0, player_dust_left - delta)
 	if is_instance_valid(player) and contains(player.global_position):
 		player_dust_left = 0.2
+	# Prestaties (ronde 37): wie zichtbaar is hoeft niet elke frame; elke dust_tick seconden is genoeg.
+	_dust_left -= delta
+	if _dust_left > 0.0:
+		return
+	_dust_left = clampf(setting("dust_tick"), 0.02, 0.5)
 	var shown: float = 0.3 if RadarBlips.radar_range() > 0.0 else 0.0
+	var now: int = Time.get_ticks_msec()
+	var reveal_ms: float = setting("shot_reveal") * 1000.0
 	for node in targets:
 		if not node is CanvasItem or not is_instance_valid(node):
+			continue
+		# Ronde 37 (Daan): wie schiet, verraadt zich (shot_reveal seconden zichtbaar).
+		var shot_ago: float = float(now - int(node.get_meta("last_shot_msec", -1000000)))
+		if shot_ago <= reveal_ms:
+			(node as CanvasItem).modulate.a = 1.0
+			_hidden.erase(node)
 			continue
 		if contains((node as Node2D).global_position):
 			(node as CanvasItem).modulate.a = shown

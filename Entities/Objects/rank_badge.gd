@@ -31,6 +31,10 @@ func _process(_delta: float) -> void:
 	if host == null:
 		return
 	global_position = host.global_position + CORNER * offset_y
+	# Ronde 37 (Maik): top_level neemt de doorzichtigheid van de unit niet over. In een stofwolk is de
+	# unit (bijna) onzichtbaar, dus de chevrons ook.
+	modulate.a = host.modulate.a
+	visible = host.visible
 	queue_redraw()
 
 

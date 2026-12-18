@@ -97,7 +97,7 @@ static func fire_interval(weapon: SsotWeapon, faction: String, unit_type: String
 ##   scare_flee    zo ver vlucht hij weg van de plek van het gevaar (1600)
 ##   fight_watch   zo dicht bij een wrak telt een gevecht als "daar is het niet rustig" (900)
 ## Ontbreekt een sleutel, dan de waarde uit BEHAVIOR_DEFAULTS.
-const BEHAVIOR_DEFAULTS := {"fire_cone": 20.0, "fire_reach": 1.3, "mark_forget": 3.0, "herd_radius": 600.0,
+const BEHAVIOR_DEFAULTS := {"approach_share": 0.9, "fire_cone": 20.0, "fire_reach": 1.3, "mark_forget": 3.0, "herd_radius": 600.0,
 	"scavenge_radius": 3000.0, "scavenge_dps": 4.0, "hide_distance": 700.0, "nest_max": 4.0, "frenzy_radius": 900.0,
 	"nest_chance": 0.06, "scare_calm": 12.0, "scare_flee": 1600.0, "fight_watch": 900.0}
 static var _behavior_text: String = "-"
@@ -114,6 +114,12 @@ static func behavior(key: String) -> float:
 			if kv.size() == 2 and BEHAVIOR_DEFAULTS.has(kv[0].strip_edges()) and kv[1].strip_edges().is_valid_float():
 				_behavior[kv[0].strip_edges()] = kv[1].strip_edges().to_float()
 	return float(_behavior.get(key, BEHAVIOR_DEFAULTS.get(key, 0.0)))
+
+
+## Ronde 37 (Maik): units met een wapen komen tot dit deel van hun wapenbereik (0.9 = 90%), zodat je
+## hun schoten niet net aan de rand ontwijkt.
+static func approach_share() -> float:
+	return clampf(behavior("approach_share"), 0.3, 1.0)
 
 
 static func fire_reach() -> float:
@@ -148,6 +154,7 @@ static func fire(shooter: Node2D, weapon: SsotWeapon, target_pos: Vector2, muzzl
 	var parent: Node = shooter.get_tree().current_scene
 	if scene == null or parent == null:
 		return
+	shooter.set_meta("last_shot_msec", Time.get_ticks_msec())  # ronde 37: schieten verraadt je in een stofwolk
 	var aim: float = (target_pos - shooter.global_position).angle()
 	# Geluid (Claude, 6 dec): hetzelfde wapengeluid als de speler, maar lager (0.85x) en 4 dB zachter.
 	Sfx.play("shoot_" + weapon.id.trim_prefix("weapon_"), shooter.global_position, -4.0, 0.85)
