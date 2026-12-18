@@ -49,6 +49,7 @@ const DEFAULT := {"vol": 0.0, "voices": 4, "gap": 0.03, "pitch": 0.05, "fallback
 const CATALOG := {
 	# --- UI ---
 	"ui_click": {"vol": -4.0, "voices": 2, "pitch": 0.0},
+	"credits_glitch": {"vol": -6.0, "voices": 1, "pitch": 0.0},  # ronde 37: haperende credits (placeholder)
 	"ui_hover": {"vol": -10.0, "voices": 1, "gap": 0.05, "pitch": 0.0},
 	"ui_back": {"vol": -4.0, "voices": 1, "pitch": 0.0},
 	"ui_error": {"vol": -4.0, "voices": 1, "gap": 0.15, "pitch": 0.0},

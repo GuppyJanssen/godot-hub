@@ -45,7 +45,9 @@ func _ready() -> void:
 	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 40)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	button.call_deferred("grab_focus")
+	# Alleen met de controller meteen focus: met het toetsenbord zou spatie (ui_accept) per ongeluk afsluiten.
+	if InputDevice.using_pad():
+		button.call_deferred("grab_focus")
 
 
 func _on_pressed() -> void:

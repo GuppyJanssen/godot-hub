@@ -12,6 +12,12 @@ extends Control
 ##   description        de namen: "Rol: Naam; Rol: Naam; ..." (Daan/Maik vullen aan)
 ##   special_settings   "short_seconds:8/full_seconds:45/grow_seconds:2.5" (keuze Claude, nog bekijken)
 ##
+## Ronde 37 (Daan): na baas 1-3 breken de credits eerder af en lijkt het mis te gaan: ruis, gekraak en
+##   trillende letters (glitch_seconds), kort zwart (black_seconds), daarna "De wereld is gegroeid".
+##   special_settings ook: glitch_seconds:1.4/black_seconds:0.8 (keuze Claude, nog bekijken).
+##   Toegankelijkheid: hoe fel de ruis flitst volgt GameSettings.flash() (0 = geen flitsen, alleen trillen).
+##   Geluid: credits_glitch (placeholder; Karel).
+##
 ## Ontwikkelaarsnotities:
 ## - Of het lang of kort is, zet Player.win_run in Game-meta "credits_full" (true/false).
 ## - De run is al afgesloten als dit scherm opent (buit gestort, save weg); hier gebeurt niets meer
@@ -28,6 +34,10 @@ var _left: float = 8.0
 var _ending: bool = false
 var _leaving: bool = false
 var _end_label: Label = null
+var _phase: String = "scroll"  # scroll -> glitch -> black -> grown (kort) | scroll -> ending (lang)
+var _noise: Control = null
+var _black: ColorRect = null
+var _base_x: float = 0.0
 
 
 func _ready() -> void:
@@ -36,7 +46,7 @@ func _ready() -> void:
 	if is_instance_valid(Game):
 		Game.remove_meta("credits_full")
 	Sfx.play_music("credits", 0.5)
-	_left = RowSettings.number(ROW, "full_seconds" if _full else "short_seconds", 45.0 if _full else 8.0, 2.0, 300.0)
+	_left = RowSettings.number(ROW, "full_seconds" if _full else "short_seconds", 45.0 if _full else 4.0, 1.0, 300.0)
 	_build()
 
 
@@ -82,26 +92,98 @@ func _line(text: String, font_size: int, color: Color) -> Label:
 func _process(delta: float) -> void:
 	if _leaving:
 		return
+	if _phase == "glitch":
+		_left -= delta
+		_glitch_frame()
+		if _left <= 0.0:
+			_start_black()
+		return
+	if _phase == "black":
+		_left -= delta
+		if _left <= 0.0:
+			_start_ending()
+		return
 	if not _ending:
 		_scroll.position.y -= _speed * delta
 		_left -= delta
 		if _left <= 0.0:
-			_start_ending()
+			if _full:
+				_start_ending()
+			else:
+				_start_glitch()
 	else:
 		_left -= delta
 		if _left <= 0.0:
 			_go_next()
 
 
-## Kort: "De wereld groeit..." (de credits worden onderbroken). Lang: "Bedankt voor het spelen!".
+## Ronde 37: de credits haperen (kort, na baas 1-3).
+func _start_glitch() -> void:
+	_phase = "glitch"
+	_left = RowSettings.number(ROW, "glitch_seconds", 1.4, 0.2, 10.0)
+	_base_x = _scroll.position.x
+	_noise = Control.new()
+	_noise.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_noise.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_noise.draw.connect(_draw_noise)
+	add_child(_noise)
+	Sfx.play_ui("credits_glitch")
+
+
+func _glitch_frame() -> void:
+	# Trillende letters: elke regel een eigen schokje, soms even weg of verkleurd.
+	_scroll.position.x = _base_x + randf_range(-14.0, 14.0)
+	for child in _scroll.get_children():
+		if child is Label:
+			(child as Label).position.x = randf_range(-10.0, 10.0)
+			(child as Label).modulate.a = 0.15 if randf() < 0.15 else 1.0
+	if _noise != null:
+		_noise.queue_redraw()
+
+
+func _draw_noise() -> void:
+	# Ruis: grijze streepjes en blokjes. Hoe fel volgt de flits-instelling.
+	var strength: float = clampf(GameSettings.flash(), 0.0, 1.0)
+	if strength <= 0.0:
+		return
+	var view: Vector2 = get_viewport_rect().size
+	for i in 70:
+		var y: float = randf() * view.y
+		var c: float = randf_range(0.3, 1.0)
+		_noise.draw_rect(Rect2(randf() * view.x * 0.6, y, randf_range(40.0, view.x * 0.5), randf_range(1.0, 4.0)), Color(c, c, c, 0.35 * strength))
+	for i in 30:
+		var c2: float = randf()
+		_noise.draw_rect(Rect2(randf() * view.x, randf() * view.y, 8, 8), Color(c2, c2, c2, 0.5 * strength))
+
+
+## Ronde 37: kort helemaal zwart, dan pas de tekst.
+func _start_black() -> void:
+	_phase = "black"
+	_left = RowSettings.number(ROW, "black_seconds", 0.8, 0.1, 10.0)
+	if _noise != null:
+		_noise.queue_free()
+		_noise = null
+	_scroll.visible = false
+	_black = ColorRect.new()
+	_black.color = Color.BLACK
+	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_black)
+
+
+## Kort: "De wereld is gegroeid" (de credits worden onderbroken). Lang: "Bedankt voor het spelen!".
 func _start_ending() -> void:
 	_ending = true
+	_phase = "ending"
 	_left = RowSettings.number(ROW, "grow_seconds", 2.5, 0.5, 20.0)
 	var tween: Tween = create_tween()
 	tween.tween_property(_scroll, "modulate:a", 0.0, 0.6)
-	_end_label = _line("Bedankt voor het spelen!" if _full else "De wereld groeit...", 46, Color(0.6, 1.0, 0.7))
+	_end_label = _line("Bedankt voor het spelen!" if _full else "De wereld is gegroeid", 46, Color(0.6, 1.0, 0.7))
 	_end_label.position = Vector2((get_viewport_rect().size.x - 900.0) / 2.0, get_viewport_rect().size.y / 2.0 - 40.0)
 	add_child(_end_label)
+	if not _full:
+		_end_label.modulate.a = 0.0
+		create_tween().tween_property(_end_label, "modulate:a", 1.0, 0.8)
 	if not _full:
 		Sfx.play_ui("world_grow")
 		GameCamera.shake(0.3 * GameSettings.flash())
