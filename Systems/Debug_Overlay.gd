@@ -140,53 +140,43 @@ func _rebuild_dashboard() -> void:
 	
 	var weapon_mode_names: Array = ["SSOT", "AUTO", "SEMI"]
 
-	# Voortgang van de save: hoe vaak de boss al verslagen is (voor testen van de wereldgrootte).
-	_add_boss_wins_row()
-	# Alle voortgang van dit slot wissen (Daan, 29 nov). Twee keer klikken, zie _reset_progress.
-	var armed: bool = Time.get_ticks_msec() < _reset_armed_until
-	_add_dashboard_row("Voortgang", "Dit slot helemaal leeg", "ZEKER? Klik nog eens" if armed else "Alles resetten", _reset_progress)
-
+	# Ronde 37 (Daan): de knoppen in groepen: speler, beweging, gevecht en wapens, wereld, voortgang.
+	_add_header("--- SPELER ---")
 	_add_dashboard_row("God Mode", "Geen schade/energie", "Toggle: " + ("AAN" if Game.debug_is_invincible else "UIT"), _toggle_invincible)
 	_add_dashboard_row("Refill", "HP, schild, energie", "Alles vol", _refill_player)
-	_add_dashboard_row("Oorlogskaart", "Factie-oorlog", "Kaart: " + ("AAN" if _war_map_visible() else "UIT"), _toggle_war_map)
-	_add_dashboard_row("Oorlog tempo", "Tijd versnellen", "Snelheid: [" + str(FactionWar.debug_time_scale) + "x]", _cycle_war_speed)
-	_add_dashboard_row("One Punch", "Status: Live", "Toggle: " + ("AAN" if Game.debug_damage_multiplier > 1.0 else "UIT"), _toggle_damage)
-	_add_dashboard_row("Weapon Mode", "Stand", "Modus: [" + weapon_mode_names[clampi(Game.debug_weapon_mode, 0, 2)] + "]", _toggle_weapon_mode)
-	_add_dashboard_row("AI-labels", "Wat vijanden doen", "Labels: " + ("AAN" if Game.debug_ai_labels else "UIT"), _toggle_ai_labels)
 	_add_dashboard_row("Zicht", "Zichtcirkel (stappen)", "Stand: [" + ("UIT" if Game.debug_view_scale <= 0.0 else str(Game.debug_view_scale) + "x") + "]", _cycle_view)
 	_add_dashboard_row("Zoomtest", "Kamer en camera", "Camera: [" + ("HELE KAMER" if Game.debug_zoom_overview else "NORMAAL") + "]", _toggle_classic_room)
-	_add_dashboard_row("Zuiden", "Terug naar het zuiden", "Toggle: " + ("OPEN" if RunState.extra.get("south_unlocked", false) else "DICHT"), _toggle_south)
 	_add_dashboard_row("Omkeer-item", "Stats omdraaien", "Gebruiken", _use_reverse_item)
-	_add_dashboard_row("Chaos-item", "Skill tree herschikken", "Herschikken", _use_chaos_item)
-	_add_dashboard_row("Omlaag-sprong", "Klaar: %d" % RunState.backtrack_points(), "+1 sprong", _add_backtrack)
-	_add_dashboard_row("Mirror Spawn", "Transitielogica", "Modus: [" + ("MIRROR" if Game.debug_use_mirror_spawn else "CENTER") + "]", _toggle_mirror_spawn)
-	
+	_add_dashboard_row("Eenmalig item", "In het itemvak (Q / R1)", "Geef: " + ItemSlots.display_name(_next_item_id()), _give_next_item)
+	_add_header("--- BEWEGING ---")
 	_add_dashboard_row("Max Speed", "Multiplier", "Mult: [" + str(Game.debug_max_speed_multiplier) + "x]", _cycle_max_speed)
 	_add_dashboard_row("Acceleration", "Multiplier", "Mult: [" + str(Game.debug_acceleration_multiplier) + "x]", _cycle_accel)
 	_add_dashboard_row("Friction", "Multiplier", "Mult: [" + str(Game.debug_friction_multiplier) + "x]", _cycle_friction)
-	
+	_add_dashboard_row("Mirror Spawn", "Transitielogica", "Modus: [" + ("MIRROR" if Game.debug_use_mirror_spawn else "CENTER") + "]", _toggle_mirror_spawn)
+	_add_dashboard_row("Zuiden", "Terug naar het zuiden", "Toggle: " + ("OPEN" if RunState.extra.get("south_unlocked", false) else "DICHT"), _toggle_south)
+	_add_dashboard_row("Omlaag-sprong", "Klaar: %d" % RunState.backtrack_points(), "+1 sprong", _add_backtrack)
+	_add_header("--- GEVECHT ---")
+	_add_dashboard_row("One Punch", "Status: Live", "Toggle: " + ("AAN" if Game.debug_damage_multiplier > 1.0 else "UIT"), _toggle_damage)
+	_add_dashboard_row("Weapon Mode", "Stand", "Modus: [" + weapon_mode_names[clampi(Game.debug_weapon_mode, 0, 2)] + "]", _toggle_weapon_mode)
 	_add_dashboard_row("Bullet Speed", "Multiplier", "Mult: [" + str(Game.debug_bullet_speed_multiplier) + "x]", _cycle_bullet_speed)
 	_add_dashboard_row("Bullet Size", "Multiplier", "Mult: [" + str(Game.debug_bullet_size_multiplier) + "x]", _cycle_bullet_size)
 	_add_dashboard_row("Weapon Range", "Multiplier", "Mult: [" + str(Game.debug_range_multiplier) + "x]", _cycle_range)
 	_add_dashboard_row("Fire Rate", "Schoten per sec", "Mult: [" + str(Game.debug_fire_rate_multiplier) + "x]", _cycle_fire_rate)
 	_add_dashboard_row("Muzzles Spawn", "Live Aantal", "Aantal: [" + ("SSOT" if Game.debug_muzzle_count <= 0 else str(Game.debug_muzzle_count)) + "]", _cycle_muzzles)
-
-	# Speciale kamers (Daan, 6 dec): met één klik erheen om ze te testen.
-	_add_special_rooms()
-	# Eenmalige items: één knop; elke klik legt het volgende item (alfabetisch) in het itemvak.
+	_add_dashboard_row("AI-labels", "Wat vijanden doen", "Labels: " + ("AAN" if Game.debug_ai_labels else "UIT"), _toggle_ai_labels)
+	_add_header("--- WERELD ---")
+	_add_dashboard_row("Oorlogskaart", "Factie-oorlog", "Kaart: " + ("AAN" if _war_map_visible() else "UIT"), _toggle_war_map)
+	_add_dashboard_row("Oorlog tempo", "Tijd versnellen", "Snelheid: [" + str(FactionWar.debug_time_scale) + "x]", _cycle_war_speed)
 	_add_dashboard_row("Wild Aliens", "Aaseters + koningin", "Zet neer (%d + 1)" % DEBUG_ALIEN_COUNT, _spawn_aliens)
 	_add_dashboard_row("Konvooi", "Factie van deze kamer", "Zet neer", _spawn_convoy)
-	# Ronde 34: alles uit het archief los te testen.
 	_add_dashboard_row("Monoliet", "Gave kiezen", "Zet neer", _r34.bind("monolith"))
 	_add_dashboard_row("Event", "Willekeurige mayday", "Mayday", _r34.bind("mayday"))
 	_add_dashboard_row("Event", "Willekeurige zoek-en-vernietig", "Zoek en vernietig", _r34.bind("search_destroy"))
 	_add_dashboard_row("Easter egg", "Portaal / dolfijnen / Voyager", "Volgende", _r34.bind("egg"))
 	_add_dashboard_row("HQ hacken", "Zone bij je schip", "Zet neer", _r34.bind("hack"))
 	_add_dashboard_row("Terminal", "Ruilbeurs + items", "Zet neer", _r34.bind("terminal"))
-	_add_dashboard_row("Credits", "Verlaat de run!", "Kort", _r34.bind("credits_short"))
-	_add_dashboard_row("Credits", "Verlaat de run!", "Lang", _r34.bind("credits_full"))
-	_add_dashboard_row("Eenmalig item", "In het itemvak (Q / R1)", "Geef: " + ItemSlots.display_name(_next_item_id()), _give_next_item)
-
+	# Speciale kamers (Daan, 6 dec): met één klik erheen om ze te testen.
+	_add_special_rooms()
 	# Wapens: elk wapen uit de SSOT als knop. Het wapen komt naast de speler op de grond te liggen,
 	# zodat je het oppakken en ruilen (alle vier de vakken vol = E) kunt testen.
 	var weapons_label = Label.new()
@@ -202,6 +192,14 @@ func _rebuild_dashboard() -> void:
 		btn_weapon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn_weapon.pressed.connect(_spawn_weapon.bind(str(weapon_id)))
 		weapons_grid.add_child(btn_weapon)
+
+	_add_header("--- VOORTGANG EN SAVE ---")
+	_add_boss_wins_row()
+	var armed: bool = Time.get_ticks_msec() < _reset_armed_until
+	_add_dashboard_row("Voortgang", "Dit slot helemaal leeg", "ZEKER? Klik nog eens" if armed else "Alles resetten", _reset_progress)
+	_add_dashboard_row("Chaos-item", "Skill tree herschikken", "Herschikken", _use_chaos_item)
+	_add_dashboard_row("Credits", "Verlaat de run!", "Kort", _r34.bind("credits_short"))
+	_add_dashboard_row("Credits", "Verlaat de run!", "Lang", _r34.bind("credits_full"))
 
 	var money_label = Label.new()
 	money_label.text = "--- ECONOMIE CHEATS ---"
@@ -222,6 +220,15 @@ func _rebuild_dashboard() -> void:
 	btn_del_money.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_del_money.pressed.connect(_reset_money)
 	econ_hbox.add_child(btn_del_money)
+
+## Ronde 37: kopje boven een groep knoppen.
+func _add_header(text: String) -> void:
+	var header := Label.new()
+	header.text = text
+	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	header.add_theme_color_override("font_color", Color(0.6, 0.85, 1.0))
+	vbox.add_child(header)
+
 
 func _add_dashboard_row(label_name: String, status_text: String, button_text: String, click_callable: Callable) -> void:
 	var hbox = HBoxContainer.new()
