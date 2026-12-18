@@ -1915,10 +1915,11 @@ func _rock_avoidance() -> Vector2:
 		var dir_away: Vector2 = away / d
 		if heading != Vector2.ZERO and heading.dot(-dir_away) < 0.0:
 			continue  # de rots ligt achter de unit
-		# Opzij (de kant waar de unit al heen staat) plus een beetje weg.
-		var side: Vector2 = dir_away.orthogonal()
-		if heading != Vector2.ZERO and side.dot(heading) < 0.0:
-			side = -side
+		# Opzij: de kant waar de unit al naast het midden van de rots zit (dwars op de vliegrichting).
+		var side: Vector2 = dir_away
+		if heading != Vector2.ZERO:
+			side = dir_away - heading * dir_away.dot(heading)
+			side = side.normalized() if side.length() > 0.05 else heading.orthogonal()
 		push += (dir_away * 0.6 + side * 0.4) * (1.0 - d / reach)
 	return push.limit_length(1.0) * strength
 
