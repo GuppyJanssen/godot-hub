@@ -1620,13 +1620,13 @@ func _scavenge(delta: float) -> bool:
 			_wreck = null
 			return false
 		_wreck = null
-		var reach: float = clampf(EnemyGun.behavior("scavenge_radius"), 0.0, 10000.0)
+		var search: float = clampf(EnemyGun.behavior("scavenge_radius"), 0.0, 10000.0)
 		var found: Array = []
-		for node in SpatialGrid.near(get_tree(), &"neutrals", global_position, reach):
+		for node in SpatialGrid.near(get_tree(), &"neutrals", global_position, search):
 			if is_instance_valid(node) and node is NeutralBody and (node as NeutralBody).kind == "wreck" \
 					and not node.is_queued_for_deletion():
 				var d: float = global_position.distance_squared_to((node as Node2D).global_position)
-				if d < reach * reach:
+				if d < search * search:
 					found.append([d, node])
 		found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 		for i in mini(found.size(), WRECK_CHECKS):

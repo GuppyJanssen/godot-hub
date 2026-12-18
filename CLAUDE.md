@@ -966,3 +966,15 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   hit_react/hit_seek (geraakt → `_investigating` naar de bron), `_bullet_dodge` in `_compute_separation`,
   explore_chance/explore_speed in `_wander` (`_exploring`). Alles in enemy_behavior_settings.
 - CSV-code na ronde 39: **f5bd908b3a27a592**.
+
+## Toegevoegd op 18 december 2026 (40) (profiler-screenshots Maik: haperingen)
+- Profiler: één frame 227 ms; Godot-physics maar 3 ms, scripts 138 ms. Grootste: NeutralBody._draw (~65 ms,
+  draaiende stenen/wrakstukken tekenden elke frame opnieuw, een wrakstuk 10× per keer) en aaseters
+  (_update_skittish → _scavenge → _wreck_is_quiet 870× per frame).
+- NeutralBody (niet de komeet) tekent nu op twee kind-nodes `Art` en `ShadowArt` (`_build_art`, `_draw_art`,
+  `_draw_wreck_on`): één keer getekend, draaien = rotation, schaduwplek/donkerte elke 0,25 s
+  (`_update_shadow`, modulate). Opnieuw tekenen alleen via `_redraw_art` als de vorm verandert.
+- test_body `_scavenge`: zocht elke frame opnieuw als er geen wrak was (klok werd overgeslagen). Nu alleen als
+  de klok om is (gespreid), via SpatialGrid, gesorteerd op afstand en hooguit WRECK_CHECKS (4) rust-controles.
+- Prestatietest `Tools/headless/r40_bench.gd` (40 wrakstukken bij een front, 60 stenen, 12 aaseters, 8
+  factie-units): physics gemiddeld ~5-7 ms → ~3,7-4,4 ms. Tekenwerk meet headless niet (dummy-renderer).
