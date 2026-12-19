@@ -118,10 +118,18 @@ static func apply(levels: Dictionary, seconds: float, extra_multiplier: float = 
 ## hier vastgelegd. Op Easy gebeurt niets. Geeft true terug als er iets veranderd is.
 ## Hoeveel skillpunten er bij het laatste persist_after_run samen terugliepen (death screen, 12 dec).
 static var last_lost: float = 0.0
+## Ronde 43 (Daan 19 dec), voor de samenvatting op het death screen: hoeveel skills echt terugliepen,
+## hoeveel er beschermd waren (keepium) en hoe lang de run duurde (seconden).
+static var last_affected: int = 0
+static var last_protected: int = 0
+static var last_seconds: float = 0.0
 
 
 static func persist_after_run(seconds: float, difficulty: int) -> bool:
 	last_lost = 0.0
+	last_affected = 0
+	last_protected = 0
+	last_seconds = maxf(0.0, seconds)
 	if seconds <= 0.0:
 		return false
 	var skills_decay: bool = decays_after_run(difficulty) or decays_during_run(difficulty)
@@ -139,6 +147,8 @@ static func persist_after_run(seconds: float, difficulty: int) -> bool:
 		if not door and not skills_decay:
 			continue
 		if decays_after_run(difficulty) and kept.has(skill_id):
+			if float(entry.get("level", 0.0)) > 0.0:
+				last_protected += 1
 			continue
 		levels[skill_id] = float(entry.get("level", 0.0))
 		if door:
@@ -151,7 +161,10 @@ static func persist_after_run(seconds: float, difficulty: int) -> bool:
 		return false
 	var decayed: Dictionary = apply(levels, seconds, 1.0, kept, carry)
 	for skill_id in decayed:
-		last_lost += maxf(0.0, float(levels.get(skill_id, 0.0)) - float(decayed[skill_id]))
+		var lost: float = maxf(0.0, float(levels.get(skill_id, 0.0)) - float(decayed[skill_id]))
+		last_lost += lost
+		if lost > 0.001:
+			last_affected += 1
 		# Kommagetal bewaren (3 decimalen), anders gaat een half level verval verloren.
 		meta.skills_data[skill_id]["level"] = snappedf(decayed[skill_id], 0.001)
 	# Het keepium is gebruikt: de slots zijn weer leeg. Auto-vullen: meteen opnieuw, als het past.

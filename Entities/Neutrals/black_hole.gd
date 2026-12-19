@@ -45,8 +45,9 @@ const VISUAL_REACH := 9.0
 const VISUAL_PULL_SHARE := 1.0
 ## Snelheid van de schijf en de kolk-slierten in beeld (alleen uiterlijk).
 const SPIN_SPEED := 1.2
-## Ronde 38 (Daan en Maik): de slierten draaien de andere kant op (nu naar binnen stromend). Alleen uiterlijk.
-const SWIRL_SPEED := -4.5
+## Ronde 43 (Daan 19 dec): de slierten draaien mee en schuiven naar binnen, als een afvoerputje (de richting
+## zit nu in de shader; hier alleen hoe snel). Alleen uiterlijk.
+const SWIRL_SPEED := 4.5
 
 var size: float = 1.0
 var ghost: bool = false
@@ -127,6 +128,19 @@ func _build_visual() -> void:
 	mat.set_shader_parameter("swirl_speed", SWIRL_SPEED)
 	rect.material = mat
 	add_child(rect)
+	_mat = mat
+
+
+## Ronde 43 (Daan 19 dec): de klok van de shader loopt via _process, dus staat stil op pauze.
+var _mat: ShaderMaterial = null
+var _shader_time: float = 0.0
+
+
+func _process(delta: float) -> void:
+	if _mat == null:
+		return
+	_shader_time += delta
+	_mat.set_shader_parameter("time", _shader_time)
 
 
 ## Hoe ver (in kernstralen) het beeld loopt: minstens VISUAL_REACH, en tot ~85% van de trekafstand.

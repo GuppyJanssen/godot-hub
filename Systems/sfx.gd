@@ -53,6 +53,8 @@ const CATALOG := {
 	"queen_spit": {"vol": -4.0, "voices": 3, "pitch": 0.1},  # ronde 37: koningin spuugt zuur
 	"queen_roar": {"vol": -2.0, "voices": 1, "pitch": 0.0},  # ronde 37: koningin naar een nieuwe fase
 	"egg_hatch": {"vol": -6.0, "voices": 3, "pitch": 0.15},  # ronde 37: alien-ei komt uit
+	"egg_break": {"vol": -6.0, "voices": 3, "pitch": 0.15},  # ronde 43: ei kapotgeschoten (er komt niets uit)
+	"maser_focus": {"vol": -8.0, "voices": 1, "gap": 0.5},  # ronde 43: Maser-straal helemaal gefocust
 	"achievement": {"vol": -4.0, "voices": 1, "pitch": 0.0},  # ronde 37: achievement behaald
 	"flare_drop": {"vol": -6.0, "voices": 2, "pitch": 0.1},  # ronde 37: flare/baken neergezet
 	"credits_glitch": {"vol": -6.0, "voices": 1, "pitch": 0.0},  # ronde 37: haperende credits (placeholder)

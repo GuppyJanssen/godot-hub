@@ -63,7 +63,7 @@ func _build_ui() -> void:
 		box.add_child(_label(tr("Bossoverwinningen: %d. De wereld wordt groter.") % SaveSystem.new().get_loaded_meta_progress().boss_wins, 20, Color(0.7, 1.0, 0.75)))
 	else:
 		box.add_child(_label(tr("Gedood door: %s") % str(_summary.get("cause", "?")).left(80), 20, Color(1.0, 0.7, 0.6)))
-	box.add_child(_label(tr("Teruggelopen skillpunten: %d") % roundi(SkillDecay.last_lost), 20, Color(0.85, 0.8, 1.0)))
+	box.add_child(_label(_decay_text(), 20, Color(0.85, 0.8, 1.0)))
 
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 16)
@@ -156,3 +156,16 @@ func _go(path: String) -> void:
 	if is_instance_valid(Game):
 		Game.remove_meta("last_run_summary")
 	get_tree().change_scene_to_file(path)
+
+
+## Ronde 43 (Daan 19 dec): hoe lang de run duurde, hoeveel skills terugliepen (en hoeveel beschermd waren
+## met keepium) en hoeveel punten samen. Bijvoorbeeld:
+## "Run duur: 5 min 12 s · Teruggelopen skills: 4 (1 beschermd) · Totaal 21 punten omlaag"
+func _decay_text() -> String:
+	var seconds: int = maxi(0, roundi(SkillDecay.last_seconds))
+	var duration: String = tr("%d min %d s") % [floori(seconds / 60.0), seconds % 60]
+	var skills: String = str(SkillDecay.last_affected)
+	if SkillDecay.last_protected > 0:
+		skills += " " + tr("(%d beschermd)") % SkillDecay.last_protected
+	return tr("Run duur: %s   ·   Teruggelopen skills: %s   ·   Totaal %d punten omlaag") % [
+			duration, skills, roundi(SkillDecay.last_lost)]

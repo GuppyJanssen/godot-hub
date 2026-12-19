@@ -35,10 +35,14 @@ func _ready() -> void:
 	# Instellingen (taal, scherm, volume) eerst, zodat het eerste scherm al in de goede taal is.
 	GameSettings.load_settings()
 	GameSettings.apply()
-	add_child(FpsCounter.new())
-	# Speellog (ronde 42, testwerkwijze): alleen in debug-builds (editor en debug-export).
-	if OS.is_debug_build():
-		add_child(PlayLog.new())
+	# De hoofdscène (Systems/Game.tscn) gebruikt hetzelfde script als de autoload "Game". Alleen de autoload
+	# maakt de FPS-teller en het speellog: de hoofdscène verdwijnt bij de eerste scènewissel, en haar
+	# speellog zette het log dan voor iedereen uit (ronde 43, Daans testrondes werden niet gelogd).
+	if self == get_tree().root.get_node_or_null(^"Game"):
+		add_child(FpsCounter.new())
+		# Speellog (ronde 42, testwerkwijze): alleen in debug-builds (editor en debug-export).
+		if OS.is_debug_build():
+			add_child(PlayLog.new())
 	var save_system = load("res://Systems/SaveSystem.gd").new()
 	var remembered_slot = save_system.load_last_used_slot()
 	

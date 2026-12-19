@@ -482,7 +482,9 @@ func _on_body_entered(body: Node2D) -> void:
 		return  # jouw kogels gaan door je lokdoel en verliefde vijanden heen
 	if from_enemy and not neutral and not TargetPicker.is_hostile_to(shooter_faction, body):
 		return  # vijandkogels gaan door de eigen factie heen (en raken niets zonder factie)
-	if neutral or body.is_in_group("targets") or body.is_in_group("Enemies") or body.is_in_group("enemies"):
+	# "shootables" (ronde 43): dingen die alleen de speler kapot kan schieten, zoals de eieren van de koningin.
+	if neutral or body.is_in_group("targets") or body.is_in_group("Enemies") or body.is_in_group("enemies") \
+			or (not from_enemy and body.is_in_group("shootables")):
 		if _hit_ids.has(body.get_instance_id()):
 			return  # dit doel is al geraakt (pierce/bounce)
 		_hit_ids[body.get_instance_id()] = true

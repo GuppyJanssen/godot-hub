@@ -2144,6 +2144,99 @@ func _look_around(player: Node2D) -> void:
 		return
 
 
+# --- BESCHOTEN SCOUTS (ronde 43, Daan 19 dec) ---
+# "Wanneer de scouts beschoten worden, gaan alle dichtbijzijnde scouts meteen af op waar de kogels vandaan
+# kwamen, maar ze nemen zichzelf in bescherming indien mogelijk. Zien ze hun doel nog niet, dan sturen ze
+# wel de spores die richting op, maar markeren ze het doel nog niet."
+# - Waar de kogel vandaan kwam: de plek van de speler (de schutter), een beetje onnauwkeurig (SHOT_GUESS).
+# - Wie telt als scout: een unit met ogen (behavior_scan_radius > 0); bij Vanguard zijn dat de scouts
+#   (heavy), de spores zijn blind (keuze Claude: geldt zo ook voor kijkers van andere facties).
+# - Units met ogen binnen scout_call_radius (zelfde factie, niet al in alarm) krijgen die plek.
+#   Elke scout gaat naar dekking: een steen of wrak binnen cover_radius, aan de kant van de schutter
+#   bekeken achter de steen. Geen steen = rechtstreeks, en kogels ontwijken (hit_react).
+# - Spores (blind, zonder ogen) van de factie binnen spore_call_radius gaan die kant op kijken, zonder
+#   alarm en zonder markering. Pas als een scout de speler echt ziet, volgen alarm en markering zoals altijd.
+# Prestaties: alleen bij een treffer, via SpatialGrid (geen groepsscan); max SCOUT_CALL_MAX units.
+const SHOT_GUESS := 80.0
+const SCOUT_CALL_MAX := 24
+const COVER_GAP := 30.0
+
+
+func _shot_origin(hit_dir: Vector2) -> Vector2:
+	var shooter: Node2D = Game.active_player
+	var origin: Vector2 = shooter.global_position if is_instance_valid(shooter) \
+			else global_position - hit_dir.normalized() * clampf(EnemyGun.behavior("hit_seek"), 0.0, 3000.0)
+	return _reachable(origin + Vector2(randf_range(-SHOT_GUESS, SHOT_GUESS), randf_range(-SHOT_GUESS, SHOT_GUESS)))
+
+
+func _scouts_under_fire(origin: Vector2) -> void:
+	if not is_inside_tree():
+		return
+	scout_take_cover(origin)
+	var tree: SceneTree = get_tree()
+	var called: int = 0
+	var scout_reach: float = clampf(EnemyGun.behavior("scout_call_radius"), 0.0, 8000.0)
+	var spore_reach: float = clampf(EnemyGun.behavior("spore_call_radius"), 0.0, 8000.0)
+	for node in SpatialGrid.near(tree, &"enemies", global_position, maxf(scout_reach, spore_reach)):
+		if called >= SCOUT_CALL_MAX:
+			break
+		# Alleen units met dit script (test_body heeft geen class_name): herkend aan scout_take_cover.
+		if not is_instance_valid(node) or node == self or not node.has_method("scout_take_cover"):
+			continue
+		var unit: Node2D = node as Node2D
+		if str(unit.get("faction")) != faction or unit.get("passive") == true or unit.get("alerted") == true \
+				or int(unit.get("current_health")) <= 0:
+			continue
+		var d: float = unit.global_position.distance_to(global_position)
+		if float(unit.get("scan_radius")) > 0.0 and d <= scout_reach:
+			unit.call("scout_take_cover", origin)
+			called += 1
+		elif float(unit.get("scan_radius")) <= 0.0 and d <= spore_reach:
+			unit.call("go_look_at", origin)  # spore: wel die kant op, geen alarm, geen markering
+			called += 1
+	if called > 0:
+		PlayLog.note_event("scouts beschoten: %d units reageren" % called)
+
+
+## Naar de schutter toe, via dekking als er een steen of wrak in de buurt is.
+func scout_take_cover(origin: Vector2) -> void:
+	if alerted or current_health <= 0:
+		return
+	_hit_react_left = maxf(_hit_react_left, clampf(EnemyGun.behavior("hit_react"), 0.0, 30.0))
+	var cover: Vector2 = _cover_from(origin)
+	go_look_at(cover if cover != Vector2.INF else origin)
+
+
+## Gaat kijken bij 'point' (zonder alarm en zonder de speler te markeren).
+func go_look_at(point: Vector2) -> void:
+	if alerted or current_health <= 0 or passive:
+		return
+	_investigate_target = _reachable(point)
+	_investigating = true
+
+
+## Een plek achter een steen of wrak (vanaf de schutter gezien), binnen cover_radius. Vector2.INF = geen.
+func _cover_from(origin: Vector2) -> Vector2:
+	var reach: float = clampf(EnemyGun.behavior("cover_radius"), 0.0, 3000.0)
+	if reach <= 0.0:
+		return Vector2.INF
+	var best: Vector2 = Vector2.INF
+	var best_d: float = INF
+	for node in SpatialGrid.near(get_tree(), &"neutrals", global_position, reach):
+		if not is_instance_valid(node) or not node is NeutralBody:
+			continue
+		var rock: NeutralBody = node as NeutralBody
+		if rock.kind == "comet":
+			continue
+		var away: Vector2 = (rock.global_position - origin).normalized()
+		var spot: Vector2 = rock.global_position + away * (rock.radius() + body_radius + COVER_GAP)
+		var d: float = global_position.distance_squared_to(spot)
+		if d < best_d:
+			best_d = d
+			best = spot
+	return best
+
+
 # Ziet de vijand de speler? Binnen kijkafstand, en niets ertussen.
 func _can_see(player: Node2D) -> bool:
 	if scan_radius <= 0.0 or _blind_left > 0.0:
@@ -2455,6 +2548,11 @@ func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZER
 		if not alerted and not _chases_player():
 			_investigate_target = global_position - hit_dir.normalized() * clampf(EnemyGun.behavior("hit_seek"), 0.0, 3000.0)
 			_investigating = true
+	# Ronde 43 (Daan 19 dec): een scout die door de speler beschoten wordt, roept meteen (ook als hij dit
+	# niet overleeft) de scouts in de buurt; die gaan naar waar de kogels vandaan kwamen, via dekking.
+	if hit_by_faction == DamageCalc.PLAYER_SIDE and hit_dir != Vector2.ZERO and scan_radius > 0.0 \
+			and faction != "" and not passive and not _charmed:
+		_scouts_under_fire(_shot_origin(hit_dir))
 
 	if current_health <= 0:
 		call_deferred("_deferred_death", hit_dir)

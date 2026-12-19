@@ -481,7 +481,9 @@ func _physics_process(delta: float) -> void:
 	if not stunned:
 		_update_reload(delta)
 	var alt_charging: bool = is_instance_valid(_alt_fire) and _alt_fire.is_charging()
-	if can_fire and not alt_charging and not stunned:
+	# Ronde 43: een straalwapen (Maser) schiet geen kogels; de straal zit in AltFire.
+	var weapon_is_beam: bool = float(current_weapon_stats.get("is_beam", 0.0)) == 1.0
+	if can_fire and not alt_charging and not stunned and not weapon_is_beam:
 		var weapon_is_auto: bool = float(current_weapon_stats.get("is_full_auto", 0.0)) == 1.0
 		if weapon_is_auto:
 			if Input.is_action_pressed("fire_primary"):
@@ -697,6 +699,7 @@ func _load_weapon_stats(weapon_key: String) -> void:
 		"cluster_count": w.cluster_count,
 		"cluster_damage": w.cluster_damage,
 		"is_spray": 1.0 if w.is_spray else 0.0,
+		"is_beam": 1.0 if w.is_beam else 0.0,
 		"bullet_push": w.bullet_push,
 		"bullet_push_cooldown": w.bullet_push_cooldown,
 		"homing_turn": w.homing_turn,
@@ -942,7 +945,11 @@ func spend_weapon_ammo(amount: float) -> bool:
 ##   sweet_start:0.45/sweet_width:0.15/fail_penalty:0.5
 ## Wisselen van wapen breekt het herladen af (het magazijn blijft zoals het was).
 const RELOAD_ACTION := "reload"
-const RELOAD_DEFAULTS := {"sweet_start": 0.45, "sweet_width": 0.15, "fail_penalty": 0.5}
+## auto_grace (ronde 43, Daan 19 dec): begint het herladen vanzelf (magazijn leeg) en druk je binnen zoveel
+## seconden toch nog op R, dan telt die druk niet als poging (je wilde zelf herladen, geen straf).
+const RELOAD_DEFAULTS := {"sweet_start": 0.45, "sweet_width": 0.15, "fail_penalty": 0.5, "auto_grace": 0.3}
+## Wanneer het herladen vanzelf begon (Time-seconden), of -1 als je het zelf startte.
+var _reload_auto_at: float = -1.0
 var _reload_left: float = 0.0
 var _reload_total: float = 0.0
 var _reload_weapon: String = ""
@@ -1006,11 +1013,13 @@ func reload_sweet_spot() -> Vector2:
 	return Vector2(reload_setting("sweet_start"), reload_setting("sweet_width"))
 
 
-func start_reload() -> void:
+## by_hand = de speler drukte zelf op herladen; anders begint het vanzelf (magazijn leeg).
+func start_reload(by_hand: bool = false) -> void:
 	var weapon_key: String = str(Game.active_weapon_key)
 	var clip: int = _clip()
 	if is_reloading() or not RunState.can_reload(weapon_key, clip):
 		return
+	_reload_auto_at = -1.0 if by_hand else Time.get_ticks_msec() / 1000.0
 	_reload_total = maxf(0.05, float(current_weapon_stats.get("reload_time", 1.0)))
 	_reload_left = _reload_total
 	_reload_weapon = weapon_key
@@ -1021,9 +1030,12 @@ func start_reload() -> void:
 ## De herlaadknop: niet aan het herladen = beginnen; wel = de poging op het juiste moment.
 func _press_reload() -> void:
 	if not is_reloading():
-		start_reload()
+		start_reload(true)
 		return
 	if _reload_tried:
+		return
+	# Net vanzelf begonnen? Dan was deze druk bedoeld om te herladen, niet als poging: negeren.
+	if _reload_auto_at >= 0.0 and Time.get_ticks_msec() / 1000.0 - _reload_auto_at < reload_setting("auto_grace"):
 		return
 	_reload_tried = true
 	var progress: float = reload_progress()

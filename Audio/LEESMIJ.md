@@ -224,3 +224,7 @@ Vijanden gebruiken hetzelfde wapengeluid, 15% lager en 4 dB zachter.
 
 ## Ronde 37 (18 dec 2026), placeholders van Claude
 weapon_level_up, queen_spit, queen_roar, egg_hatch, achievement, flare_drop, credits_glitch (Audio/Placeholders/SFX).
+
+## Nieuw in ronde 43 (19 dec)
+egg_break (ei van de koningin kapotgeschoten: knak, er komt niets uit), maser_focus (Maser-straal helemaal
+gefocust door stil te staan: korte stijgende toon). Placeholders in Audio/Placeholders/SFX.

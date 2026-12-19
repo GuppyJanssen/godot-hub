@@ -102,10 +102,17 @@ func _build_visual() -> void:
 	mat.set_shader_parameter("swirl_speed", 3.0)
 	_visual.material = mat
 	add_child(_visual)
+	_mat = mat
+
+
+## Ronde 43: de klok van de shader loopt via _process (staat stil op pauze), zie BlackHole.
+var _mat: ShaderMaterial = null
 
 
 func _process(delta: float) -> void:
 	_time += delta
+	if _mat != null:
+		_mat.set_shader_parameter("time", _time)
 	if _visual != null:
 		_visual.modulate.a = 0.35 if _is_empty() else 1.0
 	else:

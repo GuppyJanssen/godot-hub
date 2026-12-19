@@ -1015,3 +1015,35 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - **F1 > TESTEN**: FPS in beeld (GameSettings show_fps), Speellog aan/uit, Speellog-map openen.
 - Drempels in play_log.gd zijn keuze Claude (testgereedschap, niet in de SSoT). Rooktest `Tools/headless/r42_test.gd`.
 - Headless schrijft de VM honderden "Not supported by this display server"-fouten; op Daans pc komen die niet.
+
+## Toegevoegd op 19 december 2026 (43) (feedback Daan 19 dec)
+- **Speellog-fout:** de hoofdscène `Systems/Game.tscn` gebruikt ook `Game.gd`. Die maakte een tweede PlayLog die bij de
+  eerste scènewissel verdween en `_inst` op null zette: er werd niets gelogd. Nu maakt alleen de autoload (`/root/Game`)
+  de FpsCounter en het PlayLog; PlayLog weigert een tweede; de session-regel komt een frame later (CSV-code bekend).
+- **Skill tree koopregel:** `_parent_unlocked` = token of `_reached(parent)`. Bereikt = midden, punten, ooit gekocht/
+  vrijgespeeld, of gratis + in zicht + deur open + voorouder bereikt (`_reached_cache`, per update leeg). Vroeger telde
+  een gratis skill (leeg cost_unlock) altijd als vrijgespeeld; zo bleef Further te koop achter een "?" met slotje.
+  `_view_state` (in zicht / vergeten) eerst voor alle skills, dan pas de koopregel.
+- **Wapen oprapen:** `RunState.add_weapon` kiest het nieuwe wapen alleen als het gekozen vak leeg is.
+- **Maser = straal:** weapon_type "beam" (`SsotWeapon.is_beam`, Player schiet dan geen kogels). De straal zit in AltFire
+  (`_process_beam(delta, true)` op actie fire_primary, `_primary_beam`, `_beam_is_primary`). Focus-buff: special_settings
+  focus_time / focus_max / focus_radius / still_speed (RowSettings); vs_neutral / vs_building via `_target_factor`.
+  Geluid shoot_maser per tick, maser_focus bij volle buff.
+- **Laserbeam:** base_damage 1, base_fire_rate 0.065 (sheet, Wapens-tab).
+- **Grot van de koningin:** `QueenRoom.is_cave_room` (mini-baaskamer of boss room met x_queen) = NeutralPopulator zet
+  niets neer. `AlienEgg` is nu een StaticBody2D op laag 2 in groep "shootables" (WeaponOutput en de straal raken die;
+  vijandkogels niet), zweeft via position, egg_health / egg_float in world/special_settings. Kapot = niets uit (egg_break).
+- **Herladen:** `start_reload(by_hand)`; reload_settings auto_grace (0.3): R binnen die tijd na vanzelf herladen wordt
+  genegeerd. sweet_start 0.375 / sweet_width 0.3. ReloadBar: hoogte 12, breedte 3 × body_radius.
+- **Nevel:** remt speler, enemies, targets, loot en neutrals (velocity), niet kometen, factie x of kogels (`_nebula_slows`).
+- **Death screen:** `SkillDecay.last_affected / last_protected / last_seconds`; `_decay_text()` (vertalingen erbij).
+- **Beschoten unit met ogen:** `_scouts_under_fire(origin)` (test_body): units met ogen van de factie binnen
+  scout_call_radius → `scout_take_cover` (dekking achter een NeutralBody binnen cover_radius, anders naar de schutter),
+  blinde units binnen spore_call_radius → `go_look_at` (geen alarm, geen markering). enemy_behavior_settings.
+  test_body heeft geen class_name: andere units via has_method("scout_take_cover") en .get().
+- **Zwart/wit gat:** shader-uniform `time` (BlackHole/WhiteHole._process, staat stil op pauze; menu gebruikt TIME).
+  Spiraal = 3·hoek − 6·ln r − dir·tijd·|swirl_speed|: draait mee en schuift naar binnen (wit gat naar buiten).
+  SWIRL_SPEED 4.5.
+- Valkuil: weapon_output.gd heeft geen class_name (`WeaponOutput.` werkt niet buiten dat script).
+- Sheet via Apps Script `main43` (+ `openPunten43_`): tests 403-414, geluiden egg_break / maser_focus, Brainstorm leeg.
+  CSV-code na ronde 43: **a690a4227a850775** (397 regels). Rooktest `Tools/headless/r43_test.gd`.

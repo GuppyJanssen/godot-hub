@@ -93,7 +93,8 @@ var _was_god: bool = false
 # ================================================================ opstarten
 
 func _ready() -> void:
-	if not OS.is_debug_build():
+	# Maar één speellog tegelijk (een tweede zou het eerste bij weggaan uitzetten).
+	if not OS.is_debug_build() or _inst != null:
 		queue_free()
 		return
 	_inst = self
@@ -103,10 +104,15 @@ func _ready() -> void:
 	_catcher = ErrorCatcher.new()
 	_catcher.owner_log = self
 	OS.add_logger(_catcher)
+	_was_god = Game.debug_is_invincible
+	# Game staat vóór Ssot in de autoload-lijst: de CSV-code is er pas een frame later.
+	_write_session.call_deferred()
+
+
+func _write_session() -> void:
 	write({"t": "session", "godot": Engine.get_version_info().get("string", ""),
 			"csv_code": Ssot.csv_code, "screen": str(DisplayServer.window_get_size()),
 			"os": OS.get_name(), "editor": OS.has_feature("editor")})
-	_was_god = Game.debug_is_invincible
 	flush()
 
 

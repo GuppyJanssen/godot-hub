@@ -10,7 +10,9 @@ class_name ReloadBar
 ## - Hoogte, afstand en kleuren zijn opmaak (layout-constanten), geen balanswaarden.
 ## - Leest alleen Player.reload_progress / reload_sweet_spot / body_radius; geen eigen staat.
 
-const BAR_HEIGHT := 7.0
+## Ronde 43 (Daan 19 dec): balkje groter (was 7 hoog en 2 × body_radius breed).
+const BAR_HEIGHT := 12.0
+const WIDTH_FACTOR := 3.0
 const GAP := 10.0
 const BACK_COLOR := Color(0.0, 0.0, 0.0, 0.6)
 const FILL_COLOR := Color(0.55, 0.75, 1.0)
@@ -52,8 +54,8 @@ func _draw() -> void:
 		return
 	var radius_raw: Variant = _player.get("body_radius")
 	var radius: float = clampf(float(radius_raw) if radius_raw is float else 30.0, 8.0, 200.0)
-	var width: float = radius * 2.0
-	var rect := Rect2(Vector2(-radius, radius + GAP), Vector2(width, BAR_HEIGHT))
+	var width: float = radius * WIDTH_FACTOR
+	var rect := Rect2(Vector2(-width / 2.0, radius + GAP), Vector2(width, BAR_HEIGHT))
 	var progress: float = clampf(float(_player.call("reload_progress")), 0.0, 1.0)
 	draw_rect(rect, BACK_COLOR)
 	var sweet: Vector2 = _player.call("reload_sweet_spot") if _player.has_method("reload_sweet_spot") else Vector2.ZERO

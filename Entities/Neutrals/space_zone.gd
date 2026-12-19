@@ -6,7 +6,7 @@ class_name SpaceZone
 ##              erin zit mee: speler, units, loot en neutrals. Ertegenin vliegen kost moeite.
 ##   dust       stofwolk: units erin zie je niet (alleen met de radar-skill, dan als schim); zit jij erin,
 ##              dan zien vijanden je pas van dichtbij.
-##   nebula     nevel: remt alles af (speler en units).
+##   nebula     nevel: remt alles af behalve kogels, kometen en Wild Aliens (ronde 43).
 ##   radiation / heat / cold   gevarenzone: schade over tijd van dat element. Een actieve scheepsmodule
 ##              van hetzelfde element beschermt je; units van dat element hebben er weinig last van
 ##              (hun eigen weerstand, DamageCalc).
@@ -128,12 +128,21 @@ func _physics_process(delta: float) -> void:
 					elif "velocity" in node and node.get("velocity") is Vector2:
 						node.velocity += push
 		"nebula":
+			# Ronde 43 (Daan 19 dec): de nevel remt ALLES af, behalve kogels, kometen en Wild Aliens:
+			# de speler, units en gebouwen, loot, asteroïden, wrakstukken en mijnen met vaart.
 			var drag: float = setting("nebula_drag") * delta
 			if is_instance_valid(player) and contains(player.global_position) and "velocity" in player:
 				player.velocity = player.velocity.move_toward(Vector2.ZERO, drag)
-			for node in targets:
-				if is_instance_valid(node) and node is CharacterBody2D and contains((node as Node2D).global_position):
-					node.velocity = node.velocity.move_toward(Vector2.ZERO, drag)
+			var seen: Dictionary = {}
+			for node in targets + SpatialGrid.near(get_tree(), &"targets", global_position, reach) \
+					+ SpatialGrid.near(get_tree(), &"loot", global_position, reach) \
+					+ SpatialGrid.near(get_tree(), &"neutrals", global_position, reach):
+				if not is_instance_valid(node) or seen.has(node) or node == player or not node is Node2D:
+					continue
+				seen[node] = true
+				if not _nebula_slows(node) or not contains((node as Node2D).global_position):
+					continue
+				node.velocity = (node.velocity as Vector2).move_toward(Vector2.ZERO, drag)
 		"dust":
 			_update_dust(player, targets, delta)
 		_:
@@ -150,6 +159,18 @@ func _physics_process(delta: float) -> void:
 	# hoeven niet elke frame opnieuw getekend te worden (het plaatje is groot).
 	if kind == "wind":
 		queue_redraw()
+
+
+## Remt de nevel dit af? Niet: kometen, Wild Aliens (factie x) en alles zonder snelheid. Kogels zitten
+## in geen van de groepen die de nevel bekijkt.
+static func _nebula_slows(node: Node) -> bool:
+	if not "velocity" in node or not node.get("velocity") is Vector2:
+		return false
+	if node is NeutralBody and (node as NeutralBody).kind == "comet":
+		return false
+	if "faction" in node and str(node.get("faction")) == "x":
+		return false
+	return true
 
 
 var _dust_left: float = 0.0

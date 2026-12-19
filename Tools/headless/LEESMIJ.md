@@ -12,3 +12,5 @@ parse-fouten en crashes af voordat Daan test. Hoe het speelt en eruitziet blijft
 - Godot 4.7.2 (linux) staat in de VM in `$HOME/gd/`; Claude werkt op een kopie van de repo (`$HOME/work`).
 - `r42_test.gd`: speellog (PlayLog). Speelt 12 s in een factiekamer (God Mode), wisselt van kamer, sluit de run af en
   print de regels uit het logbestand (room, skill_buy, warning, run_end). Slot 9.
+- `r43_test.gd`: speellog blijft aan na het hoofdscherm, opgeraapt wapen niet gekozen, Maser-straal + focus, beschoten
+  scout roept anderen, grot van de koningin zonder stenen, ei kapotschieten zonder alien. Slot 9.

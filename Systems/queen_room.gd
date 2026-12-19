@@ -20,6 +20,16 @@ static func is_queen_room(ring: int, room_index: int) -> bool:
 	return _rooms().has(Vector2i(ring, room_index))
 
 
+## Ronde 43 (Daan 19 dec): kamers met de grot van de koningin (mini-baaskamer, of de boss room als de
+## koningin de eindbaas is). Daar komen geen asteroïden of andere neutrals: alleen de eieren zweven.
+static func is_cave_room(ring: int, room_index: int) -> bool:
+	if LevelManager.in_test_room:
+		return false
+	if is_queen_room(ring, room_index):
+		return true
+	return ring == LevelManager.LAYER_WIDTHS.size() - 1 and BossOrder.final_boss() == ID
+
+
 static func list() -> Array:
 	return _rooms().keys() if BossOrder.is_mini_boss(ID) else []
 

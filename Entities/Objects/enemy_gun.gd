@@ -99,7 +99,10 @@ static func fire_interval(weapon: SsotWeapon, faction: String, unit_type: String
 ## Ontbreekt een sleutel, dan de waarde uit BEHAVIOR_DEFAULTS.
 const BEHAVIOR_DEFAULTS := {"sight_factor": 0.75, "shoot_sight": 1.0, "hit_react": 3.0, "hit_seek": 600.0, "dodge_radius": 220.0, "dodge_strength": 1.5, "explore_chance": 0.4, "explore_speed": 1.4, "rock_avoid": 1.5, "rock_margin": 140.0, "approach_share": 0.9, "fire_cone": 20.0, "fire_reach": 1.3, "mark_forget": 3.0, "herd_radius": 600.0,
 	"scavenge_radius": 3000.0, "scavenge_dps": 4.0, "hide_distance": 700.0, "nest_max": 4.0, "frenzy_radius": 900.0,
-	"nest_chance": 0.06, "scare_calm": 12.0, "scare_flee": 1600.0, "fight_watch": 900.0}
+	"nest_chance": 0.06, "scare_calm": 12.0, "scare_flee": 1600.0, "fight_watch": 900.0,
+	# Ronde 43 (Daan 19 dec): beschoten scouts roepen scouts in de buurt (scout_call_radius), sturen spores
+	# die kant op (spore_call_radius) en zoeken dekking achter een steen binnen cover_radius (keuze Claude).
+	"scout_call_radius": 1200.0, "spore_call_radius": 1600.0, "cover_radius": 400.0}
 static var _behavior_text: String = "-"
 static var _behavior: Dictionary = {}
 

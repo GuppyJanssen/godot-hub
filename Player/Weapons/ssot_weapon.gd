@@ -37,6 +37,8 @@ var is_push: bool = false
 ## binnen de spreiding, met wat verschil in snelheid, bereik en grootte. Zo is het een brede nevel van
 ## kleine druppels in plaats van een rij kogels. Accuracy telt niet (een nevel mikt niet).
 var is_spray: bool = false
+## weapon_type "beam" (Maser, ronde 43): geen kogels, de gewone vuurknop houdt een straal vast (AltFire).
+var is_beam: bool = false
 ## Duwgolf tegen kogels (alleen via skills/milestones, geen eigen kolom op de wapenrij):
 ## bullet_push 0..1 = hoe sterk vijandkogels worden afgeremd/weggeduwd (1 = helemaal terug),
 ## bullet_push_cooldown = seconden voordat een golf weer kogels kan wegduwen.
@@ -126,6 +128,7 @@ static func from_ssot(weapon_id: String, for_player: bool = true, rank_bonuses: 
 	w.full_auto = weapon_type == "auto" or weapon_type == "spray"
 	w.is_push = weapon_type == "push"
 	w.is_spray = weapon_type == "spray"
+	w.is_beam = weapon_type == "beam"  # ronde 43: Maser = doorlopende straal (AltFire._process_beam)
 	w.special = weapon_type if weapon_type in ["emp", "mine", "drones"] else ""
 	w.cluster_count = clampi(roundi(_stat(weapon_id, "cluster_count", 0.0, for_player)), 0, 32)
 	w.cluster_damage = maxf(0.0, _stat(weapon_id, "cluster_damage", 0.0, for_player))

@@ -41,6 +41,16 @@ class_name AltFire
 ## resistances (DamageCalc), net als een kogel. Energie: zoals gewoon schieten, maar per seconde
 ## (energy per schot / vuursnelheid × damage). Op = de straal stopt.
 ##
+## Maser als doorlopende straal (ronde 43, Daan 19 dec): een wapen met weapon_type "beam" schiet met de
+## GEWONE vuurknop een straal (dezelfde code als de beam hierboven, zonder alt-instellingen). Player schiet
+## dan geen kogels. Focus-buff: sta je (bijna) stil en blijft de straal op dezelfde plek, dan loopt de
+## schade op. Getallen in special_settings van de wapenrij (RowSettings), leeg = standaard (keuze Claude):
+##   focus_time    seconden stilstaan en op één plek schieten tot de volle buff (2)
+##   focus_max     schade-vermenigvuldiger bij de volle buff (2.5)
+##   focus_radius  hoe ver het eindpunt van de straal mag verschuiven en toch "dezelfde plek" is (60 px)
+##   still_speed   onder deze snelheid sta je stil (40 px/s)
+## Wat de buff doet zie je aan de straal: dikker en warmer van kleur (niet alleen kleur).
+##
 ## Half opgeladen = de helft van de bonus (van 1 naar de vermenigvuldiger). Een opgeladen schot is
 ## altijd één kogel uit één loop, zonder spreiding. Energie: zoals een gewoon schot, maal de
 ## schade-vermenigvuldiger (zie Player.fire_primary_weapon).
@@ -58,6 +68,10 @@ class_name AltFire
 ## - Beam-kleur en minimale dikte zijn beeld, geen balans (BEAM_COLOR, BEAM_WIDTH).
 
 const COLUMN_MODE := "weapon_alt_fire"
+const PRIMARY_ACTION := "fire_primary"
+const PRIMARY_BEAM_TYPE := "beam"
+## Kleur van een helemaal gefocuste straal (tekening, geen balans).
+const BEAM_FOCUS_COLOR := Color(1.0, 0.7, 0.3, 1.0)
 const COLUMN_SETTINGS := "alt_fire_settings"
 const ACTION := "fire_secondary"
 const CHARGE_MODES: Array[String] = ["charge", "charge_range", "charge_big"]
@@ -114,6 +128,13 @@ var _beam_time: float = 0.0
 var _beam_end: Vector2 = Vector2.ZERO
 ## Botsingslagen van de kogel-scene; -1 = nog niet gelezen.
 var _beam_mask: int = -1
+## Ronde 43: het gekozen wapen schiet zelf een straal (weapon_type "beam", Maser).
+var _primary_beam: bool = false
+## Straalt de straal van het gewone vuren nu (in plaats van de alt fire)?
+var _beam_is_primary: bool = false
+var _focus_time: float = 0.0
+var _focus_point: Vector2 = Vector2.ZERO
+var _focus_full_sounded: bool = false
 
 
 func _ready() -> void:
@@ -175,6 +196,10 @@ func _physics_process(delta: float) -> void:
 		_burst_left = _pending_burst
 		_burst_timer = _pending_burst_timer
 		_pending_burst = 0
+	if _primary_beam and (_beam_is_primary or not _beaming):
+		_process_beam(delta, true)
+		if _beaming:
+			return
 	if _mode in CHARGE_MODES:
 		_process_charge(delta)
 	elif _mode == "detonate":
@@ -197,6 +222,7 @@ func _refresh_weapon() -> void:
 	_weapon = weapon
 	_ssot_load = Ssot.load_count
 	_mode = Ssot.get_text(weapon, COLUMN_MODE, "").strip_edges().to_lower()
+	_primary_beam = Ssot.get_text(weapon, "weapon_type", "").strip_edges().to_lower() == PRIMARY_BEAM_TYPE
 	_settings = parse_settings(Ssot.get_text(weapon, COLUMN_SETTINGS, ""))
 	_stop_charge()
 	_stop_beam(false)
@@ -263,39 +289,76 @@ func _detonate() -> void:
 
 # ---------------------------------------------------------------- beam
 
-func _process_beam(delta: float) -> void:
+## primary = de straal van het gewone vuren (weapon_type "beam"); anders de alt-fire-straal.
+func _process_beam(delta: float, primary: bool = false) -> void:
+	var action: String = PRIMARY_ACTION if primary else ACTION
 	if not _beaming:
-		if Input.is_action_pressed(ACTION) and _cooldown_left <= 0.0:
+		if Input.is_action_pressed(action) and (primary or _cooldown_left <= 0.0):
 			_beaming = true
+			_beam_is_primary = primary
 			_beam_time = 0.0
 			_beam_tick_left = 0.0  # meteen de eerste treffer
+			_focus_time = 0.0
+			_focus_full_sounded = false
 		else:
 			return
-	if not Input.is_action_pressed(ACTION):
-		_stop_beam(true)
+	if not Input.is_action_pressed(action):
+		_stop_beam(not primary)
 		return
 	_beam_time += delta
-	var duration: float = clampf(float(_settings.get("duration", 0.0)), 0.0, MAX_COOLDOWN)
+	var duration: float = 0.0 if primary else clampf(float(_settings.get("duration", 0.0)), 0.0, MAX_COOLDOWN)
 	if duration > 0.0 and _beam_time >= duration:
 		_stop_beam(true)
 		return
 	var stats: Dictionary = player.current_weapon_stats
 	var interval: float = maxf(float(stats.get("base_fire_rate", 0.5)), MIN_TICK)
-	var damage_mult: float = _multiplier("damage")
+	var damage_mult: float = _focus_factor() if primary else _multiplier("damage")
 	# Munitie per seconde, net als gewoon schieten (één schot per vuurinterval, keer de vermenigvuldiger).
 	var ammo_cost: float = maxf(1.0, damage_mult) / interval * delta
 	if not player.spend_weapon_ammo(ammo_cost):
 		_stop_beam(true)
 		return
 	var hits: Array = _beam_trace(stats)
+	if primary:
+		_update_focus(delta)
 	_beam_tick_left -= delta
 	if _beam_tick_left <= 0.0:
-		var tick: float = clampf(float(_settings.get("tick", interval)), MIN_TICK, MAX_TICK)
+		var tick: float = interval if primary else clampf(float(_settings.get("tick", interval)), MIN_TICK, MAX_TICK)
 		_beam_tick_left += tick
 		_beam_tick_left = maxf(_beam_tick_left, 0.0)
 		var dps: float = float(stats.get("damage", 1.0)) / interval
 		_beam_damage(hits, dps * damage_mult * tick, str(stats.get("damage_type", "")))
+		if primary:
+			Sfx.play("shoot_" + _weapon.trim_prefix("weapon_"), player.global_position)
 	queue_redraw()
+
+
+## Focus-buff van de straal (ronde 43): stilstaan en op één plek schieten.
+func _focus_setting(key: String, fallback: float, lo: float, hi: float) -> float:
+	return RowSettings.number(_weapon, key, fallback, lo, hi)
+
+
+func _update_focus(delta: float) -> void:
+	var still: bool = player.velocity.length() <= _focus_setting("still_speed", 40.0, 0.0, 2000.0)
+	var same_spot: bool = _beam_end.distance_to(_focus_point) <= _focus_setting("focus_radius", 60.0, 1.0, 2000.0)
+	if still and same_spot:
+		_focus_time += delta
+	else:
+		_focus_time = 0.0
+		_focus_full_sounded = false
+		_focus_point = _beam_end
+	if not _focus_full_sounded and _focus_fraction() >= 1.0:
+		_focus_full_sounded = true
+		Sfx.play("maser_focus", _beam_end)  # volle buff (placeholder, Karel)
+
+
+func _focus_fraction() -> float:
+	var full: float = _focus_setting("focus_time", 2.0, 0.05, 30.0)
+	return clampf(_focus_time / full, 0.0, 1.0)
+
+
+func _focus_factor() -> float:
+	return 1.0 + (_focus_setting("focus_max", 2.5, 1.0, 20.0) - 1.0) * _focus_fraction()
 
 
 ## Volgt de straal vanaf het schip; geeft de geraakte doelen terug en zet _beam_end.
@@ -303,7 +366,7 @@ func _beam_trace(stats: Dictionary) -> Array:
 	var base_range: float = float(stats.get("weapon_range", -1.0))
 	if base_range <= 0.0:
 		base_range = FALLBACK_RANGE
-	var length: float = base_range * _multiplier("range")
+	var length: float = base_range * (1.0 if _beam_is_primary else _multiplier("range"))
 	if Game.debug_range_multiplier > 0.0:
 		length *= Game.debug_range_multiplier  # F1 Range, net als bij kogels
 	var from: Vector2 = player.global_position
@@ -337,7 +400,7 @@ func _beam_can_hit(body: Object) -> bool:
 		return false
 	var node: Node = body as Node
 	return node.has_method("take_damage") and (node.is_in_group("neutrals") or node.is_in_group("targets") \
-			or node.is_in_group("enemies") or node.is_in_group("Enemies"))
+			or node.is_in_group("enemies") or node.is_in_group("Enemies") or node.is_in_group("shootables"))
 
 
 ## Schade zoals een kogel: resistances via DamageCalc, de testdummy hoort het type.
@@ -348,10 +411,22 @@ func _beam_damage(hits: Array, amount: float, damage_type: String) -> void:
 	for body in hits:
 		if not is_instance_valid(body):
 			continue
+		# Maser: extra tegen asteroïden en gebouwen (vs_neutral / vs_building), net als zijn kogels deden.
+		var hit_amount: float = amount * _target_factor(body)
 		if body.has_method("on_hit_info"):
-			body.on_hit_info(amount, damage_type)
-		DamageCalc.mark_attacker(body, DamageCalc.PLAYER_SIDE, PlayLog.player_key("alt_fire"))
-		body.take_damage(DamageCalc.scaled(amount, damage_type, body), true, dir)
+			body.on_hit_info(hit_amount, damage_type)
+		DamageCalc.mark_attacker(body, DamageCalc.PLAYER_SIDE, PlayLog.player_key(_weapon if _beam_is_primary else "alt_fire"))
+		body.take_damage(DamageCalc.scaled(hit_amount, damage_type, body), true, dir)
+
+
+## Zelfde regel als weapon_output.gd target_factor (dat script heeft geen class_name): special_settings
+## vs_neutral (neutrals) en vs_building (gebouwen) van het wapen, leeg = 1.
+func _target_factor(body: Node) -> float:
+	if body.is_in_group("neutrals"):
+		return RowSettings.number(_weapon, "vs_neutral", 1.0, 0.0, 50.0)
+	if body is EnemySpawner:
+		return RowSettings.number(_weapon, "vs_building", 1.0, 0.0, 50.0)
+	return 1.0
 
 
 func _ray_mask() -> int:
@@ -369,6 +444,8 @@ func _stop_beam(start_cooldown: bool) -> void:
 	if not _beaming:
 		return
 	_beaming = false
+	_beam_is_primary = false
+	_focus_time = 0.0
 	if start_cooldown:
 		_start_cooldown(float(_settings.get("cooldown", 0.0)))
 	queue_redraw()
@@ -411,9 +488,15 @@ func _draw() -> void:
 	if player == null:
 		return
 	if _beaming:
-		var width: float = BEAM_WIDTH * clampf(_multiplier("size"), 0.25, 4.0)
+		var width: float = BEAM_WIDTH * (1.0 if _beam_is_primary else clampf(_multiplier("size"), 0.25, 4.0))
+		var beam_color: Color = BEAM_COLOR
+		if _beam_is_primary:
+			# Focus-buff zichtbaar: tot 2× zo dik en warmer van kleur.
+			var focus: float = _focus_fraction()
+			width *= 1.0 + focus
+			beam_color = BEAM_COLOR.lerp(BEAM_FOCUS_COLOR, focus)
 		var end_local: Vector2 = to_local(_beam_end)
-		draw_line(Vector2.ZERO, end_local, BEAM_COLOR, width, true)
+		draw_line(Vector2.ZERO, end_local, beam_color, width, true)
 		draw_line(Vector2.ZERO, end_local, BEAM_CORE_COLOR, maxf(1.0, width * 0.35), true)
 		return
 	if not _charging:

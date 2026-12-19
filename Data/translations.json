@@ -1238,5 +1238,17 @@
  "koninginnekamer": {
   "nl": "koninginnekamer",
   "en": "queen's lair"
+ },
+ "%d min %d s": {
+  "nl": "%d min %d s",
+  "en": "%d min %d s"
+ },
+ "(%d beschermd)": {
+  "nl": "(%d beschermd)",
+  "en": "(%d protected)"
+ },
+ "Run duur: %s   ·   Teruggelopen skills: %s   ·   Totaal %d punten omlaag": {
+  "nl": "Run duur: %s   ·   Teruggelopen skills: %s   ·   Totaal %d punten omlaag",
+  "en": "Run time: %s   ·   Skills decayed: %s   ·   %d points lost in total"
  }
 }

@@ -209,6 +209,10 @@ func update_skill_tree_visuals() -> void:
 			in_view_of[skill_id] = true
 
 	var fog_clear: Dictionary = _fog_clear(in_view_of)
+	# Ronde 43: eerst voor alle skills _in_view vullen, want _reached (koopregel) kijkt ook naar voorouders.
+	_reached_cache.clear()
+	for skill_id in _nodes:
+		_in_view[skill_id] = _view_state(skill_id, in_view_of)[0]
 
 	for skill_id in _nodes:
 		var node: SkillTreeNode = _nodes[skill_id]
@@ -217,18 +221,9 @@ func update_skill_tree_visuals() -> void:
 		# Zicht (Daan, 6 dec): je ziet alleen wat NU binnen je zichtbereik ligt, gerekend vanaf skills
 		# met punten (en het midden). Een skill die je ooit kocht maar die door verval buiten je zicht
 		# valt, wordt weer een donker vakje met "?" tot je hem weer kunt zien.
-		var in_view: bool = in_view_of.has(skill_id)
-		# Ronde 38 (Daan en Maik): een skill die je al eens vrijspeelde, springt niet meer op slot als de
-		# skill ervoor terugloopt naar 0. Easy/Normal: je onthoudt hem (zichtbaar en vrij). Hard: hij blijft
-		# vrij, maar je vergeet wat het was (vakje met "?", wel te kopen).
-		var remembered: bool = not is_root and (current_meta.unlocked_skills.has(skill_id) or _is_discovered(skill_id))
-		var forgotten: bool = false
-		if remembered and not in_view:
-			if current_meta.difficulty >= 2:
-				forgotten = true
-			else:
-				in_view = true
-		_in_view[skill_id] = in_view or forgotten
+		var view_state: Array = _view_state(skill_id, in_view_of)
+		var in_view: bool = bool(view_state[1])
+		var forgotten: bool = bool(view_state[2])
 		var discovered: bool = (is_root or _is_discovered(skill_id)) and in_view
 		# Eén stap voorbij je zicht (Daan, 6 dec (11)): kinderen van een skill die je ziet staan er als
 		# donker vakje met "?", zodat je ziet dat een tak verder gaat. Wat erachter zit blijft geheim.
@@ -258,6 +253,23 @@ func update_skill_tree_visuals() -> void:
 				line.default_color = node.kind_color.darkened(0.2) if discovered else Color(0.35, 0.35, 0.38, 0.8)
 			else:
 				line.default_color = FOG_LINE_COLOR
+
+
+## [in zicht of vergeten, in zicht, vergeten] voor één skill.
+## Ronde 38 (Daan en Maik): een skill die je al eens vrijspeelde, springt niet meer op slot als de
+## skill ervoor terugloopt naar 0. Easy/Normal: je onthoudt hem (zichtbaar en vrij). Hard: hij blijft
+## vrij, maar je vergeet wat het was (vakje met "?", wel te kopen).
+func _view_state(skill_id: String, in_view_of: Dictionary) -> Array:
+	var in_view: bool = in_view_of.has(skill_id)
+	var is_root: bool = _parents.get(skill_id, "") == ""
+	var remembered: bool = not is_root and (current_meta.unlocked_skills.has(skill_id) or _is_discovered(skill_id))
+	var forgotten: bool = false
+	if remembered and not in_view:
+		if current_meta.difficulty >= 2:
+			forgotten = true
+		else:
+			in_view = true
+	return [in_view or forgotten, in_view, forgotten]
 
 
 ## Fog of war: welke skills liggen binnen world/skilltree_fog_radius pixels (keuze Claude: 260) van een
@@ -407,7 +419,32 @@ func _can_reach(skill_id: String) -> bool:
 
 func _parent_unlocked(skill_id: String) -> bool:
 	var parent_id: String = _parents.get(skill_id, "")
-	return parent_id == "" or _is_unlocked(parent_id) or _has_token(skill_id)
+	return parent_id == "" or _has_token(skill_id) or _reached(parent_id)
+
+
+## Ronde 43 (Daan 19 dec, Further was te koop achter een "?" met slotje): de skill ervoor telt alleen als
+## vrijgespeeld als je hem echt bereikt hebt. Vroeger telde een skill zonder vrijspeelprijs (cost_unlock
+## leeg) altijd als vrijgespeeld, ook als je er nog nooit bij kon; zo bleef een skill die je ooit kocht
+## (bijvoorbeeld in een oudere indeling van de boom) te koop terwijl de weg ernaartoe dicht is.
+## Bereikt = het midden, punten nu, ooit gekocht of vrijgespeeld (ronde 38: onthouden), of: gratis, nu in
+## zicht, deur open en de skill ervoor ook bereikt. Uitkomst per update onthouden in _reached_cache.
+var _reached_cache: Dictionary = {}
+
+
+func _reached(skill_id: String, depth: int = 0) -> bool:
+	if skill_id == "" or _parents.get(skill_id, "") == "":
+		return true
+	if _reached_cache.has(skill_id):
+		return bool(_reached_cache[skill_id])
+	var out: bool = false
+	if _level_of(skill_id) > 0 or current_meta.unlocked_skills.has(skill_id) or _is_discovered(skill_id) \
+			or _has_token(skill_id):
+		out = true
+	elif depth < 64 and _unlock_cost(skill_id).is_empty() and bool(_in_view.get(skill_id, false)) \
+			and _door_open(skill_id):
+		out = _reached(_parents.get(skill_id, ""), depth + 1)
+	_reached_cache[skill_id] = out
+	return out
 
 
 ## Uitleg voor de popup: waarom de weg nog dicht is (niet in zicht, of de skill ervoor nog op slot).

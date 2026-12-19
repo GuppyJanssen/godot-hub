@@ -26,6 +26,9 @@ uniform float swirl_reach = 9.0;     // tot hoe ver de kolk-slierten lopen (x co
 uniform float swirl_speed = 4.0;     // snelheid van de kolk-slierten
 uniform float swirl_strength = 0.2;  // hoe goed de slierten te zien zijn
 uniform bool white_hole = false;     // omgekeerd: wit gat
+// Ronde 43 (Daan 19 dec): de tijd komt van het script (BlackHole/WhiteHole._process), zodat alles stilstaat
+// als het spel op pauze staat. Negatief = de gewone shader-klok TIME (hoofdmenu).
+uniform float time = -1.0;
 
 float hash(vec2 cell) {
 	uint x = uint(int(cell.x));
@@ -61,7 +64,8 @@ void fragment() {
 	float s = sin(-tilt);
 	vec2 p = vec2(c * px.x - s * px.y, s * px.x + c * px.y) / core_px;   // in eenheden van de schaduw
 	float r = length(p);
-	float t = TIME * spin_speed;
+	float now = time >= 0.0 ? time : TIME;
+	float t = now * spin_speed;
 
 	// 1. Schaduw.
 	float shadow = 1.0 - smoothstep(0.96, 1.04, r);
@@ -99,8 +103,12 @@ void fragment() {
 
 	// 5. Draaikolk: spiraalslierten die langzaam naar binnen draaien, heel zwak.
 	//    Wit gat: andersom, de slierten lopen naar buiten.
+	// Ronde 43 (Daan 19 dec: "het moet voelen als draaikolk-slierten die dingen opzuigen"): de fase is
+	// 3·hoek − 6·ln(r) − tijd. Een vaste fase-lijn draait dan mee met de schijf (hoek omhoog) én schuift
+	// naar binnen (r omlaag), zoals water in een afvoerputje; de slierten zijn achterlopende spiralen.
+	// Wit gat (dir_sign −1): andersom, naar buiten.
 	float dir_sign = white_hole ? -1.0 : 1.0;
-	float spiral = sin(atan(p.y, p.x) * 3.0 + log(max(r, 0.001)) * 6.0 + dir_sign * TIME * swirl_speed);
+	float spiral = sin(atan(p.y, p.x) * 3.0 - log(max(r, 0.001)) * 6.0 - dir_sign * now * abs(swirl_speed));
 	// Ronde 38: de slierten vervagen pas vanaf 80% van swirl_reach (eerder 60%), zodat je het gat eerder ziet.
 	float swirl = smoothstep(0.75, 1.0, spiral) * smoothstep(2.0, 3.5, r) * (1.0 - smoothstep(swirl_reach * 0.8, swirl_reach, r)) * swirl_strength;
 

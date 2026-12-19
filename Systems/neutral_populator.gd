@@ -79,6 +79,9 @@ const PLACE_TRIES := 8
 static func populate(parent: Node, ring: int, room: int) -> void:
 	if parent == null or LevelManager.in_test_room:
 		return
+	# Grot van de koningin (ronde 43, Daan): geen asteroïden, gaten, mijnen of zones; alleen eieren.
+	if QueenRoom.is_cave_room(ring, room):
+		return
 	# Nooit een helemaal lege kamer (Daan 12 dec): valt geen enkele soort, dan één vulling (zie _filler).
 	var filler: String = _filler(ring, room)
 	var first_visit: bool = not RunState.get_room_change(ring, room, DONE_KEY, false)

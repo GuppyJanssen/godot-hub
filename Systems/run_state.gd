@@ -276,7 +276,9 @@ func has_weapon(weapon_id: String) -> bool:
 	return weapon_slots.has(weapon_id)
 
 
-## Zet een wapen in het eerste lege vak en kies het meteen. Geeft het vak terug, of -1 als alles vol is.
+## Zet een wapen in het eerste lege vak. Geeft het vak terug, of -1 als alles vol is.
+## Ronde 43 (Daan 19 dec): een opgeraapt wapen wordt niet meer automatisch gekozen; je houdt vast wat je
+## had. Alleen als je gekozen vak leeg is (je hand is leeg), pak je het nieuwe wapen meteen vast.
 func add_weapon(weapon_id: String) -> int:
 	if weapon_id == "" or has_weapon(weapon_id):
 		return -1
@@ -284,7 +286,8 @@ func add_weapon(weapon_id: String) -> int:
 	for slot in WEAPON_SLOT_COUNT:
 		if str(weapon_slots[slot]) == "":
 			weapon_slots[slot] = weapon_id
-			weapon_selected = slot
+			if str(weapon_slots[weapon_selected]) == "" or weapon_selected == slot:
+				weapon_selected = slot
 			weapons_changed.emit()
 			Achievements.on_weapons_changed()
 			return slot
