@@ -109,6 +109,7 @@ func _ready() -> void:
 	RoomScout.attach(self)
 	AegisOrbs.attach(self)  # skill Aegis: schildjes om het schip (ronde 31)  # skill Verkenner: wat zit er in de kamers hiernaast (ronde 30)
 	GlitchDrive.attach(self)
+	FalseFlag.attach(self)  # ronde 46: skill Valse vlag (vermomming)
 	HelperDrones.attach(self)  # drone helpers als weapon_drones in een vak zit (ronde 34)
 	# Uitgerekende schaduw onder het schip (DropShadow, world/shadow_*). Uitgesteld: de sprite moet er zijn.
 	(func() -> void: DropShadow.attach(self, 1.2)).call_deferred()

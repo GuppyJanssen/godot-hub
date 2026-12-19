@@ -43,13 +43,14 @@ const REBINDABLE := {
 	"module_modifier": "Modulemodus (vasthouden)",
 	"module_drop": "Module droppen",
 	"glitch_jump": "Glitch drive (sprong)",
+	"false_flag": "Valse vlag (vermomming)",
 }
 const ORDER := ["move_up", "move_left", "move_down", "move_right", "fire_primary", "fire_secondary",
 	"weapon_up", "weapon_right", "weapon_down", "weapon_left", "swap_item", "use_item", "reload", "grab",
-	"module_modifier", "module_drop", "glitch_jump"]
+	"module_modifier", "module_drop", "glitch_jump", "false_flag"]
 ## Controller: acties waarvan de speler de knop mag kiezen, in deze volgorde in het scherm.
 const PAD_ORDER := ["swap_item", "use_item", "reload", "grab", "module_modifier", "module_drop",
-	"weapon_up", "weapon_right", "weapon_down", "weapon_left", "glitch_jump"]
+	"weapon_up", "weapon_right", "weapon_down", "weapon_left", "glitch_jump", "false_flag"]
 ## Paren die dezelfde knop mogen delen (droppen werkt alleen samen met de modulemodus).
 const PAD_SHARED := [["swap_item", "module_drop"]]
 ## Niet te kiezen: Options (pauze), ○ (terug in menu's) en de PS-knop.
@@ -76,6 +77,7 @@ static func _prepare() -> void:
 	InputDevice.ensure_bindings()
 	AsteroidGrabber._ensure_action()
 	GlitchDrive.ensure_action()
+	FalseFlag.ensure_action()
 	if not _defaults.is_empty():
 		return
 	for action in REBINDABLE:

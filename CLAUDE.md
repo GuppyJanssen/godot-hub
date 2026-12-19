@@ -1080,3 +1080,23 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - Sheet via Apps Script `main45` + `openPunten45_`: rijen weapon_false_flag (Wapens), skill_weapon_false_flag en
   skill_graze (Skills), tests 415-425, balanstabel arena (sectie 10), nog-te-bouwen wapens/skills (sectie 8 en 6),
   sprite- en geluidsrijen. CSV-code na ronde 45: **b933d5cfb3472506** (399 regels). Rooktest `Tools/headless/r45_test.gd`.
+
+## Toegevoegd op 19 december 2026 (46) (reactie Daan op de arena)
+- **Valse vlag is geen wapen meer** (Daan 19 dec) maar een skill-effect: `Systems/false_flag.gd` (FalseFlag, kind van de
+  speler via `FalseFlag.attach`). Actie `false_flag` (B / touchpad; in KeyBindings REBINDABLE/ORDER/PAD_ORDER). Mik op
+  een factie-unit (SpatialGrid rond `crosshair.aim_point()`, aim_radius) → schip "Ship" onzichtbaar, Sprite2D
+  "Disguise" met het plaatje en de factiekleur van die unit, false_flag_seconds lang. `FalseFlag.on_player_hit(body)`
+  (WeaponOutput en de straal in AltFire) → `test_body.false_flag({blame_faction, blame, search, immune, fury,
+  fury_factor, commandos})`; een unit van je eigen vermomming raken = ontmaskerd. Daarna false_flag_cooldown.
+  Mijlpalen skill_false_flag: false_flag_seconds 6-14, false_flag_cooldown 45-25, stolen_colors 75 (Gestolen kleuren:
+  `FalseFlag.ignored_by(factie)` in _can_see/_chases_player; `hated_by` → fury bij het zien), flag_commandos 100
+  (commando's trappen erin). Static toestand blijft over kamerwissels; niet in de save. Geluiden false_flag_on/_off,
+  false_flag (unit geeft de schuld). Rij weapon_false_flag en het wapenplaatje zijn weg; skill_weapon_false_flag heet
+  nu skill_false_flag. `WeaponOutput.false_flag_settings` bestaat niet meer.
+- **Flankaanval:** `test_body._flank_point(target)`: een doel met armor_front_factor en een voorkant (Apex) → vlieg naar
+  flank_gap px achter zijn rug (enemy_behavior_settings flank_armor:1 / flank_gap:160). Alleen opnieuw opgezocht als
+  het doel wisselt.
+- Sheet (Apps Script `main46` + `openPunten46_`): factieloot-kans omhoog (unit_light 0.1, medium/heavy/convoy 0.35,
+  tower 0.6, factory/outpost 0.75, neutral_wreck 0.7), enemy_c_light weapon_fire_interval 1.0, tests 426-429.
+  Apex-heavy heeft al geen schild meer (Daan); nog te taai bij meerdere tests → max_health omlaag (Daan).
+- CSV-code na ronde 46: **7ad5bd5d3a1e01e4** (398 regels). Rooktest `Tools/headless/r46_test.gd`.

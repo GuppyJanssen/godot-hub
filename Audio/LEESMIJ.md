@@ -231,4 +231,8 @@ gefocust door stil te staan: korte stijgende toon). Placeholders in Audio/Placeh
 
 ## Nieuw in ronde 45 (19 dec)
 false_flag (Valse vlag: een unit geeft een andere factie de schuld, "huh?"), graze (Scherend langs: kogel net
-gemist, kort zwiepje), shoot_false_flag (valt terug op shoot_default). Placeholders in Audio/Placeholders/SFX.
+gemist, kort zwiepje). Placeholders in Audio/Placeholders/SFX.
+
+## Nieuw in ronde 46 (19 dec)
+false_flag_on (Valse vlag aan: je schip neemt het uiterlijk van een factie-unit aan), false_flag_off (vermomming
+voorbij of ontmaskerd). Valse vlag is geen wapen meer: shoot_false_flag is vervallen.

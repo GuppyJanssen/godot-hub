@@ -417,6 +417,7 @@ func _beam_damage(hits: Array, amount: float, damage_type: String) -> void:
 			body.on_hit_info(hit_amount, damage_type)
 		DamageCalc.mark_attacker(body, DamageCalc.PLAYER_SIDE, PlayLog.player_key(_weapon if _beam_is_primary else "alt_fire"))
 		body.take_damage(DamageCalc.scaled(hit_amount, damage_type, body), true, dir)
+		FalseFlag.on_player_hit(body)  # ronde 46: Valse vlag werkt ook met de straal
 
 
 ## Zelfde regel als weapon_output.gd target_factor (dat script heeft geen class_name): special_settings

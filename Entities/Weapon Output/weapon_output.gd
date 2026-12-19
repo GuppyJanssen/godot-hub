@@ -520,11 +520,9 @@ func _on_body_entered(body: Node2D) -> void:
 			if damage_over_time > 0.0:
 				DamageOverTime.apply(body, damage_over_time, damage_over_time_seconds, damage_type,
 						shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
-			# Ronde 45: Valse vlag (idee goedgekeurd door Daan 15 dec): het doel geeft een andere factie de schuld.
-			if not from_enemy and is_instance_valid(body) and body.has_method("false_flag"):
-				var flag: Dictionary = false_flag_settings(weapon_id)
-				if not flag.is_empty():
-					body.false_flag(flag)
+			# Valse vlag (ronde 46: een effect van de speler, FalseFlag): het doel geeft een andere factie de schuld.
+			if not from_enemy:
+				FalseFlag.on_player_hit(body)
 		if knockback_force > 0.0:
 			if body.has_method("apply_knockback"):
 				body.apply_knockback(impact_direction * knockback_force)
@@ -927,29 +925,7 @@ func _who() -> String:
 	return "" if from_enemy else PlayLog.player_key(weapon_id)
 
 
-# --- RONDE 45: VALSE VLAG EN SCHEREND LANGS (ideeën goedgekeurd door Daan, 15 dec) ---
-## Valse vlag: special_settings van de wapenrij met blame_seconds > 0 = dit wapen is een valse vlag.
-## Sleutels (RowSettings, leeg = standaard, keuze Claude): blame_seconds (5), search_seconds (4),
-## immune_seconds (12), fury_seconds (8), fury_factor (1.3). Per wapen één keer opgezocht.
-static var _flag_cache: Dictionary = {}
-
-
-static func false_flag_settings(id: String) -> Dictionary:
-	if id == "":
-		return {}
-	if _flag_cache.has(id):
-		return _flag_cache[id]
-	var out: Dictionary = {}
-	var blame: float = RowSettings.number(id, "blame_seconds", 0.0, 0.0, 60.0)
-	if blame > 0.0:
-		out = {"blame": blame, "search": RowSettings.number(id, "search_seconds", 4.0, 0.0, 60.0),
-				"immune": RowSettings.number(id, "immune_seconds", 12.0, 0.0, 300.0),
-				"fury": RowSettings.number(id, "fury_seconds", 8.0, 0.0, 120.0),
-				"fury_factor": RowSettings.number(id, "fury_factor", 1.3, 1.0, 3.0)}
-	_flag_cache[id] = out
-	return out
-
-
+# --- RONDE 45: SCHEREND LANGS (idee goedgekeurd door Daan, 15 dec) ---
 ## Scherend langs (skill_graze): een vijandkogel die binnen graze_radius langs de speler vliegt en hem NIET
 ## raakt, vult bij het verdwijnen het magazijn (Player.on_graze; maximum per seconde daar).
 ## Prestaties: één afstand per vijandkogel per frame, en alleen als de skill er is (radius één keer per

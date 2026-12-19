@@ -77,10 +77,6 @@ func _process(d: float) -> void:
 			if panel != null: panel.call("close")
 			# Arena: hoeveel Vanguard-grunts komen er?
 			print("R45 arena_light_factor Vanguard: ", RowSettings.number(EnemyStats.faction_row("a"), "arena_light_factor", 1.0, 0.0, 10.0))
-			print("R45 valse-vlag-instellingen wapen: ", WeaponOutput_settings())
 			RunState.end_run()
 			print("R45 klaar")
 			tree.quit()
-
-func WeaponOutput_settings() -> Dictionary:
-	return load("res://Entities/Weapon Output/weapon_output.gd").false_flag_settings("weapon_false_flag")

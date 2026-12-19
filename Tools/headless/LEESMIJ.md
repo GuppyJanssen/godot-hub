@@ -16,3 +16,5 @@ parse-fouten en crashes af voordat Daan test. Hoe het speelt en eruitziet blijft
   scout roept anderen, grot van de koningin zonder stenen, ei kapotschieten zonder alien. Slot 9.
 - `r45_test.gd`: chevrons alleen bij commando's, Valse vlag (schuld bij een andere factie, commando trapt er niet in),
   Scherend langs zonder skill, spores ontploffen (SpatialGrid), ChoicePanel met 30 keuzes scrollt. Slot 9.
+- `r46_test.gd`: Valse vlag als effect (vermomming aan, schuld bij de factie van de vermomming, commando niet zonder 100,
+  ontmaskeren, schip terug) en het flankpunt achter een gepantserde Apex-unit. Slot 9.

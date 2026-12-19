@@ -56,8 +56,9 @@ const CATALOG := {
 	"egg_break": {"vol": -6.0, "voices": 3, "pitch": 0.15},  # ronde 43: ei kapotgeschoten (er komt niets uit)
 	"maser_focus": {"vol": -8.0, "voices": 1, "gap": 0.5},  # ronde 43: Maser-straal helemaal gefocust
 	"false_flag": {"vol": -6.0, "voices": 2, "gap": 0.2},  # ronde 45: Valse vlag, een unit geeft een ander de schuld
+	"false_flag_on": {"vol": -5.0, "voices": 1, "gap": 0.3},  # ronde 46: vermomming aan (Valse vlag)
+	"false_flag_off": {"vol": -7.0, "voices": 1, "gap": 0.3, "fallback": "ui_back"},  # ronde 46: vermomming uit
 	"graze": {"vol": -12.0, "voices": 2, "gap": 0.08, "pitch": 0.2},  # ronde 45: Scherend langs (kogel net gemist)
-	"shoot_false_flag": {"vol": -8.0, "voices": 3, "gap": 0.05, "fallback": "shoot_default"},  # ronde 45
 	"achievement": {"vol": -4.0, "voices": 1, "pitch": 0.0},  # ronde 37: achievement behaald
 	"flare_drop": {"vol": -6.0, "voices": 2, "pitch": 0.1},  # ronde 37: flare/baken neergezet
 	"credits_glitch": {"vol": -6.0, "voices": 1, "pitch": 0.0},  # ronde 37: haperende credits (placeholder)

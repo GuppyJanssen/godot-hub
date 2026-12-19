@@ -102,7 +102,9 @@ const BEHAVIOR_DEFAULTS := {"sight_factor": 0.75, "shoot_sight": 1.0, "hit_react
 	"nest_chance": 0.06, "scare_calm": 12.0, "scare_flee": 1600.0, "fight_watch": 900.0,
 	# Ronde 43 (Daan 19 dec): beschoten scouts roepen scouts in de buurt (scout_call_radius), sturen spores
 	# die kant op (spore_call_radius) en zoeken dekking achter een steen binnen cover_radius (keuze Claude).
-	"scout_call_radius": 1200.0, "spore_call_radius": 1600.0, "cover_radius": 400.0}
+	"scout_call_radius": 1200.0, "spore_call_radius": 1600.0, "cover_radius": 400.0,
+	# Ronde 46: gepantserde doelen (Apex) van achteren aanvallen (test_body._flank_point; keuze Claude).
+	"flank_armor": 1.0, "flank_gap": 160.0}
 static var _behavior_text: String = "-"
 static var _behavior: Dictionary = {}
 

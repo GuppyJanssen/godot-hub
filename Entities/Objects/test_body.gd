@@ -503,15 +503,19 @@ func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 			_gun_shots[gun.id] = used
 
 
-# --- VALSE VLAG (ronde 45, wapen goedgekeurd door Daan 15 dec) ---
-# Geraakt door een Valse-vlag-kogel (WeaponOutput.false_flag_settings): het doel geeft de dichtstbijzijnde
-# vijandige factie in de kamer de schuld en laat de speler blame seconden met rust (valt die factie aan).
-# Geen andere factie: het zoekt search seconden op een verkeerde plek. Daarna immune seconden bestand tegen
-# de truc en fury seconden feller op de speler (alles fury_factor sneller, en hij weet dat jij het was).
-# Hybrides geven geen factie uit hun eigen driehoek de schuld; commando's (medium) trappen er niet in.
+# --- VALSE VLAG (ronde 45, goedgekeurd door Daan 15 dec; ronde 46 een effect van de speler, FalseFlag) ---
+# Geraakt terwijl de speler onder een valse vlag vaart (FalseFlag.on_player_hit): het doel geeft de factie van
+# de vermomming de schuld (blame_faction: de dichtstbijzijnde unit of het gebouw daarvan) en laat de speler
+# blame seconden met rust. Geen unit van die factie (of die is geen vijand): de dichtstbijzijnde andere
+# vijandige factie; ook niets: search seconden zoeken op een verkeerde plek. Daarna immune seconden bestand
+# tegen de truc en fury seconden feller op de speler (alles fury_factor sneller, en hij weet dat jij het was).
+# Hybrides geven geen factie uit hun eigen driehoek de schuld; commando's (medium) trappen er pas op
+# mijlpaal 100 in (settings "commandos").
 # Verandert niets aan fronten, HQ's of kamerbezit (alleen het doel van deze ene unit).
 # Ontwikkelaarsnotities: niet bewaard (een paar seconden); zoeken via SpatialGrid binnen FLAG_RADIUS.
 const FLAG_RADIUS := 2500.0
+## Gestolen kleuren: zolang een vijand van je vermomming je ziet, blijft hij zo lang feller (ververst).
+const HATE_FURY_SECONDS := 1.0
 const FLAG_WRONG_SPOT := 600.0
 var _flag_left: float = 0.0
 var _flag_immune_left: float = 0.0
@@ -522,11 +526,14 @@ var _flag_settings: Dictionary = {}
 
 
 func false_flag(settings: Dictionary) -> bool:
-	if passive or _charmed or current_health <= 0 or faction == "" or unit_type == "medium" \
-			or _flag_left > 0.0 or _flag_immune_left > 0.0:
+	if passive or _charmed or current_health <= 0 or faction == "" or _flag_left > 0.0 or _flag_immune_left > 0.0:
+		return false
+	if unit_type == "medium" and settings.get("commandos", false) != true:
 		return false
 	_flag_settings = settings
-	_flag_target = _blame_target()
+	_flag_target = _blame_target(str(settings.get("blame_faction", "")))
+	if _flag_target == null:
+		_flag_target = _blame_target("")
 	_leads.clear()
 	_player_in_sight = false
 	if _flag_target != null:
@@ -551,7 +558,8 @@ func _kind_of_self() -> String:
 
 ## De dichtstbijzijnde unit of het dichtstbijzijnde gebouw van een vijandige factie (niet de speler, geen
 ## lokdoel). Een hybride geeft geen factie uit zijn eigen driehoek de schuld.
-func _blame_target() -> Node2D:
+## only_faction: alleen units/gebouwen van deze factie (de vermomming van de speler); "" = elke vijandige.
+func _blame_target(only_faction: String) -> Node2D:
 	var best: Node2D = null
 	var best_d: float = INF
 	var my_triangle: int = DamageCalc._triangle_of_letter(faction.left(1))
@@ -561,6 +569,8 @@ func _blame_target() -> Node2D:
 			continue
 		var theirs: String = str(node.get("faction"))
 		if theirs == Decoy.ALLY_SIDE or theirs == TargetPicker.WILD_FACTION:
+			continue
+		if only_faction != "" and theirs != only_faction:
 			continue
 		if hybrid and DamageCalc._triangle_of_letter(theirs.left(1)) == my_triangle:
 			continue
@@ -595,6 +605,8 @@ func _update_false_flag(delta: float) -> void:
 func _chases_player() -> bool:
 	if _flag_left > 0.0:
 		return false  # valse vlag: denkt dat iemand anders het was
+	if FalseFlag.ignored_by(faction) and _fury_left <= 0.0:
+		return false  # Gestolen kleuren (mijlpaal 75): de speler lijkt een van ons
 	if _charmed or _lure_active():
 		return false  # verliefd, of er ligt een lokdoel: de speler is even vergeten
 	# Sluier (Daan, 6 dec): ook een gealarmeerde vijand weet dan niet waar je bent; hij gaat alleen
@@ -1116,6 +1128,10 @@ func _physics_process(delta: float) -> void:
 		_look_around(player)
 		var saw_before: bool = _player_in_sight
 		_player_in_sight = (behavior_searching == "hunt" or alerted) and _can_see(player)
+		# Gestolen kleuren (mijlpaal 75, Daan 19 dec): vijanden van je vermomming die je zien, vallen je feller aan.
+		if _player_in_sight and FalseFlag.hated_by(faction):
+			_fury_left = maxf(_fury_left, HATE_FURY_SECONDS)
+			_fury_factor = maxf(_fury_factor, FalseFlag.setting("fury_factor", 1.3, 1.0, 3.0))
 		# Blinde spore met een verse markering: weet precies waar je bent (behalve met een cloak).
 		var marked_spore: bool = scan_radius <= 0.0 and behavior_agro == "kamikaze" and alerted and not passive
 		if marked_spore and is_marked(faction) and _blind_left <= 0.0 \
@@ -1220,7 +1236,9 @@ func _physics_process(delta: float) -> void:
 					target_velocity = -direction * movement_speed      # te dichtbij: afstand nemen
 				_steer(target_velocity, 1.0, delta)
 			_:
-				var aim: Vector2 = _formation_point(target.global_position) - global_position
+				# Ronde 46 (Daan 19 dec): een gepantserd doel met een voorkant (Apex) is zwak aan de achterkant:
+				# dan vliegen units eromheen naar achteren (_flank_point) in plaats van recht op de neus af.
+				var aim: Vector2 = _formation_point(_flank_point(target)) - global_position
 				_steer(aim.normalized() * movement_speed, 1.0, delta)
 		if behavior_agro != "kamikaze":
 			_try_shoot(target, distance, delta)
@@ -2090,6 +2108,29 @@ func _mine_avoidance() -> Vector2:
 	return push
 
 
+## Ronde 46 (Daan 19 dec: "de facties begrijpen niet dat de zwakte van Apex aan de achterkant zit").
+## Heeft het doel pantser met een voor- en achterkant (armor_front_factor, een unit die een voorkant heeft),
+## dan is het punt achter het doel (flank_gap pixels achter zijn rug) het doel om naartoe te vliegen.
+## enemy_behavior_settings: flank_armor (1 = aan, 0 = uit), flank_gap (keuze Claude: 1 en 160).
+## Prestaties: of een doel gepantserd is wordt alleen opnieuw opgezocht als het doel wisselt.
+var _flank_id: int = 0
+var _flank_armored: bool = false
+
+
+func _flank_point(target: Node2D) -> Vector2:
+	if not is_instance_valid(target) or EnemyGun.behavior("flank_armor") <= 0.0 or target == Game.active_player:
+		return target.global_position
+	var id: int = target.get_instance_id()
+	if id != _flank_id:
+		_flank_id = id
+		_flank_armored = "unit_type" in target and not ("faces_player" in target and not bool(target.get("faces_player"))) \
+				and DamageCalc._armor_value(target, "armor_front_factor", -1.0) >= 0.0
+	if not _flank_armored:
+		return target.global_position
+	var behind: Vector2 = -Vector2.from_angle(target.global_rotation)
+	return _reachable(target.global_position + behind * (_target_radius(target) + clampf(EnemyGun.behavior("flank_gap"), 0.0, 1000.0)))
+
+
 ## Formatie-regel 2: het punt waar deze unit naartoe vliegt, iets naast het doel (brede linie).
 func _formation_point(goal: Vector2) -> Vector2:
 	var to_goal: Vector2 = goal - global_position
@@ -2344,7 +2385,8 @@ func _can_see(player: Node2D) -> bool:
 		return false  # sluier: alleen te zien van dichtbij of net na een schot
 	# Verliefd, of er ligt een lokdoel: de SPELER is even vergeten (andere doelen, zoals het lokdoel
 	# zelf, zien ze gewoon).
-	if player == Game.active_player and (_charmed or _lure_active() or _flag_left > 0.0):
+	if player == Game.active_player and (_charmed or _lure_active() or _flag_left > 0.0 \
+			or (FalseFlag.ignored_by(faction) and _fury_left <= 0.0)):
 		return false
 	if global_position.distance_to(player.global_position) > scan_radius:
 		return false

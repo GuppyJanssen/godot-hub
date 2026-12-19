@@ -1250,5 +1250,33 @@
  "Run duur: %s   ·   Teruggelopen skills: %s   ·   Totaal %d punten omlaag": {
   "nl": "Run duur: %s   ·   Teruggelopen skills: %s   ·   Totaal %d punten omlaag",
   "en": "Run time: %s   ·   Skills decayed: %s   ·   %d points lost in total"
+ },
+ "Valse vlag (vermomming)": {
+  "nl": "Valse vlag (vermomming)",
+  "en": "False flag (disguise)"
+ },
+ "Ontmaskerd!": {
+  "nl": "Ontmaskerd!",
+  "en": "Unmasked!"
+ },
+ "Valse vlag voorbij": {
+  "nl": "Valse vlag voorbij",
+  "en": "False flag over"
+ },
+ "Valse vlag klaar": {
+  "nl": "Valse vlag klaar",
+  "en": "False flag ready"
+ },
+ "Valse vlag laadt op: %d s": {
+  "nl": "Valse vlag laadt op: %d s",
+  "en": "False flag recharging: %d s"
+ },
+ "Valse vlag: mik op een unit": {
+  "nl": "Valse vlag: mik op een unit",
+  "en": "False flag: aim at a unit"
+ },
+ "Valse vlag: je vaart onder de vlag van %s": {
+  "nl": "Valse vlag: je vaart onder de vlag van %s",
+  "en": "False flag: you fly the colours of %s"
  }
 }
