@@ -404,10 +404,13 @@ func _dps_table() -> Array:
 
 ## Sleutel van een aanvaller voor DamageCalc.mark_attacker: "<factie>_<type>#<id>" (bijv. "b_heavy#1234").
 ## Leeg als het log uit staat (dan kost het niets).
-static func key_of(node: Object) -> String:
-	if not on() or node == null or not is_instance_valid(node):
+## Ronde 43 (crash in de arena): de parameter is bewust zonder type. Een schutter die al opgeruimd is
+## (bijv. de unit achter een golfkanon-golf) gaf bij een getypeerde parameter een fout vóórdat
+## is_instance_valid kon kijken.
+static func key_of(node) -> String:
+	if not on() or node == null or not is_instance_valid(node) or not node is Object:
 		return ""
-	return "%s#%d" % [_kind_of(node), node.get_instance_id()]
+	return "%s#%d" % [_kind_of(node), (node as Object).get_instance_id()]
 
 
 ## Sleutel voor de speler met zijn wapen: "player:<wapen-id>#<id>".
