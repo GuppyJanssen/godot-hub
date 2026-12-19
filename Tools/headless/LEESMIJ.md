@@ -14,3 +14,5 @@ parse-fouten en crashes af voordat Daan test. Hoe het speelt en eruitziet blijft
   print de regels uit het logbestand (room, skill_buy, warning, run_end). Slot 9.
 - `r43_test.gd`: speellog blijft aan na het hoofdscherm, opgeraapt wapen niet gekozen, Maser-straal + focus, beschoten
   scout roept anderen, grot van de koningin zonder stenen, ei kapotschieten zonder alien. Slot 9.
+- `r45_test.gd`: chevrons alleen bij commando's, Valse vlag (schuld bij een andere factie, commando trapt er niet in),
+  Scherend langs zonder skill, spores ontploffen (SpatialGrid), ChoicePanel met 30 keuzes scrollt. Slot 9.

@@ -261,6 +261,7 @@ func _physics_process(delta: float) -> void:
 	if not is_inside_tree() or get_tree() == null or get_tree().paused: return
 	if from_enemy:
 		delta *= TimeField.factor_at(global_position)  # Tijddilatatie: vijandkogels trager (7 dec)
+		_check_graze()
 
 	# Plakbom die vastzit of stilhangt: meebewegen met het doel en wachten op alt fire of een eigen kogel.
 	if _stuck_to != null or _resting:
@@ -426,6 +427,7 @@ func _on_area_entered(area: Area2D) -> void:
 	if not is_instance_valid(player) or _hit_ids.has(player.get_instance_id()):
 		return
 	_hit_ids[player.get_instance_id()] = true
+	_hit_player = true  # ronde 45: geraakt = niet "scherend langs"
 	# Albedo / zwarte straler (7 dec, CombatSkills): terugkaatsen of opslokken in plaats van schade.
 	match CombatSkills.incoming_bullet():
 		"reflect":
@@ -518,6 +520,11 @@ func _on_body_entered(body: Node2D) -> void:
 			if damage_over_time > 0.0:
 				DamageOverTime.apply(body, damage_over_time, damage_over_time_seconds, damage_type,
 						shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
+			# Ronde 45: Valse vlag (idee goedgekeurd door Daan 15 dec): het doel geeft een andere factie de schuld.
+			if not from_enemy and is_instance_valid(body) and body.has_method("false_flag"):
+				var flag: Dictionary = false_flag_settings(weapon_id)
+				if not flag.is_empty():
+					body.false_flag(flag)
 		if knockback_force > 0.0:
 			if body.has_method("apply_knockback"):
 				body.apply_knockback(impact_direction * knockback_force)
@@ -593,7 +600,8 @@ func _explode() -> void:
 		if shooter_faction == "":
 			return
 	var victims: Dictionary = {}
-	for node in get_tree().get_nodes_in_group("targets") + get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("neutrals"):
+	# Ronde 45 (prestaties): alleen wat in de buurt is (SpatialGrid), niet drie hele groepen per ontploffing.
+	for node in SpatialGrid.near_groups(get_tree(), ["targets", "enemies", "neutrals"], center, explosion_radius):
 		if victims.has(node) or not node is Node2D or not node.has_method("take_damage"):
 			continue
 		# Vijandbom: friendly fire, dus ook de eigen factie (de schutter heeft vooraf gekeken of het
@@ -917,3 +925,57 @@ func _who() -> String:
 	if shooter_key != "":
 		return shooter_key
 	return "" if from_enemy else PlayLog.player_key(weapon_id)
+
+
+# --- RONDE 45: VALSE VLAG EN SCHEREND LANGS (ideeën goedgekeurd door Daan, 15 dec) ---
+## Valse vlag: special_settings van de wapenrij met blame_seconds > 0 = dit wapen is een valse vlag.
+## Sleutels (RowSettings, leeg = standaard, keuze Claude): blame_seconds (5), search_seconds (4),
+## immune_seconds (12), fury_seconds (8), fury_factor (1.3). Per wapen één keer opgezocht.
+static var _flag_cache: Dictionary = {}
+
+
+static func false_flag_settings(id: String) -> Dictionary:
+	if id == "":
+		return {}
+	if _flag_cache.has(id):
+		return _flag_cache[id]
+	var out: Dictionary = {}
+	var blame: float = RowSettings.number(id, "blame_seconds", 0.0, 0.0, 60.0)
+	if blame > 0.0:
+		out = {"blame": blame, "search": RowSettings.number(id, "search_seconds", 4.0, 0.0, 60.0),
+				"immune": RowSettings.number(id, "immune_seconds", 12.0, 0.0, 300.0),
+				"fury": RowSettings.number(id, "fury_seconds", 8.0, 0.0, 120.0),
+				"fury_factor": RowSettings.number(id, "fury_factor", 1.3, 1.0, 3.0)}
+	_flag_cache[id] = out
+	return out
+
+
+## Scherend langs (skill_graze): een vijandkogel die binnen graze_radius langs de speler vliegt en hem NIET
+## raakt, vult bij het verdwijnen het magazijn (Player.on_graze; maximum per seconde daar).
+## Prestaties: één afstand per vijandkogel per frame, en alleen als de skill er is (radius één keer per
+## physics-frame opgehaald, gedeeld door alle kogels).
+var _graze_near: bool = false
+var _hit_player: bool = false
+static var _graze_frame: int = -1
+static var _graze_radius: float = 0.0
+
+
+func _check_graze() -> void:
+	if _graze_near:
+		return
+	var frame: int = Engine.get_physics_frames()
+	if frame != _graze_frame:
+		_graze_frame = frame
+		_graze_radius = CombatSkills.stat("graze_radius")
+	if _graze_radius <= 0.0:
+		return
+	var player: Node2D = Game.active_player
+	if is_instance_valid(player) and player.global_position.distance_squared_to(global_position) <= _graze_radius * _graze_radius:
+		_graze_near = true
+
+
+func _exit_tree() -> void:
+	if from_enemy and _graze_near and not _hit_player and shooter_faction != Decoy.ALLY_SIDE:
+		var player: Node = Game.active_player
+		if is_instance_valid(player) and player.is_inside_tree() and player.has_method("on_graze"):
+			player.on_graze()

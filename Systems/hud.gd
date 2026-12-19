@@ -32,9 +32,29 @@ const CURRENCY_MARGIN := Vector2(40.0, 40.0)
 var _save_sys: SaveSystem = null
 
 
+## Ronde 44 (Daan 19 dec): HUD-tekst wit met een zwarte rand, zodat hij ook op een zwarte (of felle)
+## achtergrond leesbaar is. Eén gedeeld Theme voor alle Labels en balkteksten van de HUD; een eigen
+## kleur (bijv. de kleur van een grondstof) blijft gewoon, de rand komt er dan wel omheen.
+const TEXT_OUTLINE := 4
+static var _text_theme: Theme = null
+
+
+static func text_theme() -> Theme:
+	if _text_theme == null:
+		_text_theme = Theme.new()
+		for type in ["Label", "ProgressBar", "Button"]:
+			_text_theme.set_color("font_color", type, Color.WHITE)
+			_text_theme.set_color("font_outline_color", type, Color.BLACK)
+			_text_theme.set_constant("outline_size", type, TEXT_OUTLINE)
+	return _text_theme
+
+
 func _ready() -> void:
 	layer = 100
 	visible = true
+	var layout: Control = get_node_or_null("HUD_layout") as Control
+	if layout != null:
+		layout.theme = text_theme()
 	# Rode bliksem om de schildbalk als het schild niet kan opladen (ionenwolk; Daan, 6 dec).
 	if is_instance_valid(shield_bar):
 		shield_bar.add_child(ShieldBlockFx.new())
@@ -55,12 +75,14 @@ func _ready() -> void:
 	var item_slots := ItemSlotHud.new()
 	item_slots.name = "ItemSlotHud"
 	item_slots.follow = currency_container
+	item_slots.theme = text_theme()
 	add_child(item_slots)
 
 	# Alarmbalkje bovenin (Daan, 6 dec): zichtbaar zolang vijanden in deze kamer alarm hebben.
 	var alarm_bar := AlarmBar.new()
 	alarm_bar.name = "AlarmBar"
 	alarm_bar.follow = location_label
+	alarm_bar.theme = text_theme()
 	add_child(alarm_bar)
 
 	# Ronde 37 (Daan): icoontje bij de locatie bovenin: is deze kamer al vrij van vijanden?

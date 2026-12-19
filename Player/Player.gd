@@ -1027,6 +1027,40 @@ func start_reload(by_hand: bool = false) -> void:
 	Sfx.play("reload_start", global_position)
 
 
+## Ronde 45: skill Scherend langs (idee goedgekeurd door Daan 15 dec). Een vijandkogel die net langs je
+## schiet (WeaponOutput, graze_radius) stopt graze_ammo kogels in je magazijn, hooguit graze_per_second
+## keer per seconde. Niet tijdens het herladen, niet boven het magazijn, niet bij een wapen zonder magazijn.
+## Stats via skill_milestones van skill_graze (CombatSkills.stat).
+var _graze_second: int = -1
+var _graze_count: int = 0
+
+
+func on_graze() -> void:
+	if _dead or not is_inside_tree():
+		return
+	var amount: int = roundi(CombatSkills.stat("graze_ammo"))
+	var per_second: int = roundi(CombatSkills.stat("graze_per_second"))
+	if amount <= 0 or per_second <= 0 or is_reloading():
+		return
+	var second: int = floori(Time.get_ticks_msec() / 1000.0)
+	if second != _graze_second:
+		_graze_second = second
+		_graze_count = 0
+	if _graze_count >= per_second:
+		return
+	var weapon_key: String = str(Game.active_weapon_key)
+	var clip: int = _clip()
+	if clip <= 0:
+		return
+	var left: int = RunState.mag_left(weapon_key, clip)
+	if left < 0 or left >= clip:
+		return
+	_graze_count += 1
+	RunState.set_mag(weapon_key, mini(clip, left + amount))
+	Sfx.play("graze", global_position)  # placeholder (Karel)
+	PlayLog.note_event("scherend langs: +%d" % amount)
+
+
 ## De herlaadknop: niet aan het herladen = beginnen; wel = de poging op het juiste moment.
 func _press_reload() -> void:
 	if not is_reloading():

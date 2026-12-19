@@ -383,8 +383,12 @@ func _load_behavior() -> void:
 func _load_weapon() -> void:
 	if weapon_id == "" and EnemyGun.uses_weapon(faction, unit_type):
 		weapon_id = EnemyGun.pick_weapon(faction, unit_type)
+	# Ronde 44 (Daan 19 dec): chevrons (rang) alleen bij commando's (unit_type medium), niet bij een gewone
+	# unit die toevallig ook een wapen heeft (zoals Apex-grunts met orb bombs).
 	if weapon_id != "" and rank < 0:
-		rank = EnemyRank.roll()
+		rank = EnemyRank.roll() if EnemyRank.can_have_rank(unit_type) else 0
+	elif rank > 0 and not EnemyRank.can_have_rank(unit_type):
+		rank = 0  # oude save: gewone unit met een rang
 	_weapon = SsotWeapon.from_ssot(weapon_id, false, EnemyRank.bonuses(weapon_id, rank)) if weapon_id != "" else null
 	# Tweede wapen voor dichtbij (idee Daan uit de gedragstabel, gebouwd 7 dec; kolom weapon_close op de vijand-, factie- of
 	# typerij, bijv. Apex-heavy: raketwerper ver weg, gatling dichtbij). Leeg = alleen het hoofdwapen.
@@ -499,8 +503,98 @@ func _try_shoot(target: Node2D, distance: float, delta: float) -> void:
 			_gun_shots[gun.id] = used
 
 
+# --- VALSE VLAG (ronde 45, wapen goedgekeurd door Daan 15 dec) ---
+# Geraakt door een Valse-vlag-kogel (WeaponOutput.false_flag_settings): het doel geeft de dichtstbijzijnde
+# vijandige factie in de kamer de schuld en laat de speler blame seconden met rust (valt die factie aan).
+# Geen andere factie: het zoekt search seconden op een verkeerde plek. Daarna immune seconden bestand tegen
+# de truc en fury seconden feller op de speler (alles fury_factor sneller, en hij weet dat jij het was).
+# Hybrides geven geen factie uit hun eigen driehoek de schuld; commando's (medium) trappen er niet in.
+# Verandert niets aan fronten, HQ's of kamerbezit (alleen het doel van deze ene unit).
+# Ontwikkelaarsnotities: niet bewaard (een paar seconden); zoeken via SpatialGrid binnen FLAG_RADIUS.
+const FLAG_RADIUS := 2500.0
+const FLAG_WRONG_SPOT := 600.0
+var _flag_left: float = 0.0
+var _flag_immune_left: float = 0.0
+var _fury_left: float = 0.0
+var _fury_factor: float = 1.0
+var _flag_target: Node2D = null
+var _flag_settings: Dictionary = {}
+
+
+func false_flag(settings: Dictionary) -> bool:
+	if passive or _charmed or current_health <= 0 or faction == "" or unit_type == "medium" \
+			or _flag_left > 0.0 or _flag_immune_left > 0.0:
+		return false
+	_flag_settings = settings
+	_flag_target = _blame_target()
+	_leads.clear()
+	_player_in_sight = false
+	if _flag_target != null:
+		_flag_left = float(settings.get("blame", 5.0))
+		_broadcast(_flag_target)  # de eigen factie hoort wie "het" was
+	else:
+		_flag_left = float(settings.get("search", 4.0))
+		var away: Vector2 = Vector2.RIGHT.rotated(randf() * TAU)
+		var player: Node2D = Game.active_player
+		if is_instance_valid(player):
+			away = (global_position - player.global_position).normalized().rotated(randf_range(-1.0, 1.0))
+		go_look_at(global_position + away * FLAG_WRONG_SPOT)
+	FloatNote.spawn(get_parent(), global_position, "?!")
+	Sfx.play("false_flag", global_position)  # placeholder (Karel)
+	PlayLog.note_event("valse vlag: %s geeft %s de schuld" % [_kind_of_self(), "?" if _flag_target == null else str(_flag_target.get("faction"))])
+	return true
+
+
+func _kind_of_self() -> String:
+	return "%s_%s" % [faction, unit_type]
+
+
+## De dichtstbijzijnde unit of het dichtstbijzijnde gebouw van een vijandige factie (niet de speler, geen
+## lokdoel). Een hybride geeft geen factie uit zijn eigen driehoek de schuld.
+func _blame_target() -> Node2D:
+	var best: Node2D = null
+	var best_d: float = INF
+	var my_triangle: int = DamageCalc._triangle_of_letter(faction.left(1))
+	var hybrid: bool = DamageCalc.is_hybrid(faction)
+	for node in SpatialGrid.near_groups(get_tree(), ["targets"], global_position, FLAG_RADIUS):
+		if node == self or not node is Node2D or not TargetPicker.is_hostile_to(faction, node):
+			continue
+		var theirs: String = str(node.get("faction"))
+		if theirs == Decoy.ALLY_SIDE or theirs == TargetPicker.WILD_FACTION:
+			continue
+		if hybrid and DamageCalc._triangle_of_letter(theirs.left(1)) == my_triangle:
+			continue
+		var d: float = global_position.distance_squared_to((node as Node2D).global_position)
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
+
+
+func _update_false_flag(delta: float) -> void:
+	_flag_immune_left = maxf(0.0, _flag_immune_left - delta)
+	_fury_left = maxf(0.0, _fury_left - delta)
+	if _flag_left <= 0.0:
+		return
+	_flag_left -= delta
+	if _flag_left > 0.0:
+		return
+	# Voorbij: bestand tegen de truc, en feller op de speler (hij weet nu wie het was).
+	_flag_target = null
+	_flag_immune_left = float(_flag_settings.get("immune", 12.0))
+	_fury_left = float(_flag_settings.get("fury", 8.0))
+	_fury_factor = float(_flag_settings.get("fury_factor", 1.3))
+	var player: Node2D = Game.active_player
+	if is_instance_valid(player):
+		alerted = true
+		_unseen = 0.0
+		_leads = [_reachable(player.global_position)]
+
+
 # Jaagt deze vijand nu op de speler? Jagers alleen als ze hem zien; de rest na het alarm.
 func _chases_player() -> bool:
+	if _flag_left > 0.0:
+		return false  # valse vlag: denkt dat iemand anders het was
 	if _charmed or _lure_active():
 		return false  # verliefd, of er ligt een lokdoel: de speler is even vergeten
 	# Sluier (Daan, 6 dec): ook een gealarmeerde vijand weet dan niet waar je bent; hij gaat alleen
@@ -671,6 +765,10 @@ func _update_unit_target(player: Node2D) -> void:
 	# Flitsgranaat (Daan, 6 dec): verblind = ziet ook geen andere units, en valt dus niemand aan.
 	if _blind_left > 0.0:
 		_unit_target = null
+		return
+	# Valse vlag (ronde 45): de factie die de schuld kreeg is het doel (of niemand: dan zoekt hij).
+	if _flag_left > 0.0:
+		_unit_target = _flag_target if is_instance_valid(_flag_target) and TargetPicker.is_hostile_to(faction, _flag_target) else null
 		return
 	# Lokdoel: alle vijanden (niet de verliefde) gaan op het dichtstbijzijnde lokdoel af.
 	if not _charmed:
@@ -949,7 +1047,7 @@ func _update_ai_label() -> void:
 var _time_factor: float = 1.0
 
 func _slide() -> void:
-	if _time_factor >= 0.999:
+	if absf(_time_factor - 1.0) < 0.001:
 		move_and_slide()
 		return
 	var saved: Vector2 = velocity
@@ -964,7 +1062,10 @@ func _physics_process(delta: float) -> void:
 	# Tijddilatatie (7 dec): in een TimeField gaat alles van deze vijand trager (beweging, wapens, timers).
 	# IJs (ElementStatus, 7 dec (16)): ook trager in alles, net als de tijdveld-factor.
 	_time_factor = TimeField.factor_at(global_position) * ElementStatus.slow_factor(self)
+	if _fury_left > 0.0:
+		_time_factor *= _fury_factor  # valse vlag voorbij: feller (sneller in alles)
 	delta *= _time_factor
+	_update_false_flag(delta)
 	_hit_react_left = maxf(0.0, _hit_react_left - delta)
 	# Stroom: even "onreactief". Niet sturen, niet schieten, niet draaien; alleen uitglijden.
 	if ElementStatus.is_stunned(self) and not passive:
@@ -1976,12 +2077,10 @@ const MINE_AVOID_STRENGTH := 2.0
 
 func _mine_avoidance() -> Vector2:
 	var push := Vector2.ZERO
-	var mines: Array = get_tree().get_nodes_in_group("mines")
-	if mines.is_empty():
-		return push
+	# Ronde 45 (prestaties): elke unit keek elke frame naar ALLE mijnen; nu alleen mijnen in de buurt.
 	var reach: float = maxf(10.0, Ssot.get_number("neutral_mine", "behavior_kamikaze_trigger", 90.0)) + body_radius + MINE_AVOID_MARGIN
-	for mine in mines:
-		if not mine is Node2D:
+	for mine in SpatialGrid.near(get_tree(), &"mines", global_position, reach):
+		if not is_instance_valid(mine) or not mine is Node2D:
 			continue
 		var away: Vector2 = global_position - (mine as Node2D).global_position
 		var d: float = away.length()
@@ -2245,7 +2344,7 @@ func _can_see(player: Node2D) -> bool:
 		return false  # sluier: alleen te zien van dichtbij of net na een schot
 	# Verliefd, of er ligt een lokdoel: de SPELER is even vergeten (andere doelen, zoals het lokdoel
 	# zelf, zien ze gewoon).
-	if player == Game.active_player and (_charmed or _lure_active()):
+	if player == Game.active_player and (_charmed or _lure_active() or _flag_left > 0.0):
 		return false
 	if global_position.distance_to(player.global_position) > scan_radius:
 		return false
@@ -2461,7 +2560,8 @@ func _explode() -> void:
 		flash.global_position = center
 	
 	var victims: Array = []
-	for node in get_tree().get_nodes_in_group("targets") + get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("neutrals"):
+	# Ronde 45 (prestaties): spores ontploffen vaak tegelijk; alleen wat in de buurt is (SpatialGrid).
+	for node in SpatialGrid.near_groups(get_tree(), ["targets", "enemies", "neutrals"], center, explosion_radius):
 		if node == self or victims.has(node) or not node is Node2D or not node.has_method("take_damage"):
 			continue
 		if node.global_position.distance_to(center) <= explosion_radius:

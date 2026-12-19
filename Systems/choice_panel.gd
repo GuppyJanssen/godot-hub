@@ -20,7 +20,13 @@ class_name ChoicePanel
 
 const BACKDROP := Color(0.02, 0.02, 0.05, 0.85)
 const WIDTH := 640.0
-const MAX_OPTIONS := 12
+## Ronde 44 (Daan 19 dec: "Items vrijspelen" viel onder het scherm): de knoppen staan in een lijst die
+## scrollt (muiswiel, sleepbalk; met toetsenbord/controller scrollt hij mee met de focus). Titel, uitleg en
+## de sluitknop blijven altijd in beeld. Ruimte voor de rest van het venster in pixels (layout).
+const MAX_OPTIONS := 60
+const FRAME_SPACE := 300.0
+var _scroll: ScrollContainer = null
+var _list: VBoxContainer = null
 
 var _options: Array = []
 var _closing: bool = false
@@ -81,22 +87,40 @@ func _rebuild() -> void:
 		_box.add_child(MenuUi.label(_info, 18))
 	_box.add_child(MenuUi.spacer(8))
 	var first: Button = null
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_scroll.process_mode = Node.PROCESS_MODE_ALWAYS
+	_box.add_child(_scroll)
+	_list = VBoxContainer.new()
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.add_theme_constant_override("separation", 12)
+	_scroll.add_child(_list)
 	for i in _options.size():
 		var option: Variant = _options[i]
 		if not option is Dictionary:
 			continue
 		var b: Button = MenuUi.button(str(option.get("text", "?")), _pick.bind(i), Vector2(WIDTH - 40.0, 46))
 		b.disabled = option.get("enabled", true) == false
-		_box.add_child(b)
+		_list.add_child(b)
 		var info: String = str(option.get("info", ""))
 		if info != "":
-			_box.add_child(MenuUi.label(info, 16))
+			_list.add_child(MenuUi.label(info, 16))
 		if first == null and not b.disabled:
 			first = b
+	_fit_scroll.call_deferred()
 	_box.add_child(MenuUi.spacer(8))
 	var close_button: Button = MenuUi.button(_close_text, close)
 	_box.add_child(close_button)
 	(first if first != null else close_button).call_deferred("grab_focus")
+
+
+## Zo hoog als de lijst, maar nooit hoger dan het scherm min de rest van het venster.
+func _fit_scroll() -> void:
+	if not is_instance_valid(_scroll) or not is_instance_valid(_list):
+		return
+	var room: float = maxf(120.0, get_viewport().get_visible_rect().size.y - FRAME_SPACE)
+	_scroll.custom_minimum_size = Vector2(WIDTH - 20.0, minf(_list.get_combined_minimum_size().y, room))
 
 
 func _pick(index: int) -> void:

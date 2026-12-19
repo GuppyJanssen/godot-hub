@@ -1047,3 +1047,36 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
 - Valkuil: weapon_output.gd heeft geen class_name (`WeaponOutput.` werkt niet buiten dat script).
 - Sheet via Apps Script `main43` (+ `openPunten43_`): tests 403-414, geluiden egg_break / maser_focus, Brainstorm leeg.
   CSV-code na ronde 43: **a690a4227a850775** (397 regels). Rooktest `Tools/headless/r43_test.gd`.
+
+## Toegevoegd op 19 december 2026 (44) (arena-feedback Daan + chevrons)
+- **HUD-tekst:** `Hud.text_theme()` (Label/ProgressBar/Button: wit, zwarte rand TEXT_OUTLINE 4) op HUD_layout,
+  ItemSlotHud en AlarmBar. Eigen kleuren blijven; de rand komt erom.
+- **ChoicePanel scrollt:** opties in een ScrollContainer (`_scroll`, `_list`, follow_focus), hoogte = min(lijst,
+  scherm − FRAME_SPACE 300); MAX_OPTIONS 60. Titel, uitleg en sluitknop blijven in beeld (Items vrijspelen liep weg).
+- **Chevrons:** `EnemyRank.can_have_rank(unit_type)` = alleen "medium" (commando). Oude saves met rang op een gewone
+  unit krijgen rang 0 (test_body._load_weapon).
+- **Arena:** special_settings `arena_light_factor` op de factie-rij (faction_a 2.5) vermenigvuldigt het aantal light
+  in ImperialArena._spawn_units (max ARENA_MAX_PER_TYPE).
+- Sheet: reload_settings sweet_start 0.415 / sweet_width 0.22; neutral_black_hole neutral_pull_strength 1190 (−15%);
+  enemy_c_heavy weapon_fire_interval 0.12 (Units AL).
+
+## Toegevoegd op 19 december 2026 (45) (bouwronde)
+- **Prestaties:** `SpatialGrid.near_groups(tree, groepen, plek, straal)` (zonder dubbelen en opgeruimde nodes). Gebruikt
+  in WeaponOutput._explode, test_body._explode (spores), SpaceMine (ontploffen, duwen, flits, EMP), CorrosiveCloud.
+  `_mine_avoidance` via SpatialGrid.near(&"mines").
+- **Speellog:** elke DPS-regel heeft `busy_seconds` en `dps_busy` (schade / seconden waarin echt geraakt werd).
+- **Valse vlag** (wapen, goedgekeurd 15 dec): weapon_false_flag, special_settings blame_seconds / search_seconds /
+  immune_seconds / fury_seconds / fury_factor (`WeaponOutput.false_flag_settings`, cache). Treffer van de speler →
+  `test_body.false_flag(settings)`: `_blame_target()` (dichtstbijzijnde vijandige factie via SpatialGrid, geen x of
+  player, hybride niet uit eigen driehoek), `_flag_left` (negeert de speler in _chases_player, _can_see en
+  _update_unit_target), daarna `_flag_immune_left` en `_fury_left` (_time_factor × fury_factor, alarm + lead naar de
+  speler). Commando's (medium) en verliefde units: geen effect. FloatNote "?!", geluid false_flag. Niet bewaard.
+  Skill skill_weapon_false_flag. Mijlpaal "Gestolen kleuren" nog niet.
+- **Scherend langs** (skill_graze, goedgekeurd 15 dec): vijandkogels kijken (één afstand per frame, alleen met de
+  skill) of ze binnen graze_radius van de speler komen; bij `_exit_tree` zonder de speler te raken → `Player.on_graze()`:
+  graze_ammo in het magazijn, hooguit graze_per_second per seconde, niet tijdens herladen. Geluid graze.
+- `_slide` in test_body: kijkt nu naar |_time_factor − 1| (ook sneller dan normaal, voor de fury).
+- Placeholders: Weapons/weapon_false_flag.png; geluiden false_flag, graze, shoot_false_flag (→ shoot_default).
+- Sheet via Apps Script `main45` + `openPunten45_`: rijen weapon_false_flag (Wapens), skill_weapon_false_flag en
+  skill_graze (Skills), tests 415-425, balanstabel arena (sectie 10), nog-te-bouwen wapens/skills (sectie 8 en 6),
+  sprite- en geluidsrijen. CSV-code na ronde 45: **b933d5cfb3472506** (399 regels). Rooktest `Tools/headless/r45_test.gd`.

@@ -121,7 +121,8 @@ func _process(delta: float) -> void:
 
 func _hurt_everything() -> void:
 	var victims: Dictionary = {}
-	for node in get_tree().get_nodes_in_group("targets") + get_tree().get_nodes_in_group("enemies"):
+	# Ronde 45 (prestaties): na een zwerm spores hangen er veel wolkjes; elk keek naar alle units.
+	for node in SpatialGrid.near_groups(get_tree(), ["targets", "enemies"], global_position, current_radius()):
 		if node is Node2D and node.has_method("take_damage") and not victims.has(node):
 			victims[node] = true
 	var player: Node = Game.active_player

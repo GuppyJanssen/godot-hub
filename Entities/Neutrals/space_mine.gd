@@ -238,7 +238,7 @@ func _explode() -> void:
 		if not AegisOrbs.absorbs(player, global_position):  # Aegis-schildje vangt de ontploffing op (ronde 31)
 			player.take_damage(DamageCalc.scaled(damage, damage_type, player))
 	var hit: Dictionary = {}
-	for node in get_tree().get_nodes_in_group("targets") + get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("neutrals"):
+	for node in SpatialGrid.near_groups(get_tree(), ["targets", "enemies", "neutrals"], center, radius):  # ronde 45
 		if node == self or hit.has(node) or not node is Node2D or not node.has_method("take_damage"):
 			continue
 		if node.global_position.distance_to(center) > radius:
@@ -263,7 +263,7 @@ func _push_all(center: Vector2, reach: float) -> void:
 	var player: Node2D = Game.active_player
 	if is_instance_valid(player) and player.global_position.distance_to(center) <= reach and "velocity" in player:
 		player.velocity += (player.global_position - center).normalized() * force
-	for node in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("neutrals"):
+	for node in SpatialGrid.near_groups(get_tree(), ["enemies", "neutrals"], center, reach):  # ronde 45
 		if not node is Node2D or node == self or (node as Node2D).global_position.distance_to(center) > reach:
 			continue
 		var dir: Vector2 = ((node as Node2D).global_position - center).normalized()
@@ -276,14 +276,14 @@ func _push_all(center: Vector2, reach: float) -> void:
 
 
 func _blind_all(center: Vector2, reach: float) -> void:
-	for node in get_tree().get_nodes_in_group("enemies"):
+	for node in SpatialGrid.near_groups(get_tree(), ["enemies"], center, reach):  # ronde 45
 		if node is Node2D and node.has_method("blind") and (node as Node2D).global_position.distance_to(center) <= reach:
 			node.blind(super_setting("flash_seconds"))
 
 
 func _emp_all(center: Vector2, reach: float) -> void:
 	var seconds: float = super_setting("emp_seconds")
-	for node in get_tree().get_nodes_in_group("enemies"):
+	for node in SpatialGrid.near_groups(get_tree(), ["enemies"], center, reach):  # ronde 45
 		if node is Node2D and node.has_method("emp") and (node as Node2D).global_position.distance_to(center) <= reach:
 			node.emp(seconds)
 	var player: Node2D = Game.active_player

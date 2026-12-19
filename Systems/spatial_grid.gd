@@ -48,6 +48,20 @@ static func near(tree: SceneTree, group: StringName, at: Vector2, radius: float)
 	return out
 
 
+## Ronde 45: kandidaten uit meerdere groepen tegelijk (bijv. targets + enemies + neutrals voor een
+## ontploffing), zonder dubbelen en zonder al opgeruimde nodes. Doe zelf nog de echte afstandscheck.
+static func near_groups(tree: SceneTree, groups: Array, at: Vector2, radius: float) -> Array:
+	var seen: Dictionary = {}
+	var out: Array = []
+	for group in groups:
+		for node in near(tree, StringName(group), at, radius):
+			if not is_instance_valid(node) or seen.has(node) or (node as Node).is_queued_for_deletion():
+				continue
+			seen[node] = true
+			out.append(node)
+	return out
+
+
 static func _build(tree: SceneTree, group: StringName) -> void:
 	var cells: Dictionary = {}
 	var all: Array = tree.get_nodes_in_group(group)

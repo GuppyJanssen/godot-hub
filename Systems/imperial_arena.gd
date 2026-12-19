@@ -172,7 +172,12 @@ func _spawn_units(faction: String, team: Array, start: Vector2, side: String) ->
 		return
 	var k: int = 0
 	for entry in team:
-		for n in int(entry[1]):
+		var amount: int = int(entry[1])
+		# Ronde 44 (Daan 19 dec): Vanguard-grunts zijn eigenlijk levende kogels (kamikaze); daar moeten er meer
+		# van zijn. special_settings op de factie-rij: arena_light_factor (leeg = 1). Alleen voor light.
+		if str(entry[0]) == "light":
+			amount = clampi(roundi(amount * RowSettings.number(EnemyStats.faction_row(faction), "arena_light_factor", 1.0, 0.0, 10.0)), 0, ARENA_MAX_PER_TYPE)
+		for n in amount:
 			var unit: Node = scene.instantiate()
 			unit.faction = faction
 			unit.unit_type = str(entry[0])

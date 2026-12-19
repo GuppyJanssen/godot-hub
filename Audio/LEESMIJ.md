@@ -228,3 +228,7 @@ weapon_level_up, queen_spit, queen_roar, egg_hatch, achievement, flare_drop, cre
 ## Nieuw in ronde 43 (19 dec)
 egg_break (ei van de koningin kapotgeschoten: knak, er komt niets uit), maser_focus (Maser-straal helemaal
 gefocust door stil te staan: korte stijgende toon). Placeholders in Audio/Placeholders/SFX.
+
+## Nieuw in ronde 45 (19 dec)
+false_flag (Valse vlag: een unit geeft een andere factie de schuld, "huh?"), graze (Scherend langs: kogel net
+gemist, kort zwiepje), shoot_false_flag (valt terug op shoot_default). Placeholders in Audio/Placeholders/SFX.

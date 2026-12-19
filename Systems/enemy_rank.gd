@@ -27,6 +27,14 @@ const DEFAULT_FALLOFF := 0.3
 const DEFAULT_LEVELS := [25.0, 50.0, 75.0, 100.0]
 
 
+## Ronde 44 (Daan 19 dec): alleen commando's (unit_type medium) krijgen een rang en dus chevrons.
+const RANK_UNIT_TYPE := "medium"
+
+
+static func can_have_rank(unit_type: String) -> bool:
+	return unit_type == RANK_UNIT_TYPE
+
+
 ## Kiest een rang: eerst de kans op rang 1, daarna per stap de kleinere kans op de volgende.
 static func roll() -> int:
 	var chance: float = clampf(Ssot.get_number("world", "rank_chance", DEFAULT_CHANCE), 0.0, 1.0)

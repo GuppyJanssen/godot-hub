@@ -10,6 +10,7 @@ class_name PlayLog
 ## Wat er in het log komt (één JSON-object per regel, bestand *.jsonl):
 ##   session   begin van een sessie: Godot-versie, CSV-controlecode, schermgrootte
 ##   run_start / run_end   seed, piloot, moeilijkheid, duur, run-buit per grondstof, gewonnen of niet
+##   (DPS-regels hebben ook dps_busy: schade gedeeld door de seconden waarin echt geraakt werd)
 ##   room      per kamer bij het verlaten: tijd in de kamer, tijd tot leeg, schade gekregen (per bron),
 ##             doden per vijandsoort (aantal en hoe snel ze stierven), schade per seconde (DPS) per
 ##             aanvaller tegen elk doel (speler of factie), loot gevallen per bron en opgepakt, FPS,
@@ -380,15 +381,16 @@ func _close_room() -> void:
 ## DPS per aanvaller tegen elk doel: alle schade gedeeld door de tijd dat elke losse aanvaller
 ## (van eerste tot laatste treffer, minstens MIN_DPS_SECONDS) bezig was. Zo telt het per unit.
 func _dps_table() -> Array:
-	var sums: Dictionary = {}  # "aanvaller|doel" -> [schade, seconden, units]
+	var sums: Dictionary = {}  # "aanvaller|doel" -> [schade, seconden, units, bezige seconden]
 	for key in _hits:
 		var parts: PackedStringArray = str(key).split("|")
 		var h: Array = _hits[key]
 		var group_key: String = parts[0] + "|" + parts[2]
-		var s: Array = sums.get(group_key, [0.0, 0.0, 0])
+		var s: Array = sums.get(group_key, [0.0, 0.0, 0, 0])
 		s[0] = float(s[0]) + float(h[0])
 		s[1] = float(s[1]) + maxf(MIN_DPS_SECONDS, float(h[2]) - float(h[1]))
 		s[2] = int(s[2]) + 1
+		s[3] = int(s[3]) + int(h[3])
 		sums[group_key] = s
 	var out: Array = []
 	for group_key in sums:
@@ -396,7 +398,11 @@ func _dps_table() -> Array:
 		var s: Array = sums[group_key]
 		out.append({"attacker": parts[0], "target": parts[1], "damage": roundi(float(s[0])),
 				"units": int(s[2]), "seconds": snappedf(float(s[1]), 0.1),
-				"dps": snappedf(float(s[0]) / maxf(0.01, float(s[1])), 0.1)})
+				"dps": snappedf(float(s[0]) / maxf(0.01, float(s[1])), 0.1),
+				# Ronde 45: schade per seconde waarin echt geraakt werd (eerlijker voor de speler, die ook
+				# rondvliegt). "dps" = van eerste tot laatste treffer, "dps_busy" = alleen de bezige seconden.
+				"busy_seconds": int(s[3]),
+				"dps_busy": snappedf(float(s[0]) / maxf(1.0, float(s[3])), 0.1)})
 	return out
 
 
@@ -473,13 +479,18 @@ static func damage(target: Node, health_lost: float, shield_lost: float, side: S
 			me._first_hit[tid] = now
 	var key: String = "%s|%s|%s" % [attacker, attacker_id, target_kind]
 	var h: Variant = me._hits.get(key)
+	var second: int = floori(now)
 	if h == null:
 		if me._hits.size() >= MAX_TRACKED:
 			return
-		me._hits[key] = [total, now, now]
+		me._hits[key] = [total, now, now, 1, second]
 	else:
 		h[0] = float(h[0]) + total
 		h[2] = now
+		# Ronde 45: "bezige seconden" = seconden waarin hij echt raakte (rondvliegen telt niet mee).
+		if int(h[4]) != second:
+			h[3] = int(h[3]) + 1
+			h[4] = second
 
 
 ## Een unit, gebouw of baas is dood. killer = de kant die de laatste treffer gaf ("player", factie, "").
