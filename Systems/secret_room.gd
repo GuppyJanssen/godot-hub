@@ -85,6 +85,7 @@ static func build(parent: Node, ring: int, room_index: int) -> void:
 	if loot.is_empty():
 		loot = {"olrite": 80, "metal": 40}
 	for id in loot:
+		PlayLog.loot_source("kamer:secret")  # speellog: loot per bron (ronde 42)
 		LootDrops.spawn(parent, center, Vector2.from_angle(randf() * TAU), clampi(int(loot[id]), 1, 200), str(id), LootSplatter.default_settings())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = RunState.room_seed(ring, room_index, 4242)

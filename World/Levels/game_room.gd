@@ -73,6 +73,7 @@ func _ready() -> void:
 	my_layer = active_layer
 	Achievements.on_room_entered(my_layer)  # ronde 37
 	my_room = LevelManager.current_room_index
+	PlayLog.room_entered(self)  # speellog (ronde 42): vanaf nu telt deze kamer
 	var max_layer_index = LevelManager.LAYER_WIDTHS.size() - 1
 	
 	DropShadow.clear_surface()  # eerst leeg; hieronder gezet als de kamer een planeet/nevel-plaatje heeft
@@ -341,6 +342,7 @@ func _check_barriers() -> void:
 	# Net leeggeschoten: geluid (alleen de overgang van vijanden naar leeg, niet bij binnenkomen).
 	if _had_enemies == 1 and not enemies_alive and not LevelManager.in_test_room:
 		Sfx.play_ui("room_cleared")
+		PlayLog.room_cleared()  # speellog: tijd tot de kamer leeg was
 		FloorManager.on_room_cleared()
 	_had_enemies = 1 if enemies_alive else 0
 	# Ronde 37 (Daan): de HUD toont bij de locatie of de kamer vrij is (RoomClearMark).

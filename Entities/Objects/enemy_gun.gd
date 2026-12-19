@@ -208,6 +208,7 @@ static func fire(shooter: Node2D, weapon: SsotWeapon, target_pos: Vector2, muzzl
 		if "faction" in shooter:
 			bullet.shooter_faction = str(shooter.faction)
 		bullet.shooter_name = "%s (%s)" % [DeathCause.name_of(shooter), Ssot.get_text(weapon.id, "ingame_name", weapon.id)]
+		bullet.shooter_key = PlayLog.key_of(shooter)  # speellog (ronde 42)
 		bullet.damage = weapon.damage
 		bullet.size_scale = weapon.size
 		bullet.speed = weapon.projectile_speed * (randf_range(0.65, 1.15) if weapon.is_spray else 1.0)

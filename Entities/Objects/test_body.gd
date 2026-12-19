@@ -759,7 +759,7 @@ func _touch_unit(target: Node2D, distance: float, delta: float) -> void:
 	if distance > body_radius + _target_radius(target) + CONTACT_SLACK or not target.has_method("take_damage"):
 		return
 	_contact_left = maxf(0.1, Ssot.get_number("world", "contact_damage_interval", 1.0))
-	DamageCalc.mark_attacker(target, faction)
+	DamageCalc.mark_attacker(target, faction, PlayLog.key_of(self))
 	DeathCause.note(target, DeathCause.name_of(self) + tr(" (beet)"))
 	target.take_damage(DamageCalc.scaled(get_contact_damage(), DamageCalc.attack_type(self), target),
 			true, (target.global_position - global_position).normalized())
@@ -2380,8 +2380,9 @@ func _explode() -> void:
 	
 	for victim in victims:
 		var push: Vector2 = (victim.global_position - center).normalized()
-		if "faction" in victim and str(victim.faction) != faction:
-			DamageCalc.mark_attacker(victim, faction)
+		# Speellog (ronde 42): ook de speler krijgt de aanvaller mee; de factie alleen bij een andere factie.
+		var other_side: bool = "faction" in victim and str(victim.faction) != faction
+		DamageCalc.mark_attacker(victim, faction if other_side else "", PlayLog.key_of(self))
 		DeathCause.note(victim, DeathCause.name_of(self) + tr(" (ontploffing)"))
 		victim.take_damage(DamageCalc.scaled(explosion_damage, DamageCalc.attack_type(self), victim), true, push)
 	
@@ -2419,6 +2420,7 @@ func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZER
 	var through: int = amount
 	if shield != null:
 		through = roundi(shield.absorb(amount, DamageCalc.shield_factor_for(self)))
+	var health_before: int = current_health
 	current_health = max(0, current_health - through)
 	# Geluid: helemaal door het schild opgevangen = schildtik, anders een treffer.
 	Sfx.play("hit_shield" if through <= 0 and amount > 0 else "hit_enemy", global_position)
@@ -2429,6 +2431,8 @@ func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZER
 	# over de speler: dan geen alarm (6 dec (11)).
 	var hit_by_faction: String = DamageCalc.take_hit_by(self)
 	_last_hit_by = hit_by_faction
+	# Speellog (ronde 42): wat er echt van schild en levens af ging, en door wie.
+	PlayLog.damage(self, mini(through, health_before), amount - through, hit_by_faction, DamageCalc.take_hit_who(self))
 	_since_hit = 0.0
 	if convoy_id != "" and is_inside_tree():
 		get_tree().call_group("convoy_" + convoy_id, "convoy_alarm", hit_by_faction == DamageCalc.PLAYER_SIDE)
@@ -2463,6 +2467,7 @@ func swallow() -> bool:
 	if current_health <= 0 or TestEnemyRespawner.is_building_type(unit_type) or has_meta("final_boss") or not is_inside_tree():
 		return false
 	current_health = 0
+	PlayLog.killed(self, "zwart gat")
 	if is_in_group("targets"): remove_from_group("targets")
 	if is_in_group("enemies"): remove_from_group("enemies")
 	remove_from_group("saveable")
@@ -2487,6 +2492,7 @@ func _deferred_death(hit_dir: Vector2) -> void:
 	# Dit voorkomt dat queue_free() de deurenteller in game_room.gd een frame lang gijzelt!
 	if is_in_group("targets"): remove_from_group("targets")
 	if is_in_group("enemies"): remove_from_group("enemies")
+	PlayLog.killed(self, _last_hit_by)  # speellog (ronde 42)
 	# Geluid per zwaarte (enemy_death_light/medium/heavy; zonder eigen bestand een ontploffing).
 	var death_sound: String = "enemy_death_" + unit_type.trim_prefix("unit_")
 	Sfx.play(death_sound if Sfx.CATALOG.has(death_sound) else "explosion_small", global_position)
@@ -2544,6 +2550,7 @@ func _drop_specific_loot(hit_dir: Vector2) -> void:
 
 	# Oude testvijanden zonder factie houden hun grondstof uit test_body_type.
 	var resource: String = LootDrops.resource_id(faction, unit_type, LootResources.normalize(test_body_type))
+	PlayLog.loot_source("unit:" + PlayLog._kind_of(self))  # speellog: loot per bron (ronde 42)
 	LootDrops.spawn(get_tree().current_scene, global_position, hit_dir, total_drops, resource, LootDrops.splatter_settings(faction, unit_type))
 	# Factie-loot (biomass, circuitry ...) bovenop de gewone loot. Een opgeblazen kamikaze geeft geen factie-loot.
 	if _loot_factor >= 1.0 and (extra >= 1.0 or randf() < extra):

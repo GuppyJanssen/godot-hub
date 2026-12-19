@@ -114,6 +114,7 @@ func start_new_run(new_difficulty: int = 1, seed_value: int = -1, character_id: 
 	var war: Node = _faction_war()
 	if war != null:
 		war.start_new_war(run_seed)
+	PlayLog.run_started()  # speellog (ronde 42)
 
 
 ## Einde van de run (Surrender, dood, gewonnen, of New Run terwijl er nog een run stond).
@@ -123,6 +124,8 @@ func end_run() -> Dictionary:
 	Discovery.flush()
 	var final_loot: Dictionary = loot.duplicate()
 	var seconds: float = run_seconds
+	if active:
+		PlayLog.run_ended(final_loot, seconds)  # speellog (ronde 42)
 	if active:
 		SkillDecay.persist_after_run(seconds, difficulty)
 	active = false
@@ -146,6 +149,7 @@ func end_run() -> Dictionary:
 func add_loot(currency: String, amount: int) -> void:
 	currency = LootResources.normalize(currency)
 	if amount > 0:
+		PlayLog.loot_picked(currency, amount)  # speellog (ronde 42)
 		Discovery.note("loot", currency)  # bestiary + pop-up "Nieuw gevonden" (ronde 32)
 	var total: int = get_loot(currency) + amount
 	loot[currency] = total

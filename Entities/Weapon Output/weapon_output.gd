@@ -27,6 +27,8 @@ var from_enemy: bool = false
 var shooter_faction: String = ""
 ## Wie schoot (voor het death screen, DeathCause): bijv. "Apex Frame heavy (raketwerper)".
 var shooter_name: String = ""
+## Speellog (ronde 42): sleutel van de schutter (PlayLog.key_of), gezet door EnemyGun en bazen. Leeg = de speler.
+var shooter_key: String = ""
 ## Bereik van het wapen. De schutter zet dit; -1 = uit de wapenwaarden van de speler lezen (oud).
 var range_override: float = -1.0
 ## Snelheid van de schutter op het moment van schieten. Een deel ervan gaat mee met de kogel
@@ -384,6 +386,7 @@ func _spawn_cluster(center: Vector2) -> void:
 		bit.from_enemy = from_enemy
 		bit.shooter_faction = shooter_faction
 		bit.shooter_name = shooter_name
+		bit.shooter_key = shooter_key
 		bit.damage = cluster_damage
 		bit.damage_type = damage_type
 		bit.size_scale = CLUSTER_SIZE
@@ -436,6 +439,7 @@ func _on_area_entered(area: Area2D) -> void:
 			return
 	if player.has_method("take_damage"):
 		DeathCause.note(player, shooter_name if shooter_name != "" else tr("een vijandelijke kogel"))
+		DamageCalc.mark_attacker(player, shooter_faction, _who())  # speellog: wie raakte de speler
 		player.take_damage(DamageCalc.scaled(damage * fall_factor(), damage_type, player))
 	if knockback_force > 0.0 and "velocity" in player:
 		player.velocity += transform.x.normalized() * knockback_force
@@ -502,7 +506,7 @@ func _on_body_entered(body: Node2D) -> void:
 			if body.has_method("on_hit_info"):
 				body.on_hit_info(damage, damage_type)
 			# Resistances en zwaktes van het doel tellen mee (DamageCalc).
-			DamageCalc.mark_attacker(body, shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
+			DamageCalc.mark_attacker(body, shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE, _who())
 			# Rood-/blauwverschuiving (7 dec): kogels van de speler doen meer schade ver weg of dichtbij.
 			var shift: float = 1.0 if from_enemy else CombatSkills.shift_factor(traveled_distance / maxf(weapon_range, 1.0))
 			if resonance > 0.0:
@@ -565,6 +569,7 @@ func _explode() -> void:
 		return
 	_exploded = true
 	var center: Vector2 = global_position
+	PlayLog.note_event("ontploffing " + (weapon_id if weapon_id != "" else "?"))  # speellog: framedrops verklaren
 	_spawn_cluster(center)
 	# Raket (projectiel met levens) eigen ontploffing, de rest (orb bomb, sticky) de kleine.
 	Sfx.play("rocket_explode" if projectile_health > 0.0 else "explosion_small", center)
@@ -580,6 +585,7 @@ func _explode() -> void:
 		var player: Node2D = Game.active_player
 		if is_instance_valid(player) and player.global_position.distance_to(center) <= explosion_radius:
 			DeathCause.note(player, (shooter_name + " (ontploffing)") if shooter_name != "" else tr("een ontploffing"))
+			DamageCalc.mark_attacker(player, shooter_faction, _who())  # speellog
 			if not AegisOrbs.absorbs(player, center):  # Aegis-schildje vangt de ontploffing op (ronde 31)
 				player.take_damage(DamageCalc.scaled(explosion_damage, damage_type, player))
 		if shooter_faction == "":
@@ -600,7 +606,7 @@ func _explode() -> void:
 		var push: Vector2 = (victim.global_position - center).normalized()
 		if victim.has_method("on_hit_info"):
 			victim.on_hit_info(explosion_damage, damage_type)
-		DamageCalc.mark_attacker(victim, shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
+		DamageCalc.mark_attacker(victim, shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE, _who())
 		if shield_break != 1.0:
 			DamageCalc.mark_shield_bonus(victim, shield_break)
 		victim.take_damage(DamageCalc.scaled(explosion_damage, damage_type, victim), true, push)
@@ -902,3 +908,10 @@ func apply_run_state(data: Dictionary) -> void:
 		from_enemy = true
 		if not area_entered.is_connected(_on_area_entered):
 			area_entered.connect(_on_area_entered)
+
+
+## Speellog (ronde 42): wie deze kogel afvuurde. Vijand = shooter_key, anders de speler met dit wapen.
+func _who() -> String:
+	if shooter_key != "":
+		return shooter_key
+	return "" if from_enemy else PlayLog.player_key(weapon_id)

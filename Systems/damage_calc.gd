@@ -57,6 +57,8 @@ const MAX_FACTOR := 10.0
 const SHIELD_COLUMN := "shield_damage_modifier"
 const LAST_TYPE_META := "last_damage_type"
 const HIT_BY_META := "hit_by_faction"
+## Speellog (ronde 42): welke aanvaller precies ("b_heavy#1234", PlayLog.key_of). Alleen gezet als het log aan staat.
+const HIT_WHO_META := "hit_by_who"
 ## Markering voor een treffer van de speler (of zijn bondgenoten: lokdoel, verliefde vijanden).
 ## Sinds 6 dec (11) wordt de speler expliciet gemarkeerd. Eerst betekende "geen markering" = de
 ## speler; daardoor sloegen vijanden alarm over de speler bij een treffer van iets neutraals
@@ -265,9 +267,16 @@ static func stats_faction_of(node: Object) -> String:
 	return str(node.faction) if "faction" in node else ""
 
 
-static func mark_attacker(target: Node, attacker_faction: String) -> void:
-	if is_instance_valid(target) and attacker_faction != "":
+## 'who' is optioneel: de sleutel van de aanvaller voor het speellog (PlayLog.key_of / player_key).
+static func mark_attacker(target: Node, attacker_faction: String, who: String = "") -> void:
+	if not is_instance_valid(target):
+		return
+	if attacker_faction != "":
 		target.set_meta(HIT_BY_META, attacker_faction)
+	if who != "":
+		target.set_meta(HIT_WHO_META, who)
+	elif target.has_meta(HIT_WHO_META):
+		target.remove_meta(HIT_WHO_META)
 
 
 ## De factie die het doel net raakte (PLAYER_SIDE = de speler, "" = iets neutraals), en vergeet het daarna.
@@ -276,6 +285,15 @@ static func take_hit_by(target: Node) -> String:
 		return ""
 	var who: String = str(target.get_meta(HIT_BY_META))
 	target.remove_meta(HIT_BY_META)
+	return who
+
+
+## De aanvaller-sleutel voor het speellog (zie mark_attacker), en vergeet hem daarna. "" = onbekend.
+static func take_hit_who(target: Node) -> String:
+	if not is_instance_valid(target) or not target.has_meta(HIT_WHO_META):
+		return ""
+	var who: String = str(target.get_meta(HIT_WHO_META))
+	target.remove_meta(HIT_WHO_META)
 	return who
 
 

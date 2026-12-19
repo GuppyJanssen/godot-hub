@@ -91,6 +91,8 @@ func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2
 		Sfx.play("hit_shield", global_position)
 		on_blocked_hit(amount)
 		return
+	var lost: float = minf(current_health, amount * damage_factor())
+	PlayLog.damage(self, lost, 0.0, DamageCalc.take_hit_by(self), DamageCalc.take_hit_who(self))  # speellog
 	current_health = maxf(0.0, current_health - amount * damage_factor())
 	_flash_left = 0.08
 	Sfx.play("hit_enemy", global_position)
@@ -112,6 +114,7 @@ func _die() -> void:
 	if _dead:
 		return
 	_dead = true
+	PlayLog.killed(self, DamageCalc.PLAYER_SIDE)  # speellog: bazen sneuvelen door de speler
 	RunState.mark_dead(ring, room, str(name))
 	Sfx.play("boss_death", global_position)
 	_drop_loot()
@@ -128,6 +131,7 @@ func _drop_loot() -> void:
 	if parent == null:
 		return
 	var settings: Dictionary = LootSplatter.default_settings()
+	PlayLog.loot_source("baas:" + PlayLog._kind_of(self))  # speellog: loot per bron
 	for part in Ssot.get_text(row, "boss_loot", "olrite 40").split(";", false):
 		var bits: PackedStringArray = part.strip_edges().split(" ", false)
 		if bits.size() == 2 and LootResources.exists(bits[0]) and bits[1].is_valid_int():
@@ -162,6 +166,7 @@ func throw(sprite_id: String, target: Vector2, speed: float, damage: float, reac
 	bullet.weapon_id = sprite_id  # eigen plaatje: Placeholders/Bullets/<sprite_id>.png
 	bullet.damage = damage
 	bullet.shooter_name = DeathCause.name_of(self)
+	bullet.shooter_key = PlayLog.key_of(self)  # speellog (ronde 42)
 	bullet.size_scale = size
 	bullet.speed = speed
 	bullet.range_override = reach

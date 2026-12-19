@@ -852,6 +852,8 @@ func _try_buy(skill_id: String) -> void:
 		return
 	if not CostText.spend(current_meta, plan["cost"]):
 		return  # kan niet: _buy_plan heeft het al gecontroleerd; voor de zekerheid toch niets doen
+	# Speellog (ronde 42): wat deze levels er per stat bij geven tegen wat ze kostten.
+	PlayLog.skill_bought(skill_id, float(current_level), float(mini(current_level + qty, max_level)), plan["cost"])
 
 	var per_point: Dictionary = CostText.per_point(skill_id)
 	var currency: String = str(per_point.keys()[0]) if not per_point.is_empty() else "olrite"

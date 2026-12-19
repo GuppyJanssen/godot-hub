@@ -36,6 +36,9 @@ func _ready() -> void:
 	GameSettings.load_settings()
 	GameSettings.apply()
 	add_child(FpsCounter.new())
+	# Speellog (ronde 42, testwerkwijze): alleen in debug-builds (editor en debug-export).
+	if OS.is_debug_build():
+		add_child(PlayLog.new())
 	var save_system = load("res://Systems/SaveSystem.gd").new()
 	var remembered_slot = save_system.load_last_used_slot()
 	

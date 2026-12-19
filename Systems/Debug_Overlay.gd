@@ -141,6 +141,11 @@ func _rebuild_dashboard() -> void:
 	var weapon_mode_names: Array = ["SSOT", "AUTO", "SEMI"]
 
 	# Ronde 37 (Daan): de knoppen in groepen: speler, beweging, gevecht en wapens, wereld, voortgang.
+	# Ronde 42 (testwerkwijze, Daan 19 dec): FPS in beeld en het speellog.
+	_add_header("--- TESTEN ---")
+	_add_dashboard_row("FPS in beeld", "Teller linksboven", "Toggle: " + ("AAN" if bool(GameSettings.get_value("show_fps")) else "UIT"), _toggle_fps)
+	_add_dashboard_row("Speellog", "Schrijft mee (Logs/speellog)", "Toggle: " + ("AAN" if PlayLog.on() else "UIT"), _toggle_play_log)
+	_add_dashboard_row("Speellog-map", "Openen in de Verkenner", "Openen", _open_play_log_folder)
 	_add_header("--- SPELER ---")
 	_add_dashboard_row("God Mode", "Geen schade/energie", "Toggle: " + ("AAN" if Game.debug_is_invincible else "UIT"), _toggle_invincible)
 	_add_dashboard_row("Refill", "HP, schild, energie", "Alles vol", _refill_player)
@@ -297,6 +302,23 @@ func _cycle_war_speed() -> void:
 	else:
 		FactionWar.debug_time_scale = 1.0 if FactionWar.debug_time_scale >= 60.0 else (60.0 if FactionWar.debug_time_scale >= 10.0 else 10.0)
 	_update_dashboard()
+
+
+## Ronde 42: FPS-teller in beeld aan/uit (dezelfde instelling als Instellingen > "FPS tonen").
+func _toggle_fps() -> void:
+	GameSettings.set_value("show_fps", not bool(GameSettings.get_value("show_fps")))
+	_update_dashboard()
+
+
+func _toggle_play_log() -> void:
+	PlayLog.toggle()
+	_update_dashboard()
+
+
+func _open_play_log_folder() -> void:
+	var dir: String = PlayLog.folder()
+	if dir != "" and DirAccess.dir_exists_absolute(dir):
+		OS.shell_open(dir)
 
 
 func _toggle_invincible() -> void:

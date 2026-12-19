@@ -391,6 +391,8 @@ func _reward() -> void:
 	var at: Vector2 = _ship.global_position if is_instance_valid(_ship) else (Game.active_player.global_position if is_instance_valid(Game.active_player) else RoomBounds.center())
 	var reward: Dictionary = RowSettings.cost(RowSettings.raw(row, "reward"))
 	for id in reward:
+		PlayLog.loot_source("event")  # speellog: loot per bron (ronde 42)
 		LootDrops.spawn(scene, at, Vector2.from_angle(randf() * TAU), clampi(roundi(int(reward[id]) * _scale), 1, 300), str(id), LootSplatter.default_settings())
 	if enemy != "":
+		PlayLog.loot_source("event")  # speellog: loot per bron (ronde 42)
 		LootDrops.spawn_faction_loot(scene, at, Vector2.from_angle(randf() * TAU), enemy, "heavy", LootDrops.splatter_settings(enemy, "heavy"))

@@ -260,12 +260,14 @@ func _spit(kind: String, origin_override: Vector2 = Vector2.INF, speed_factor: f
 		"faction_loot":
 			var faction: String = _random_faction()
 			if faction != "":
+				PlayLog.loot_source("neutral:white_hole")  # speellog: loot per bron (ronde 42)
 				LootDrops.spawn_faction_loot(parent, origin, direction, faction, "heavy", settings)
 		_:
 			if LootResources.exists(kind):
 				var low: int = maxi(1, roundi(Ssot.get_number(ROW, "base_loot_drop", 3.0)))
 				var high: int = maxi(low, roundi(Ssot.get_number(ROW, "loot_drop_max", 8.0)))
 				var count: int = 1 if LootResources.is_currency(kind) else randi_range(low, high)
+				PlayLog.loot_source("neutral:white_hole")  # speellog: loot per bron (ronde 42)
 				LootDrops.spawn(parent, origin, direction, count, kind, settings)
 
 

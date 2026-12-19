@@ -59,6 +59,7 @@ func first_visit_loot() -> void:
 	var area: Rect2 = NeutralPopulator._area()
 	for i in roundi(_s("crystal_piles", 8.0, 0.0, 60.0)):
 		var at := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+		PlayLog.loot_source("kamer:supernova")  # speellog: loot per bron (ronde 42)
 		LootDrops.spawn(get_parent(), at, Vector2.ZERO, roundi(_s("crystal_amount", 4.0, 1.0, 100.0)), resource, LootSplatter.default_settings())
 
 

@@ -188,7 +188,8 @@ func _hit(target: Node2D, direction: Vector2, edge_distance: float = 0.0) -> voi
 	if damage > 0.0:
 		if target.has_method("on_hit_info"):
 			target.on_hit_info(damage, damage_type)
-		DamageCalc.mark_attacker(target, shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE)
+		DamageCalc.mark_attacker(target, shooter_faction if from_enemy and shooter_faction != "" else DamageCalc.PLAYER_SIDE,
+				PlayLog.key_of(shooter))  # speellog: wie raakte
 		var dealt: float = DamageCalc.scaled(damage, damage_type, target)
 		if damage_max > 0.0:
 			dealt = minf(dealt, damage_max)

@@ -78,6 +78,7 @@ func first_visit_loot() -> void:
 		return
 	var pts: Array = points()
 	for i in pts.size():
+		PlayLog.loot_source("kamer:lagrange")  # speellog: loot per bron (ronde 42)
 		LootDrops.spawn(get_parent(), pts[i], Vector2.ZERO, maxi(1, floori(float(total) / pts.size())), resource, LootSplatter.default_settings())
 	Sfx.play("special_lagrange", global_position)
 

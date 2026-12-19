@@ -21,4 +21,5 @@ static func chance(source: String) -> float:
 static func maybe_drop(parent: Node, at: Vector2, source: String) -> void:
 	if parent == null or not LootResources.exists(RESOURCE) or randf() >= chance(source):
 		return
+	PlayLog.loot_source("skill_token")  # speellog: loot per bron (ronde 42)
 	LootDrops.spawn(parent, at, Vector2.from_angle(randf() * TAU), 1, RESOURCE, LootSplatter.default_settings())

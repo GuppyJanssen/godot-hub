@@ -1081,7 +1081,7 @@ func _on_player_hitbox_body_entered(body: Node2D) -> void:
 		var hit_direction: Vector2 = (body.global_position - global_position).normalized()
 		if body.has_method("on_hit_info"):
 			body.on_hit_info(ram_damage, ram_type)
-		DamageCalc.mark_attacker(body, DamageCalc.PLAYER_SIDE)
+		DamageCalc.mark_attacker(body, DamageCalc.PLAYER_SIDE, PlayLog.player_key("rammen"))
 		body.take_damage(DamageCalc.scaled(ram_damage, ram_type, body), true, hit_direction)
 
 	# 3. Terugstoot voor jezelf, duw voor de vijand.
@@ -1149,6 +1149,12 @@ func shield_regen_blocked() -> bool:
 
 
 func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2.ZERO) -> bool:
+	# Wie raakte (speellog, ronde 42): altijd uitlezen, zodat er geen oude markering blijft hangen.
+	var hit_side: String = DamageCalc.take_hit_by(self)
+	var hit_who: String = DamageCalc.take_hit_who(self)
+	# God Mode: geen schade, maar het speellog hoort wel wat je geraakt zou hebben (Claude speelt met God Mode).
+	if Game.debug_is_invincible and stats != null and not _dead:
+		PlayLog.damage(self, maxf(0.0, amount), 0.0, hit_side, hit_who)
 	if stats == null or Game.debug_is_invincible or _dead or _invulnerable_left > 0.0:
 		return false
 	var incoming_damage: int = maxi(0, roundi(amount))
@@ -1171,6 +1177,7 @@ func take_damage(amount: float, _flash: bool = true, _hit_dir: Vector2 = Vector2
 	var shield_hit: int = 0 if ElementStatus.shock_active(self) else mini(stats.current_shield, roundi(incoming_damage * shield_factor))
 	stats.current_shield -= shield_hit
 	incoming_damage = maxi(0, incoming_damage - roundi(shield_hit / shield_factor))
+	PlayLog.damage(self, mini(incoming_damage, health_before), shield_hit, hit_side, hit_who)
 	if incoming_damage > 0:
 		stats.current_health = maxi(0, stats.current_health - incoming_damage)
 		Sfx.play("player_hurt", global_position)
@@ -1278,6 +1285,9 @@ func _finish_run(won: bool) -> void:
 		"cause": "" if won else _death_cause(),
 		"won": won,
 	})
+	PlayLog.set_result(won, RunState.loot)  # speellog (ronde 42): buit vóór de kluis
+	if not won:
+		PlayLog.player_died(_death_cause(), global_position)
 	LootResources.bank_run_loot()
 	Game.should_load_run = false
 	Game.remove_meta("transit_health")
@@ -1494,7 +1504,7 @@ func _update_bow_wave(delta: float) -> void:
 		var id: int = node.get_instance_id()
 		if damage > 0.0 and node.has_method("take_damage") and now - float(_bow_hit_at.get(id, -99.0)) >= BOW_HIT_INTERVAL:
 			_bow_hit_at[id] = now
-			DamageCalc.mark_attacker(node, DamageCalc.PLAYER_SIDE)
+			DamageCalc.mark_attacker(node, DamageCalc.PLAYER_SIDE, PlayLog.player_key("boeggolf"))
 			node.take_damage(roundi(damage), true, offset / distance)
 	# Vijandkogels wegduwen (Daan, 7 dec): niet standaard, misschien op level 150. Stat
 	# bow_wave_bullet_push (0..1, zoals bullet_push van het golfkanon) uit de skill-mijlpalen.

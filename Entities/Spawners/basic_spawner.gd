@@ -555,11 +555,18 @@ func get_contact_damage() -> float:
 ## Kwam de laatste treffer van de speler? (Energy-oogst: alleen wat jij sloopt.)
 var _last_hit_player: bool = false
 
+## Speellog (ronde 42): de kant die het laatst raakte ("player", factie of "" = neutraal).
+var _last_hit_side: String = ""
+
+
 func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZERO) -> void:
 	if is_destroyed or spawner_current_health <= 0: return
 	# Wie raakte? Elke schutter markeert zichzelf (DamageCalc.mark_attacker); de speler als PLAYER_SIDE,
 	# geen markering = iets neutraals. Alleen de speler laat de factie alarm slaan (Daan, 6 dec (11)).
-	_last_hit_player = DamageCalc.take_hit_by(self) == DamageCalc.PLAYER_SIDE
+	var hit_side: String = DamageCalc.take_hit_by(self)
+	var hit_who: String = DamageCalc.take_hit_who(self)
+	_last_hit_side = hit_side
+	_last_hit_player = hit_side == DamageCalc.PLAYER_SIDE
 	if _last_hit_player:
 		_alarm_from_player_hit()
 	if hit_dir != Vector2.ZERO:
@@ -568,6 +575,7 @@ func take_damage(amount: int, flash: bool = true, hit_dir: Vector2 = Vector2.ZER
 	var through: float = float(amount)
 	if shield != null:
 		through = shield.absorb(through, DamageCalc.shield_factor_for(self))
+	PlayLog.damage(self, minf(through, float(spawner_current_health)), float(amount) - through, hit_side, hit_who)  # speellog
 	spawner_current_health = max(0, spawner_current_health - through)
 	Sfx.play("hit_shield" if through <= 0.0 and amount > 0 else "hit_enemy", global_position)
 	
@@ -596,6 +604,7 @@ func _deferred_destruction() -> void:
 	if _destruction_done:
 		return  # nooit twee keer (zie take_damage)
 	_destruction_done = true
+	PlayLog.killed(self, _last_hit_side)  # speellog (ronde 42)
 	Sfx.play("factory_destroyed", global_position)
 	if _last_hit_player:
 		EnergyHarvest.on_destroyed("building", global_position)  # skill Energy-oogst (7 dec)
@@ -620,6 +629,7 @@ func _deferred_destruction() -> void:
 	var count: int = LootDrops.roll_count(faction, building_type)
 	var resource: String = LootDrops.resource_id(faction, building_type, "metal")
 	if is_instance_valid(active_scene):
+		PlayLog.loot_source("gebouw:" + PlayLog._kind_of(self))  # speellog: loot per bron
 		LootDrops.spawn(active_scene, global_position, last_hit_dir, count, resource, LootDrops.splatter_settings(faction, building_type))
 		LootDrops.spawn_faction_loot(active_scene, global_position, last_hit_dir, faction, building_type, LootDrops.splatter_settings(faction, building_type))
 		LootDrops.spawn_bonus_loot(active_scene, global_position, last_hit_dir, faction, building_type, LootDrops.splatter_settings(faction, building_type))

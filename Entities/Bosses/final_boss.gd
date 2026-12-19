@@ -208,6 +208,7 @@ func _fire(angle: float, element: String, speed_factor: float, size: float, dama
 	bullet.from_enemy = true
 	bullet.shooter_faction = BOSS_FACTION
 	bullet.shooter_name = DeathCause.name_of(self)
+	bullet.shooter_key = PlayLog.key_of(self)  # speellog (ronde 42)
 	bullet.damage_type = element
 	bullet.damage = maxf(0.0, Ssot.get_number(ROW_ID, "base_damage", 8.0)) * damage_mult
 	bullet.size_scale = clampf(size, 0.3, 4.0)

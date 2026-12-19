@@ -99,6 +99,7 @@ static func spawn(parent: Node, origin: Vector2, hit_dir: Vector2, count: int, r
 	var loot_scene: PackedScene = load(LOOT_SCENE)
 	if loot_scene == null:
 		return
+	PlayLog.loot_dropped(resource, count)  # speellog: loot per bron (ronde 42)
 	var offset: float = float(settings.get("start_offset", LootSplatter.DEFAULT_START_OFFSET))
 	for piece_amount in split_into_pieces(count, resource):
 		var loot: Node = loot_scene.instantiate()

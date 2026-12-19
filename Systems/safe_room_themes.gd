@@ -85,6 +85,7 @@ static func build(parent: Node, ring: int, room_index: int) -> void:
 		"cryo":
 			var loot: Dictionary = RowSettings.cost(RowSettings.raw(row(theme), "loot"))
 			for id in loot:
+				PlayLog.loot_source("kamer:safe_room")  # speellog: loot per bron (ronde 42)
 				LootDrops.spawn(parent, center, Vector2.from_angle(randf() * TAU), clampi(int(loot[id]), 1, 100), str(id), LootSplatter.default_settings())
 
 

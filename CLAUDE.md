@@ -990,3 +990,28 @@ Volledige lijst: projectdocument `archief-besloten-en-gebouwd.md`. Kort, per sys
   opnieuw tekenen alleen als `_look_key` (texture, frame, flip, region, offset) verandert; donkerte in self_modulate.
 - Komeet: staart/beeld COMET_REDRAW (15) keer per seconde opnieuw tekenen.
 - Aliens uit een kapotgeschoten asteroïde (`NeutralBody._release_nest`): `_enrage` na add_child → chase + on_alarm.
+
+## Toegevoegd op 19 december 2026 (42) (speellog, testwerkwijze Daan 19 dec)
+- **Speellog** (`Systems/play_log.gd`, class PlayLog, kind van Game; alleen als `OS.is_debug_build()`): JSON per regel
+  in `Logs/speellog/speellog_<datum_tijd>.jsonl` (editor; staat in .gitignore, map heeft .gdignore) of
+  `user://speellog/` (debug-export). Max 40 bestanden, 16 MB per bestand. Schrijft alleen bij kamerwissel, einde run
+  en afsluiten (buffer). Regels: session, run_start, run_end, room, framedrop, skill_buy, death, error, warning,
+  repeats. Elke regel heeft `god` (God Mode of testkamer = niet meetellen voor balancing).
+- **room-regel**: seconds, cleared_after, player (health_lost, shield_lost, hits, by_source = DeathCause-tekst),
+  kills per `<factie>_<type>` (n, ttk_avg/ttk_max = eerste treffer tot dood, by = wie), dps (attacker, target =
+  "player" of factieletter, damage, units, seconds, dps; per unit van eerste tot laatste treffer, min 1 s),
+  loot_dropped per bron (unit:/gebouw:/baas:/neutral:/kamer:/event/hq_hack/skill_token), loot_picked, perf
+  (fps_avg/min, frame_ms_avg/max, load_ms, drops, max = hoogste aantal per groep en nodes), errors/warnings.
+- **Haken**: `DamageCalc.mark_attacker(doel, factie, who)` met `who` = `PlayLog.key_of(node)` ("b_heavy#id") of
+  `PlayLog.player_key(wapen)`; `DamageCalc.take_hit_who` leest hem uit. WeaponOutput `shooter_key` (EnemyGun en
+  bazen zetten hem). `PlayLog.damage` in take_damage van test_body, basic_spawner, BossBody en Player (Player leest
+  hit_by/who nu ook uit; met God Mode wordt de schade die je zou krijgen toch gelogd). `PlayLog.killed`,
+  `PlayLog.loot_source(...)` vlak voor een drop (zelfde frame), `LootDrops.spawn` → `loot_dropped`,
+  `RunState.add_loot` → `loot_picked`, game_room → `room_entered` / `room_cleared`, skill_tree._try_buy →
+  `skill_bought` (SkillEffects.stat_bonuses voor en na), Player._finish_run → `set_result` en `player_died`.
+- **Framedrop**: frame > max(50 ms, 2,5 × gemiddeld), niet in de eerste seconde van een kamer (laden); met physics-
+  en scripttijd, aantallen en "recent" (doden, ontploffingen, kamer, god mode, fouten van de laatste 1,5 s).
+- **Fouten**: `PlayLog.ErrorCatcher` (Godot `Logger`, OS.add_logger; Mutex, andere thread). Plek uit de script-backtrace.
+- **F1 > TESTEN**: FPS in beeld (GameSettings show_fps), Speellog aan/uit, Speellog-map openen.
+- Drempels in play_log.gd zijn keuze Claude (testgereedschap, niet in de SSoT). Rooktest `Tools/headless/r42_test.gd`.
+- Headless schrijft de VM honderden "Not supported by this display server"-fouten; op Daans pc komen die niet.

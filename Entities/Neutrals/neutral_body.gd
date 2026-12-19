@@ -536,6 +536,7 @@ func _drop_loot(parent: Node, hit_dir: Vector2) -> void:
 		settings["spread_degrees"] = _num("loot_splatter_spread", 25.0)
 		settings["drag"] = float(settings["drag"]) * 0.4
 	var metal: String = Ssot.get_text(ROWS[kind], "loot_drop_type", "metal")
+	PlayLog.loot_source("neutral:" + kind)  # speellog: loot per bron (ronde 42)
 	LootDrops.spawn(parent, global_position, dir, total - faction_count, metal, settings)
 	if faction_count > 0:
 		var loot_faction: String = wreck_faction if (kind == "wreck" and wreck_faction != "") else str(["a", "b", "c"].pick_random())
